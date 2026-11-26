@@ -1,4 +1,4 @@
-﻿-- ==============================================================================
+-- ==============================================================================
 -- HEYLEX SECURITY PLATFORM - SCRIPT DE BASE DE DATOS PARA HOSTINGER (phpMyAdmin)
 -- ------------------------------------------------------------------------------
 -- Compatible con: MariaDB / MySQL en Hosting Compartido Hostinger (sin privilegios SUPER)
@@ -29,6 +29,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 1. CATÁLOGOS: ROLES, SERVICIOS (COMUNIDADES), COMUNIDADES Y LICENCIAS
 -- ==============================================================================
 
+DROP TABLE IF EXISTS `roles`;
 CREATE TABLE `roles` (
   `id_ro` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `rol_ro` varchar(50) NOT NULL DEFAULT '',
@@ -38,6 +39,7 @@ CREATE TABLE `roles` (
   PRIMARY KEY (`id_ro`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Catálogo de roles de usuario';
 
+DROP TABLE IF EXISTS `servicios`;
 CREATE TABLE `servicios` (
   `id_se` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Servicio / Fraccionamiento',
   `id_cl` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Cliente',
@@ -57,6 +59,7 @@ CREATE TABLE `servicios` (
   UNIQUE KEY `uk_servicio_nombre` (`nombre_se`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Fraccionamientos / comunidades atendidas';
 
+DROP TABLE IF EXISTS `appcomunidades`;
 CREATE TABLE `appcomunidades` (
   `id_com` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Comunidad (= id_se)',
   `id_li` double UNSIGNED NOT NULL DEFAULT 0,
@@ -78,6 +81,7 @@ CREATE TABLE `appcomunidades` (
   KEY `idx_com_licencia` (`id_li`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Datos de comunidad y cuenta bancaria SPEI';
 
+DROP TABLE IF EXISTS `applicencias`;
 CREATE TABLE `applicencias` (
   `id_lic` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Licencia',
   `id_cl` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Cliente',
@@ -105,6 +109,7 @@ CREATE TABLE `applicencias` (
 -- 2. USUARIOS Y ASIGNACIÓN A COMUNIDADES
 -- ==============================================================================
 
+DROP TABLE IF EXISTS `usuarios`;
 CREATE TABLE `usuarios` (
   `id_u` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `id_ro` int(10) UNSIGNED NOT NULL DEFAULT 5 COMMENT '3: Guardia, 4: Admin, 5: Residente',
@@ -132,6 +137,7 @@ CREATE TABLE `usuarios` (
   KEY `idx_usuario_tokenqr` (`tokenqr_u`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Padrón de usuarios HEYLEX (residentes, guardias, administradores)';
 
+DROP TABLE IF EXISTS `serviciosusuarios`;
 CREATE TABLE `serviciosusuarios` (
   `id_us` double UNSIGNED NOT NULL AUTO_INCREMENT,
   `id_se` double UNSIGNED NOT NULL COMMENT 'ID Servicio',
@@ -152,6 +158,7 @@ CREATE TABLE `serviciosusuarios` (
 -- 3. CONTROL DE ACCESOS: INVITACIONES, VISITAS PROGRAMADAS Y BITÁCORA
 -- ==============================================================================
 
+DROP TABLE IF EXISTS `appinvitaciones`;
 CREATE TABLE `appinvitaciones` (
   `id_inv` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Invitación / Código de enrolamiento',
   `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio',
@@ -175,6 +182,7 @@ CREATE TABLE `appinvitaciones` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Códigos de enrolamiento para nuevos residentes / administradores';
 
 -- Tabla compartida: el RESIDENTE crea visitas (VisitModel) y el GUARDIA las valida en caseta (GuardModel)
+DROP TABLE IF EXISTS `appvisitasprogramadas`;
 CREATE TABLE `appvisitasprogramadas` (
   `id_vp` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Visita Programada',
   `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio',
@@ -206,6 +214,7 @@ CREATE TABLE `appvisitasprogramadas` (
   KEY `idx_vp_fecha` (`fechainicial_vp`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Pases de visita (residente) validados en caseta (guardia)';
 
+DROP TABLE IF EXISTS `apphistorialaccesos`;
 CREATE TABLE `apphistorialaccesos` (
   `id_ha` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID historial acceso',
   `tipo_ha` enum('usuario','residente','visita','desconocido') NOT NULL DEFAULT 'usuario',
@@ -233,6 +242,7 @@ CREATE TABLE `apphistorialaccesos` (
 -- 4. COMUNICACIÓN: COMUNICADOS, ADJUNTOS Y AMENIDADES
 -- ==============================================================================
 
+DROP TABLE IF EXISTS `appcomunicados`;
 CREATE TABLE `appcomunicados` (
   `id_com` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Comunicado',
   `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio',
@@ -256,6 +266,7 @@ CREATE TABLE `appcomunicados` (
   KEY `idx_comunicado_servicio` (`id_se`, `estado_com`, `fecha_com`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Comunicados de la administración';
 
+DROP TABLE IF EXISTS `adjuntos`;
 CREATE TABLE `adjuntos` (
   `id_ad` double UNSIGNED NOT NULL AUTO_INCREMENT,
   `id_re` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Reporte',
@@ -279,6 +290,7 @@ CREATE TABLE `adjuntos` (
   KEY `idx_ad_comunicado` (`id_com`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Archivos adjuntos (imágenes / PDF)';
 
+DROP TABLE IF EXISTS `apprecursos`;
 CREATE TABLE `apprecursos` (
   `id_rec` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Recurso / Amenidad',
   `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio',
@@ -302,6 +314,7 @@ CREATE TABLE `apprecursos` (
 -- 5. FINANZAS: CUOTAS Y PAGOS
 -- ==============================================================================
 
+DROP TABLE IF EXISTS `appcuotas`;
 CREATE TABLE `appcuotas` (
   `id_cuo` double UNSIGNED NOT NULL AUTO_INCREMENT,
   `id_se` double UNSIGNED NOT NULL COMMENT 'ID Servicio / Fraccionamiento',
@@ -319,6 +332,7 @@ CREATE TABLE `appcuotas` (
   KEY `idx_cuo_vencimiento` (`fechavencimiento_cuo`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Cuotas de mantenimiento y adeudos de residentes';
 
+DROP TABLE IF EXISTS `apppagos`;
 CREATE TABLE `apppagos` (
   `id_pag` double UNSIGNED NOT NULL AUTO_INCREMENT,
   `id_cuo` double UNSIGNED NOT NULL COMMENT 'Cuota pagada',
