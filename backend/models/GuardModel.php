@@ -32,9 +32,7 @@ class GuardModel extends BaseModel {
         }
 
         // 4. Búsqueda por token en appvisitasprogramadas
-        $stmtVisit = $this->pdo->prepare("SELECT * FROM appvisitasprogramadas WHERE token_vp = ? LIMIT 1");
-        $stmtVisit->execute([$payload]);
-        $visit = $stmtVisit->fetch();
+        $visit = $this->findVisitByToken($payload, $payload);
         if ($visit) {
             return $this->evaluateVisitorAccess($visit, $id_se);
         }
@@ -140,17 +138,7 @@ class GuardModel extends BaseModel {
         // Extraer código después de HLX-VISIT-
         $cleanCode = trim(str_replace('HLX-VISIT-', '', $payload));
 
-        $stmt = $this->pdo->prepare("
-            SELECT 
-                vp.*, 
-                u.nombre_u, u.apaterno_u, u.amaterno_u, u.calle_u, u.numero_u, u.colonia_u, u.id_eu, u.qractivo_u
-            FROM appvisitasprogramadas vp
-            LEFT JOIN usuarios u ON vp.id_u = u.id_u
-            WHERE vp.token_vp = :token OR vp.token_vp = :code
-            LIMIT 1
-        ");
-        $stmt->execute([':token' => $payload, ':code' => $cleanCode]);
-        $visit = $stmt->fetch();
+        $visit = $this->findVisitByToken($payload, $cleanCode);
 
         if (!$visit) {
             return [
@@ -166,6 +154,27 @@ class GuardModel extends BaseModel {
     }
 
     /**
+     * Busca una visita programada (creada por el residente) por su token QR,
+     * con los datos del residente anfitrión y la vigencia como fecha-hora completa.
+     */
+    private function findVisitByToken(string $token, string $code): ?array {
+        $stmt = $this->pdo->prepare("
+            SELECT 
+                vp.*,
+                CONCAT(vp.fechainicial_vp, ' ', vp.horainicial_vp) AS valid_from,
+                CONCAT(vp.fechafinal_vp, ' ', vp.horafinal_vp) AS valid_to,
+                u.nombre_u, u.apaterno_u, u.amaterno_u, u.calle_u, u.numero_u, u.colonia_u, u.id_eu, u.qractivo_u
+            FROM appvisitasprogramadas vp
+            LEFT JOIN usuarios u ON vp.id_u = u.id_u
+            WHERE vp.tokenqr_vp = ? OR vp.tokenqr_vp = ?
+            LIMIT 1
+        ");
+        $stmt->execute([$token, $code]);
+        $visit = $stmt->fetch();
+        return $visit ?: null;
+    }
+
+    /**
      * Valida estatus, vigencia y anfitrión de la visita
      */
     private function evaluateVisitorAccess(array $visit, int $id_se): array {
@@ -175,11 +184,11 @@ class GuardModel extends BaseModel {
         $hostZone = $visit['colonia_u'] ?: 'Privada';
         $visitorName = $visit['nombre_vp'] ?: 'Visitante';
         $plate = $visit['observacionguardia_vp'] ?: '';
-        $estatus = strtolower(trim((string)$visit['estatus_vp']));
+        $estatus = strtolower(trim((string)$visit['estado_vp']));
 
         $now = date('Y-m-d H:i:s');
-        $validFrom = $visit['fechainicio_vp'];
-        $validTo = $visit['fechafin_vp'];
+        $validFrom = $visit['valid_from'];
+        $validTo = $visit['valid_to'];
 
         // 1. Validar si el anfitrión está suspendido
         $hostId = (int)$visit['id_u'];
@@ -202,7 +211,7 @@ class GuardModel extends BaseModel {
         }
 
         // 2. Validar estatus
-        if ($estatus === 'usada') {
+        if ($estatus === 'usado' || $estatus === 'usada') {
             return [
                 'ok' => true,
                 'type' => 'VISITANTE',
@@ -216,7 +225,7 @@ class GuardModel extends BaseModel {
             ];
         }
 
-        if ($estatus === 'cancelada') {
+        if ($estatus === 'cancelado' || $estatus === 'cancelada') {
             return [
                 'ok' => true,
                 'type' => 'VISITANTE',
@@ -257,7 +266,7 @@ class GuardModel extends BaseModel {
             'hostUnit' => $hostUnit,
             'hostZone' => $hostZone,
             'validTo' => $validTo,
-            'notes' => $visit['motivo_vp'] ?? 'Visita autorizada',
+            'notes' => $visit['asunto_vp'] ?? 'Visita autorizada',
             'reason' => 'Pase de Visitante Válido. Acceso Autorizado.'
         ];
     }
@@ -298,7 +307,7 @@ class GuardModel extends BaseModel {
 
         // Si fue una visita de uso único y fue permitida, marcar como usada
         if ($visitId > 0 && $result === 'permitido') {
-            $stmtUpd = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estatus_vp = 'usada' WHERE id_vp = ?");
+            $stmtUpd = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'usado' WHERE id_vp = ?");
             $stmtUpd->execute([$visitId]);
         }
 
@@ -324,19 +333,21 @@ class GuardModel extends BaseModel {
         $notes = trim((string)($data['notes'] ?? "Entrega / Servicio para {$unit}"));
 
         // Buscar residente por lote si existe
-        $stmtUser = $this->pdo->prepare("SELECT id_u FROM usuarios WHERE calle_u LIKE :u OR numero_u LIKE :u LIMIT 1");
-        $stmtUser->execute([':u' => "%{$unit}%"]);
+        $stmtUser = $this->pdo->prepare("SELECT id_u FROM usuarios WHERE calle_u LIKE ? OR numero_u LIKE ? LIMIT 1");
+        $stmtUser->execute(["%{$unit}%", "%{$unit}%"]);
         $residentId = (int)($stmtUser->fetchColumn() ?: 0);
 
         // 1. Insertar visita exprés
         $token = 'HLX-DELIV-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
         $stmtVisit = $this->pdo->prepare("
             INSERT INTO appvisitasprogramadas (
-                id_u, id_se, nombre_vp, token_vp, tipocruce_vp,
-                observacionguardia_vp, fechainicio_vp, fechafin_vp, estatus_vp, fecharegistro_vp, motivo_vp
+                id_u, id_se, origen_vp, nombre_vp, asunto_vp, tipovisita_vp, tipocruce_vp,
+                fechainicial_vp, horainicial_vp, fechafinal_vp, horafinal_vp,
+                tokenqr_vp, qractivo_vp, observacionguardia_vp, estado_vp, fechaalta_vp
             ) VALUES (
-                :id_u, :id_se, :nombre, :token, 'vehicular',
-                :placa, NOW(), DATE_ADD(NOW(), INTERVAL 4 HOUR), 'usada', NOW(), :motivo
+                :id_u, :id_se, 'caseta', :nombre, :motivo, 'unica', 'vehicular',
+                CURDATE(), CURTIME(), DATE(DATE_ADD(NOW(), INTERVAL 4 HOUR)), TIME(DATE_ADD(NOW(), INTERVAL 4 HOUR)),
+                :token, 'y', :placa, 'usado', NOW()
             )
         ");
         $stmtVisit->execute([
@@ -369,13 +380,13 @@ class GuardModel extends BaseModel {
             SELECT 
                 vp.id_vp,
                 vp.nombre_vp,
-                vp.token_vp,
+                vp.tokenqr_vp,
                 vp.tipocruce_vp,
                 vp.observacionguardia_vp,
-                vp.fechainicio_vp,
-                vp.fechafin_vp,
-                vp.estatus_vp,
-                vp.motivo_vp,
+                CONCAT(vp.fechainicial_vp, ' ', vp.horainicial_vp) AS valid_from,
+                CONCAT(vp.fechafinal_vp, ' ', vp.horafinal_vp) AS valid_to,
+                vp.estado_vp,
+                vp.asunto_vp,
                 u.nombre_u,
                 u.apaterno_u,
                 u.amaterno_u,
@@ -385,14 +396,14 @@ class GuardModel extends BaseModel {
             FROM appvisitasprogramadas vp
             LEFT JOIN usuarios u ON vp.id_u = u.id_u
             WHERE vp.id_se = :id_se 
-              AND (vp.estatus_vp = 'activa' OR DATE(vp.fechainicio_vp) = CURDATE())
+              AND (vp.estado_vp = 'activo' OR vp.fechainicial_vp = CURDATE())
         ";
 
         if ($search !== '') {
             $sql .= " AND (vp.nombre_vp LIKE :s OR vp.observacionguardia_vp LIKE :s OR u.calle_u LIKE :s OR u.numero_u LIKE :s)";
         }
 
-        $sql .= " ORDER BY vp.fechainicio_vp DESC LIMIT 50";
+        $sql .= " ORDER BY vp.fechainicial_vp DESC, vp.horainicial_vp DESC LIMIT 50";
         $stmt = $this->pdo->prepare($sql);
         $stmt->bindValue(':id_se', $id_se, PDO::PARAM_INT);
         if ($search !== '') {
@@ -407,13 +418,13 @@ class GuardModel extends BaseModel {
             return [
                 'id' => (int)$r['id_vp'],
                 'visitorName' => $r['nombre_vp'] ?: 'Visitante',
-                'qrCode' => $r['token_vp'] ?: '',
+                'qrCode' => $r['tokenqr_vp'] ?: '',
                 'entryType' => ($r['tipocruce_vp'] ?? 'vehicular') === 'peatonal' ? 'PEATONAL' : 'VEHICULAR',
                 'vehiclePlate' => $r['observacionguardia_vp'] ?? '',
-                'validFrom' => $r['fechainicio_vp'],
-                'validTo' => $r['fechafin_vp'],
-                'status' => $r['estatus_vp'],
-                'notes' => $r['motivo_vp'] ?? '',
+                'validFrom' => $r['valid_from'],
+                'validTo' => $r['valid_to'],
+                'status' => $r['estado_vp'],
+                'notes' => $r['asunto_vp'] ?? '',
                 'hostName' => $hostName,
                 'hostUnit' => $hostUnit
             ];

@@ -41,42 +41,42 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
     ]);
 
-    // 2. Comprobar si las tablas base existen; si no, cargar seteinc_app_desarrollo.sql
+    // 2. Comprobar si las tablas base existen; si no, cargar database/heylex_xampp_install.sql
+    $executedCount = 0;
     $stmtCheck = $pdo->query("SHOW TABLES LIKE 'usuarios'");
     if (!$stmtCheck->fetch()) {
-        $baseSchemaFile = dirname(__DIR__) . '/seteinc_app_desarrollo.sql';
-        if (file_exists($baseSchemaFile)) {
-            $rawBase = file_get_contents($baseSchemaFile);
-            $cleanBase = preg_replace('/^--.*$/m', '', $rawBase);
-            $cleanBase = preg_replace('/USE `?seteinc_app`?;/i', '', $cleanBase);
-            $baseQueries = array_filter(array_map('trim', explode(';', $cleanBase)));
-            foreach ($baseQueries as $bq) {
-                if (!empty($bq)) {
-                    try { $pdo->exec($bq); } catch (Exception $e) {}
-                }
+        $baseSchemaFile = dirname(__DIR__) . '/database/heylex_xampp_install.sql';
+        if (!file_exists($baseSchemaFile)) {
+            throw new Exception("El archivo $baseSchemaFile no fue encontrado.");
+        }
+        $rawBase = file_get_contents($baseSchemaFile);
+        $cleanBase = preg_replace('/^--.*$/m', '', $rawBase);
+        $cleanBase = preg_replace('/^\s*(DROP|CREATE)\s+DATABASE\b[^;]*;/mi', '', $cleanBase);
+        $cleanBase = preg_replace('/^\s*USE\s+`?seteinc_app`?\s*;/mi', '', $cleanBase);
+        $baseQueries = array_filter(array_map('trim', explode(';', $cleanBase)));
+        foreach ($baseQueries as $bq) {
+            if ($bq !== '') {
+                $pdo->exec($bq);
+                $executedCount++;
             }
         }
-    }
+    } else {
+        // 3. Si las tablas ya existen, sincronizar datos maestros con backend/sync_master_data.sql
+        $sqlFile = __DIR__ . '/sync_master_data.sql';
+        if (!file_exists($sqlFile)) {
+            throw new Exception("El archivo $sqlFile no fue encontrado.");
+        }
 
-    // 3. Cargar y ejecutar backend/sync_master_data.sql
-    $sqlFile = __DIR__ . '/sync_master_data.sql';
-    if (!file_exists($sqlFile)) {
-        throw new Exception("El archivo $sqlFile no fue encontrado.");
-    }
+        $rawSql = file_get_contents($sqlFile);
+        $cleanedSql = preg_replace('/^--.*$/m', '', $rawSql);
+        $cleanedSql = preg_replace('/USE `?seteinc_app`?;/i', '', $cleanedSql);
 
-    $rawSql = file_get_contents($sqlFile);
-    // Remover comentarios de línea y USE
-    $cleanedSql = preg_replace('/^--.*$/m', '', $rawSql);
-    $cleanedSql = preg_replace('/USE `?seteinc_app`?;/i', '', $cleanedSql);
-
-    // Separar por punto y coma seguro
-    $queries = array_filter(array_map('trim', explode(';', $cleanedSql)));
-
-    $executedCount = 0;
-    foreach ($queries as $q) {
-        if (!empty($q)) {
-            $pdo->exec($q);
-            $executedCount++;
+        $queries = array_filter(array_map('trim', explode(';', $cleanedSql)));
+        foreach ($queries as $q) {
+            if (!empty($q)) {
+                $pdo->exec($q);
+                $executedCount++;
+            }
         }
     }
 

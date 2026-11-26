@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/EnrollmentCodeModel.php';
+require_once __DIR__ . '/../models/UserModel.php';
+require_once __DIR__ . '/../models/CommunityModel.php';
+require_once __DIR__ . '/../utils/JWT.php';
 
 class EnrollmentController extends BaseController {
     private EnrollmentCodeModel $enrollmentModel;
@@ -39,5 +42,63 @@ class EnrollmentController extends BaseController {
         } else {
             Response::error('Method Not Allowed', 405);
         }
+    }
+
+    /**
+     * Endpoint /redeem_code (público): canjea código, crea cuenta y devuelve sesión JWT
+     */
+    public function redeem(): void {
+        $this->requireMethod('POST');
+        $input = $this->getJsonInput();
+
+        try {
+            $result = $this->enrollmentModel->redeemCode($input);
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            $code = $e->getCode() === 409 ? 409 : 400;
+            Response::error($e->getMessage(), $code);
+        }
+
+        $user = $result['user'];
+        $idSe = (int)$result['id_se'];
+
+        $userModel = new UserModel();
+        $communityModel = new CommunityModel();
+        $communityData = $communityModel->getCommunity($idSe);
+        $membership = $userModel->getMembershipDetails((int)$user['id_u'], $idSe, $user);
+
+        $unitDisplay = trim("{$user['calle_u']} {$user['numero_u']}") ?: 'Sin unidad';
+        $roleLabel = ((int)$user['id_ro'] === self::ROLE_ADMIN) ? 'ADMINISTRADOR' : 'RESIDENTE';
+
+        $token = JWT::generate([
+            'id_u' => (int)$user['id_u'],
+            'email' => $user['email_u'],
+            'role' => (int)$user['id_ro'],
+            'id_se' => $idSe
+        ]);
+
+        Response::success([
+            'token' => $token,
+            'expiresIn' => JWT::defaultTtl(),
+            'user' => [
+                'id' => (int)$user['id_u'],
+                'name' => trim("{$user['nombre_u']} {$user['apaterno_u']} {$user['amaterno_u']}"),
+                'email' => $user['email_u'],
+                'role' => $roleLabel,
+                'gender' => ($user['sexo_u'] === 'm' ? 'female' : 'male'),
+                'unit' => $unitDisplay,
+                'qrCode' => $user['tokenqr_u'],
+                'phone' => $user['telefonomovil_u'] ?: '+52 993 000 0000',
+                'community' => [
+                    'id' => $communityData['id'],
+                    'name' => $communityData['name'],
+                    'address' => $communityData['address'],
+                    'zone' => $user['colonia_u'] ?: 'General',
+                    'unit' => $unitDisplay
+                ],
+                'membership' => $membership
+            ]
+        ], '¡Cuenta creada exitosamente! Bienvenido a HEYLEX.');
     }
 }

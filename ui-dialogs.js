@@ -13,8 +13,8 @@
         overlay.className = 'fixed inset-0 z-[100] bg-[#002546]/80 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200';
         
         let icon = 'info';
-        let iconBg = 'bg-primary-container text-secondary-fixed';
-        let btnColor = 'bg-primary text-secondary-fixed hover:bg-primary-container';
+        let iconBg = 'bg-[#002546] text-[#d4f034]';
+        let btnColor = 'bg-[#002546] text-[#d4f034] hover:bg-[#001c38]';
 
         if (type === 'error') {
           icon = 'error';
@@ -23,21 +23,21 @@
         } else if (type === 'success') {
           icon = 'check_circle';
           iconBg = 'bg-lime-100 text-[#576500]';
-          btnColor = 'bg-primary text-secondary-fixed hover:bg-primary-container';
+          btnColor = 'bg-[#002546] text-[#d4f034] hover:bg-[#001c38]';
         } else if (type === 'warning') {
           icon = 'warning';
           iconBg = 'bg-amber-100 text-amber-800';
         }
 
         overlay.innerHTML = `
-          <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
+          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
             <div class="flex items-center gap-3">
               <div class="w-12 h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
                 <span class="material-symbols-outlined text-2xl">${icon}</span>
               </div>
               <div>
-                <h3 class="font-bold text-primary text-base font-['Montserrat']">${title}</h3>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Notificación HEYLEX</span>
+                <h3 class="font-bold text-[#002546] text-base font-['Montserrat']">${title}</h3>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Notificación HEYLEX</span>
               </div>
             </div>
             <p class="text-xs text-gray-600 leading-relaxed font-['Montserrat'] whitespace-pre-line">${message}</p>
@@ -80,17 +80,17 @@
         const icon = isDestructive ? 'help_outline' : 'help';
         const confirmBtnColor = isDestructive 
           ? 'bg-red-700 hover:bg-red-800 text-white' 
-          : 'bg-primary hover:bg-primary-container text-secondary-fixed';
+          : 'bg-[#002546] hover:bg-[#001c38] text-[#d4f034]';
 
         overlay.innerHTML = `
-          <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
+          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
             <div class="flex items-center gap-3">
               <div class="w-12 h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
                 <span class="material-symbols-outlined text-2xl">${icon}</span>
               </div>
               <div>
-                <h3 class="font-bold text-primary text-base font-['Montserrat']">${title}</h3>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Confirmación Requerida</span>
+                <h3 class="font-bold text-[#002546] text-base font-['Montserrat']">${title}</h3>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Confirmación Requerida</span>
               </div>
             </div>
             <p class="text-xs text-gray-600 leading-relaxed font-['Montserrat'] whitespace-pre-line">${message}</p>
@@ -268,18 +268,24 @@
         } else if (title.toLowerCase().includes('cuota')) {
           headerIcon = 'add_circle';
           badgeText = 'Gestión Contable Residencial';
+        } else if (title.toLowerCase().includes('fraccionamiento')) {
+          headerIcon = 'location_city';
+          badgeText = 'Catálogo de Inmuebles HEYLEX';
+        } else if (title.toLowerCase().includes('usuario')) {
+          headerIcon = 'person_add';
+          badgeText = 'Padrón y Control de Acceso';
         }
 
         overlay.innerHTML = `
-          <div class="bg-white rounded-2xl ${maxWidth} w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] flex flex-col font-['Montserrat']">
+          <div class="bg-white text-gray-800 rounded-2xl ${maxWidth} w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] flex flex-col font-['Montserrat']">
             <div class="flex items-center justify-between pb-3 border-b border-gray-100 shrink-0">
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-primary text-secondary-fixed flex items-center justify-center font-bold shadow-sm shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-[#002546] text-[#d4f034] flex items-center justify-center font-bold shadow-sm shrink-0">
                   <span class="material-symbols-outlined text-2xl">${headerIcon}</span>
                 </div>
                 <div>
-                  <h3 class="font-bold text-primary text-base leading-tight">${title}</h3>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">${badgeText}</span>
+                  <h3 class="font-bold text-[#002546] text-base leading-tight">${title}</h3>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">${badgeText}</span>
                 </div>
               </div>
               <button id="heylex-generic-modal-close" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors">
@@ -353,6 +359,45 @@
           }
         }
       });
+    },
+
+    // Notificación flotante (Toast)
+    toast({ title = '', message = '', type = 'info', duration = 3500 } = {}) {
+      let container = document.getElementById('heylex-toast-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.id = 'heylex-toast-container';
+        container.className = 'fixed bottom-5 right-5 z-[110] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0';
+        document.body.appendChild(container);
+      }
+
+      const styles = {
+        success: { icon: 'check_circle', iconColor: 'text-[#d4f034]', border: 'border-[#d4f034]/40' },
+        error: { icon: 'error', iconColor: 'text-red-400', border: 'border-red-500/40' },
+        warning: { icon: 'warning', iconColor: 'text-amber-400', border: 'border-amber-500/40' },
+        info: { icon: 'info', iconColor: 'text-sky-300', border: 'border-sky-400/40' }
+      };
+      const cfg = styles[type] || styles.info;
+
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto bg-[#002546] text-white px-4 py-3 rounded-xl shadow-2xl border ${cfg.border} flex items-start gap-3 text-xs font-['Montserrat'] transition-all duration-200 opacity-0 translate-y-2`;
+      el.innerHTML = `
+        <span class="material-symbols-outlined ${cfg.iconColor} text-lg shrink-0 mt-0.5">${cfg.icon}</span>
+        <div class="min-w-0 flex-1">
+          ${title ? `<div class="font-bold text-white leading-tight">${title}</div>` : ''}
+          ${message ? `<div class="text-[11px] text-slate-200 mt-0.5 leading-snug">${message}</div>` : ''}
+        </div>
+      `;
+
+      container.appendChild(el);
+      setTimeout(() => {
+        el.classList.remove('opacity-0', 'translate-y-2');
+      }, 10);
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 200);
+      }, duration);
     }
   };
 

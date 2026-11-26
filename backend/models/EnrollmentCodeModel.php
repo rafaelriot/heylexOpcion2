@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/LicenseModel.php';
 
 class EnrollmentCodeModel extends BaseModel {
     /**
@@ -40,6 +41,133 @@ class EnrollmentCodeModel extends BaseModel {
             'code' => $codeStr,
             'expiresAt' => $expiresAt
         ];
+    }
+
+    /**
+     * Canjea un código de enrolamiento: valida vigencia/usos, crea la cuenta y descuenta 1 uso
+     */
+    public function redeemCode(array $data): array {
+        $this->requireConnection();
+
+        $code = strtoupper(trim((string)($data['code'] ?? '')));
+        if ($code === '') {
+            throw new InvalidArgumentException('Ingresa tu código de invitación.');
+        }
+
+        $firstName = trim((string)($data['firstName'] ?? ''));
+        $lastName = trim((string)($data['lastName'] ?? ''));
+        if ($firstName === '' || $lastName === '') {
+            throw new InvalidArgumentException('Nombre y apellido paterno son obligatorios.');
+        }
+
+        $email = strtolower(trim((string)($data['email'] ?? '')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Ingresa un correo electrónico válido.');
+        }
+
+        $password = (string)($data['password'] ?? '');
+        if (strlen($password) < 6) {
+            throw new InvalidArgumentException('La contraseña debe tener al menos 6 caracteres.');
+        }
+
+        $phone = trim((string)($data['phone'] ?? ''));
+        $addressLine = trim((string)($data['address'] ?? ''));
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmtInv = $this->pdo->prepare("
+                SELECT * FROM appinvitaciones
+                WHERE invitacion_inv = ? AND activo_inv = 'y'
+                LIMIT 1 FOR UPDATE
+            ");
+            $stmtInv->execute([$code]);
+            $inv = $stmtInv->fetch();
+
+            if (!$inv) {
+                throw new InvalidArgumentException('El código de invitación no existe o no es válido.');
+            }
+            if (strtolower((string)$inv['estado_inv']) !== 'activo') {
+                throw new InvalidArgumentException('Este código de invitación ya no está activo.');
+            }
+
+            $expiresAt = (string)($inv['fechavencimiento_inv'] ?? '');
+            if ($expiresAt !== '' && $expiresAt !== '0000-00-00' && $expiresAt !== '0000-00-00 00:00:00') {
+                if (strtotime($expiresAt) < time()) {
+                    $this->pdo->prepare("UPDATE appinvitaciones SET estado_inv = 'expirado' WHERE id_inv = ?")
+                        ->execute([(int)$inv['id_inv']]);
+                    throw new InvalidArgumentException('Este código de invitación ya expiró.');
+                }
+            }
+
+            $maxUses = (int)$inv['usosmaximos_inv'];
+            $used = (int)$inv['usosactuales_inv'];
+            if ($maxUses > 0 && $used >= $maxUses) {
+                $this->pdo->prepare("UPDATE appinvitaciones SET estado_inv = 'inactivo' WHERE id_inv = ?")
+                    ->execute([(int)$inv['id_inv']]);
+                throw new InvalidArgumentException('Este código de invitación alcanzó su límite de usos.');
+            }
+
+            $stmtDup = $this->pdo->prepare("SELECT id_u FROM usuarios WHERE email_u = ? LIMIT 1");
+            $stmtDup->execute([$email]);
+            if ($stmtDup->fetch()) {
+                throw new RuntimeException('Ya existe una cuenta registrada con ese correo electrónico.', 409);
+            }
+
+            $idSe = (int)$inv['id_se'];
+            LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe);
+            $isAdminCode = strtolower((string)$inv['tipo_inv']) === 'administrador';
+            $roleId = $isAdminCode ? 4 : 5;
+            $qrPrefix = $isAdminCode ? 'HLX-ADM-' : 'HLX-RES-';
+            $tokenQr = $qrPrefix . strtoupper(bin2hex(random_bytes(4)));
+            $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+
+            $stmtUser = $this->pdo->prepare("
+                INSERT INTO usuarios (
+                    id_ro, id_eu, email_u, pasword_u, tokenqr_u, qractivo_u,
+                    nombre_u, apaterno_u, amaterno_u, sexo_u, telefonomovil_u,
+                    colonia_u, calle_u, numero_u, numerointerior_u, activo_u, fecharegistro_u
+                ) VALUES (
+                    ?, 1, ?, ?, ?, 'y',
+                    ?, ?, '', 'h', ?,
+                    '', ?, '', '', 'y', NOW()
+                )
+            ");
+            $stmtUser->execute([
+                $roleId,
+                $email,
+                $passwordHash,
+                $tokenQr,
+                $firstName,
+                $lastName,
+                $phone,
+                $addressLine
+            ]);
+            $newUserId = (int)$this->pdo->lastInsertId();
+
+            $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)")
+                ->execute([$idSe, $newUserId, (int)($inv['id_uc'] ?? 0)]);
+
+            $newUsed = $used + 1;
+            $newStatus = ($maxUses > 0 && $newUsed >= $maxUses) ? 'inactivo' : 'activo';
+            $this->pdo->prepare("UPDATE appinvitaciones SET usosactuales_inv = ?, estado_inv = ? WHERE id_inv = ?")
+                ->execute([$newUsed, $newStatus, (int)$inv['id_inv']]);
+
+            $this->pdo->commit();
+
+            $stmtRead = $this->pdo->prepare("SELECT * FROM usuarios WHERE id_u = ? LIMIT 1");
+            $stmtRead->execute([$newUserId]);
+            $userRow = $stmtRead->fetch();
+
+            return [
+                'user' => $userRow,
+                'id_se' => $idSe
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 }
 

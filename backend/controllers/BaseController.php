@@ -11,6 +11,7 @@ abstract class BaseController {
     public const ROLE_GUARD = 3;
     public const ROLE_ADMIN = 4;
     public const ROLE_RESIDENT = 5;
+    public const ROLE_ADMIN_GENERAL = 6;
 
     /** Payload del JWT del usuario autenticado (id_u, email, role, id_se) */
     protected array $auth = [];
@@ -82,8 +83,12 @@ abstract class BaseController {
         return (int)($this->auth['role'] ?? 0);
     }
 
+    protected function isGeneralAdmin(): bool {
+        return $this->authRole() === self::ROLE_ADMIN_GENERAL;
+    }
+
     protected function isAdmin(): bool {
-        return $this->authRole() === self::ROLE_ADMIN;
+        return in_array($this->authRole(), [self::ROLE_ADMIN, self::ROLE_ADMIN_GENERAL], true);
     }
 
     protected function isResident(): bool {
@@ -92,11 +97,14 @@ abstract class BaseController {
 
     /**
      * ¿El usuario autenticado puede operar sobre la comunidad indicada?
-     * Su comunidad del token siempre; un administrador además las que tenga asignadas.
+     * Administrador General: todas. Administrador: solo las asignadas. Guardia/Residente: solo la propia.
      */
     protected function canAccessCommunity(int $id_se): bool {
         if ($id_se <= 0) {
             return false;
+        }
+        if ($this->isGeneralAdmin()) {
+            return true;
         }
         if ($id_se === (int)($this->auth['id_se'] ?? 0)) {
             return true;

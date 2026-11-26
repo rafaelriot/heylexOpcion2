@@ -1,4 +1,6 @@
 -- ==============================================================================
+-- AVISO: Para instalación limpia en XAMPP usar database/heylex_xampp_install.sql
+-- ==============================================================================
 -- HEYLEX - SCRIPT MAESTRO DE CONSOLIDACIÓN Y SINCRONIZACIÓN DE DATOS
 -- Base de Datos: seteinc_app
 -- Integra: Padrón Residentes, Bitácora, Visitas, Códigos y Finanzas

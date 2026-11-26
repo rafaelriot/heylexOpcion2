@@ -1,4 +1,6 @@
 -- ==============================================================================
+-- AVISO: Para instalación limpia en XAMPP usar database/heylex_xampp_install.sql
+-- ==============================================================================
 -- HEYLEX - MÓDULO CONTABLE Y FINANCIERO CONDOMINAL
 -- Script de Migración: Tablas `appcuotas` y `apppagos`
 -- Base de Datos: seteinc_app

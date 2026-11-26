@@ -761,6 +761,13 @@ const HeylexAPI = (function () {
     }
   }
 
+  function resolveServiceId(communityId) {
+    if (communityId === 'com_001' || communityId === 2 || communityId === '2') return 2;
+    if (communityId === 'com_002' || communityId === 1 || communityId === '1') return 1;
+    const n = Number(communityId);
+    return Number.isInteger(n) && n > 0 ? n : 2;
+  }
+
   return {
     detectGender,
     getAvatarForUser,
@@ -844,6 +851,27 @@ const HeylexAPI = (function () {
         refreshToken: 'mock_refresh_' + Math.random().toString(36).substr(2),
         expiresAt: Date.now() + (30 * 24 * 60 * 60 * 1000), // Sesión de demostración (30 días)
         user: populatedUser
+      };
+      saveStoredSession(session);
+      return session;
+    },
+
+    // 1b. Canjear Código de Enrolamiento y Crear Cuenta (POST backend/api.php?action=redeem_code)
+    async redeemEnrollmentCode(payload) {
+      const resp = await fetch('backend/api.php?action=redeem_code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.user || !data.token) {
+        throw new Error(data.error || 'No se pudo canjear el código de invitación.');
+      }
+      const session = {
+        token: data.token,
+        refreshToken: null,
+        expiresAt: Date.now() + (Number(data.expiresIn) > 0 ? Number(data.expiresIn) * 1000 : 30 * 24 * 60 * 60 * 1000),
+        user: data.user
       };
       saveStoredSession(session);
       return session;
@@ -989,25 +1017,127 @@ const HeylexAPI = (function () {
      * SERVICIOS DE ADMINISTRACIÓN MULTITENANT & CONTROL DE MOROSIDAD
      * ======================================================================= */
 
-    // 7. Fraccionamientos asignados al Administrador (GET /api/v1/admin/communities)
+    // 7. Fraccionamientos asignados al Administrador (GET backend/api.php?action=communities)
     async getAdminCommunities() {
       const session = getStoredSession();
-      if (!session || !session.user || session.user.role !== 'ADMINISTRADOR') {
+      if (!session || !session.user || !['ADMINISTRADOR', 'ADMINISTRADOR_GENERAL'].includes(session.user.role)) {
         throw new Error('Acceso denegado: Se requieren permisos de Administrador.');
       }
 
+      try {
+        const resp = await apiFetch('backend/api.php?action=communities');
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.ok && Array.isArray(data.communities)) {
+            return data.communities;
+          }
+        }
+      } catch (e) {
+        // Fallback a modo demo si USE_MOCK está activo
+      }
+
+      assertMockAllowed('consulta de comunidades');
       await delay(300);
       const allCommunities = getStoredCommunities();
       const assigned = session.user.assignedCommunities || [];
-      
-      // Filter communities assigned to this specific admin
       return allCommunities.filter((c) => assigned.includes(c.id));
+    },
+
+    // 7b. Alta de Fraccionamiento / Comunidad (POST backend/api.php?action=communities)
+    async createCommunity(payload) {
+      const resp = await apiFetch('backend/api.php?action=communities', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.community) {
+        throw new Error(data.error || 'No se pudo registrar el fraccionamiento.');
+      }
+      return data.community;
+    },
+
+    // 7c. Editar Fraccionamiento y Licencia (PUT backend/api.php?action=communities)
+    async updateCommunity(communityId, payload) {
+      const idSe = resolveServiceId(communityId);
+      const resp = await apiFetch('backend/api.php?action=communities', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, communityId: idSe })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.community) {
+        throw new Error(data.error || 'No se pudo actualizar el fraccionamiento.');
+      }
+      return data.community;
+    },
+
+    // 7d. Eliminar Fraccionamiento - baja lógica (DELETE backend/api.php?action=communities)
+    async deleteCommunity(communityId) {
+      const idSe = resolveServiceId(communityId);
+      const resp = await apiFetch(`backend/api.php?action=communities&id_se=${encodeURIComponent(idSe)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo eliminar el fraccionamiento.');
+      }
+      return data;
+    },
+
+    // 7e. Planes y Licencias SaaS (GET/POST/PUT/DELETE backend/api.php?action=licenses)
+    async getLicenses(search = '') {
+      const params = new URLSearchParams({ action: 'licenses' });
+      if (search) params.append('search', search);
+      const resp = await apiFetch(`backend/api.php?${params.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudieron consultar las licencias.');
+      }
+      return Array.isArray(data.licenses) ? data.licenses : [];
+    },
+
+    async createLicense(payload) {
+      const resp = await apiFetch('backend/api.php?action=licenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.license) {
+        throw new Error(data.error || 'No se pudo registrar la licencia.');
+      }
+      return data.license;
+    },
+
+    async updateLicense(idLic, payload) {
+      const resp = await apiFetch('backend/api.php?action=licenses', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, id: idLic })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.license) {
+        throw new Error(data.error || 'No se pudo actualizar la licencia.');
+      }
+      return data.license;
+    },
+
+    async deleteLicense(idLic) {
+      const resp = await apiFetch(`backend/api.php?action=licenses&id=${encodeURIComponent(idLic)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo eliminar la licencia.');
+      }
+      return data;
     },
 
     // 8. Residentes por Fraccionamiento (GET /api/v1/admin/communities/{id}/residents)
     async getCommunityResidents(communityId, filter = 'ALL', search = '') {
       try {
-        const idSe = (communityId === 'com_001') ? 2 : 1;
+        const idSe = resolveServiceId(communityId);
         const queryParams = new URLSearchParams({
           action: 'residents',
           id_se: idSe,
@@ -1060,6 +1190,68 @@ const HeylexAPI = (function () {
       }
 
       return filtered;
+    },
+
+    // 8b. Listado de usuarios por comunidad y rol (GET backend/api.php?action=users)
+    async getCommunityUsers(communityId, role = 'ALL', search = '') {
+      const idSe = resolveServiceId(communityId);
+      const queryParams = new URLSearchParams({
+        action: 'users',
+        id_se: idSe,
+        role: role || 'ALL',
+        search: search || ''
+      });
+      const resp = await apiFetch(`backend/api.php?${queryParams.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo consultar el padrón de usuarios.');
+      }
+      return Array.isArray(data.users) ? data.users : [];
+    },
+
+    // 8c. Alta de usuario: Administrador, Guardia o Residente (POST backend/api.php?action=users)
+    async createUser(payload) {
+      const resp = await apiFetch('backend/api.php?action=users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.user) {
+        throw new Error(data.error || 'No se pudo registrar el usuario.');
+      }
+      if (data.user.role === 'RESIDENTE') {
+        const local = getStoredResidents();
+        local.unshift(data.user);
+        saveStoredResidents(local);
+      }
+      return data.user;
+    },
+
+    // 8d. Editar usuario (PUT backend/api.php?action=users)
+    async updateUser(userId, payload) {
+      const resp = await apiFetch('backend/api.php?action=users', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, id: userId })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.user) {
+        throw new Error(data.error || 'No se pudo actualizar el usuario.');
+      }
+      return data.user;
+    },
+
+    // 8e. Eliminar usuario - baja lógica (DELETE backend/api.php?action=users)
+    async deleteUser(userId) {
+      const resp = await apiFetch(`backend/api.php?action=users&id=${encodeURIComponent(userId)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo eliminar el usuario.');
+      }
+      return data;
     },
 
     // 9. Métricas y KPIs Financieros (GET /api/v1/admin/communities/{id}/metrics)
@@ -1374,7 +1566,7 @@ const HeylexAPI = (function () {
     async getCuotas(filters = {}) {
       try {
         const queryParams = new URLSearchParams();
-        if (filters.communityId) queryParams.append('id_se', filters.communityId === 'com_001' ? 2 : 1);
+        if (filters.communityId) queryParams.append('id_se', resolveServiceId(filters.communityId));
         if (filters.residentId) {
           const mappedId = ID_MAP[filters.residentId] || filters.residentId;
           queryParams.append('id_u', mappedId);
@@ -1426,7 +1618,7 @@ const HeylexAPI = (function () {
     async getPagos(filters = {}) {
       try {
         const queryParams = new URLSearchParams();
-        if (filters.communityId) queryParams.append('id_se', filters.communityId === 'com_001' ? 2 : 1);
+        if (filters.communityId) queryParams.append('id_se', resolveServiceId(filters.communityId));
         if (filters.residentId) {
           const mappedId = ID_MAP[filters.residentId] || filters.residentId;
           queryParams.append('id_u', mappedId);
@@ -1595,7 +1787,7 @@ const HeylexAPI = (function () {
     // 22. Módulo Contable: Resumen de Métricas Financieras (KPIs de Cobranza)
     async getFinanceSummary(communityId = 'com_001') {
       try {
-        const resp = await apiFetch(`backend/api.php?action=finance_metrics&id_se=${communityId === 'com_001' ? 2 : 1}`);
+        const resp = await apiFetch(`backend/api.php?action=finance_metrics&id_se=${resolveServiceId(communityId)}`);
         if (resp.ok) {
           const data = await resp.json();
           if (data.ok) return data;
@@ -1656,7 +1848,7 @@ const HeylexAPI = (function () {
     // 24. Datos Bancarios Dinámicos SPEI de la Comunidad
     async getCommunityBankInfo(communityId = 2) {
       try {
-        const id_se = (communityId === 'com_001' || communityId === 2) ? 2 : 1;
+        const id_se = resolveServiceId(communityId);
         const resp = await apiFetch(`backend/api.php?action=community_bank_info&id_se=${id_se}`);
         const data = await resp.json();
         if (data && data.ok) {
@@ -1680,7 +1872,7 @@ const HeylexAPI = (function () {
     // 25. Verificación de Pase / QR en Caseta
     async verifyPass(qrPayload, communityId = 'com_001') {
       const payload = String(qrPayload || '').trim();
-      const id_se = (communityId === 'com_001' || communityId === 2) ? 2 : 1;
+      const id_se = resolveServiceId(communityId);
 
       try {
         const resp = await apiFetch('backend/api.php?action=verify_pass', {
@@ -1986,7 +2178,7 @@ const HeylexAPI = (function () {
 
     // 28. Consultar Visitas del Día para Búsqueda Rápida en Caseta
     async getGuardVisits(search = '', communityId = 'com_001') {
-      const id_se = (communityId === 'com_001' || communityId === 2) ? 2 : 1;
+      const id_se = resolveServiceId(communityId);
       try {
         const resp = await apiFetch(`backend/api.php?action=guard_visits&id_se=${id_se}&search=${encodeURIComponent(search)}`);
         if (resp.ok) {

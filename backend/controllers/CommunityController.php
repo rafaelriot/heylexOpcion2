@@ -31,5 +31,69 @@ class CommunityController extends BaseController {
         $bank = $this->communityModel->getBankInfo($id_se);
         Response::success($bank);
     }
+
+    /**
+     * Endpoint /communities: GET lista, POST crea, PUT/PATCH edita, DELETE da de baja lógica
+     */
+    public function communities(): void {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+        if ($method === 'GET') {
+            $communities = $this->communityModel->listCommunities($this->authUserId(), $this->isGeneralAdmin());
+            Response::success(['communities' => $communities]);
+        } elseif ($method === 'POST') {
+            if (!$this->isGeneralAdmin()) {
+                Response::error('Solo el Administrador General puede registrar nuevos fraccionamientos.', 403);
+            }
+            $input = $this->getJsonInput();
+            try {
+                $community = $this->communityModel->createCommunity($input, $this->authUserId());
+            } catch (InvalidArgumentException $e) {
+                Response::error($e->getMessage(), 400);
+            } catch (RuntimeException $e) {
+                $code = $e->getCode() === 409 ? 409 : 400;
+                Response::error($e->getMessage(), $code);
+            }
+            Response::success(['community' => $community], 'Fraccionamiento y licencia registrados exitosamente.');
+        } elseif ($method === 'PUT' || $method === 'PATCH') {
+            if (!$this->isGeneralAdmin()) {
+                Response::error('Solo el Administrador General puede editar fraccionamientos y licencias.', 403);
+            }
+            $input = $this->getJsonInput();
+            $idSe = (int)($input['communityId'] ?? $this->getQueryInt('id_se', 0));
+            if ($idSe <= 0) {
+                Response::error('ID de fraccionamiento inválido.', 400);
+            }
+            try {
+                $community = $this->communityModel->updateCommunity($idSe, $input, $this->authUserId());
+            } catch (InvalidArgumentException $e) {
+                Response::error($e->getMessage(), 400);
+            } catch (RuntimeException $e) {
+                $code = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
+                Response::error($e->getMessage(), $code);
+            }
+            Response::success(['community' => $community], 'Fraccionamiento y licencia actualizados.');
+        } elseif ($method === 'DELETE') {
+            if (!$this->isGeneralAdmin()) {
+                Response::error('Solo el Administrador General puede eliminar fraccionamientos.', 403);
+            }
+            $input = $this->getJsonInput();
+            $idSe = (int)($this->getQueryInt('id_se', 0) ?: ($input['communityId'] ?? 0));
+            if ($idSe <= 0) {
+                Response::error('ID de fraccionamiento inválido.', 400);
+            }
+            try {
+                $this->communityModel->deleteCommunity($idSe);
+            } catch (InvalidArgumentException $e) {
+                Response::error($e->getMessage(), 400);
+            } catch (RuntimeException $e) {
+                $code = $e->getCode() === 404 ? 404 : 400;
+                Response::error($e->getMessage(), $code);
+            }
+            Response::success(['deletedId' => $idSe], 'Fraccionamiento eliminado exitosamente.');
+        } else {
+            Response::error('Method Not Allowed', 405);
+        }
+    }
 }
 

@@ -15,6 +15,8 @@ require_once __DIR__ . '/controllers/CommunityController.php';
 require_once __DIR__ . '/controllers/ComunicadoController.php';
 require_once __DIR__ . '/controllers/AmenidadController.php';
 require_once __DIR__ . '/controllers/GuardController.php';
+require_once __DIR__ . '/controllers/UserController.php';
+require_once __DIR__ . '/controllers/LicenseController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -33,42 +35,46 @@ class Router {
     }
 
     private function registerRoutes(): void {
-        $admin    = [BaseController::ROLE_ADMIN];
+        $admin    = [BaseController::ROLE_ADMIN, BaseController::ROLE_ADMIN_GENERAL];
         $guard    = BaseController::ROLE_GUARD;
         $resident = BaseController::ROLE_RESIDENT;
 
         $this->routes = [
             'status'                 => [AuthController::class, 'status', self::PUBLIC],
             'login'                  => [AuthController::class, 'login', self::PUBLIC],
+            'redeem_code'            => [EnrollmentController::class, 'redeem', self::PUBLIC],
 
             'residents'              => [ResidentController::class, 'list', $admin],
             'update_resident_status' => [ResidentController::class, 'updateStatus', $admin],
+            'users'                  => [UserController::class, 'users', $admin],
 
-            'access_logs'            => [AccessLogController::class, 'list', [BaseController::ROLE_ADMIN, $guard]],
+            'access_logs'            => [AccessLogController::class, 'list', [...$admin, $guard]],
 
             // GET: residente (propias) / guardia / admin; POST: residente / admin (validado en el controlador)
-            'invitations'            => [VisitController::class, 'invitations', [BaseController::ROLE_ADMIN, $guard, $resident]],
-            'all_visits'             => [VisitController::class, 'allVisits', [BaseController::ROLE_ADMIN, $guard]],
+            'invitations'            => [VisitController::class, 'invitations', [...$admin, $guard, $resident]],
+            'all_visits'             => [VisitController::class, 'allVisits', [...$admin, $guard]],
 
             'enrollment_codes'       => [EnrollmentController::class, 'codes', $admin],
 
             // GET: residente (propias) / admin; POST: solo admin (validado en el controlador)
-            'cuotas'                 => [FinanceController::class, 'cuotas', [BaseController::ROLE_ADMIN, $resident]],
-            'pagos'                  => [FinanceController::class, 'pagos', [BaseController::ROLE_ADMIN, $resident]],
+            'cuotas'                 => [FinanceController::class, 'cuotas', [...$admin, $resident]],
+            'pagos'                  => [FinanceController::class, 'pagos', [...$admin, $resident]],
             'register_payment'       => [FinanceController::class, 'registerPayment', $admin],
             'finance_metrics'        => [FinanceController::class, 'metrics', $admin],
 
             'community_info'         => [CommunityController::class, 'info', self::ANY],
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],
+            'communities'            => [CommunityController::class, 'communities', $admin],
+            'licenses'               => [LicenseController::class, 'licenses', [BaseController::ROLE_ADMIN_GENERAL]],
 
             'comunicados'            => [ComunicadoController::class, 'list', self::ANY],
             'amenidades'             => [AmenidadController::class, 'list', self::ANY],
 
             // Caseta y control de acceso operativo (Guardia y Admin)
-            'verify_pass'            => [GuardController::class, 'verifyPass', [BaseController::ROLE_ADMIN, $guard]],
-            'record_access'          => [GuardController::class, 'recordAccess', [BaseController::ROLE_ADMIN, $guard]],
-            'register_delivery'      => [GuardController::class, 'registerDelivery', [BaseController::ROLE_ADMIN, $guard]],
-            'guard_visits'           => [GuardController::class, 'todayVisits', [BaseController::ROLE_ADMIN, $guard]]
+            'verify_pass'            => [GuardController::class, 'verifyPass', [...$admin, $guard]],
+            'record_access'          => [GuardController::class, 'recordAccess', [...$admin, $guard]],
+            'register_delivery'      => [GuardController::class, 'registerDelivery', [...$admin, $guard]],
+            'guard_visits'           => [GuardController::class, 'todayVisits', [...$admin, $guard]]
         ];
     }
 

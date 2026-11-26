@@ -166,28 +166,56 @@
    * ======================================================================= */
   function initSession() {
     currentSession = window.HeylexAPI.getCurrentSession();
-    const allowedRoles = ['GUARDIA', 'ADMINISTRADOR', 'ROLE_ADMIN', 'ROLE_GUARD'];
+    const allowedRoles = ['GUARDIA', 'ADMINISTRADOR', 'ADMINISTRADOR_GENERAL', 'ROLE_ADMIN', 'ROLE_GUARD'];
     const userRole = (currentSession?.user?.role || '').toUpperCase();
 
-    // Si no hay sesión de caseta activa, inicializar sesión de guardia por defecto
     if (!currentSession || !allowedRoles.includes(userRole)) {
-      currentSession = {
-        token: 'mock_jwt_guard_01_' + Date.now(),
-        user: {
-          id: 'usr_guard_01',
-          name: 'Oficial Roberto Gómez',
-          email: 'guardia@heylex.mx',
-          role: 'GUARDIA',
-          avatar: 'avatars/male-1.png'
-        }
-      };
-      try {
-        localStorage.setItem('heylex_auth_session', JSON.stringify(currentSession));
-      } catch (e) {}
+      currentSession = null;
+      showLoginModal();
+      return;
     }
-    
+
     hideLoginModal();
     populateGuardProfile();
+    applyCommunityScope(currentSession.user);
+  }
+
+  async function applyCommunityScope(user) {
+    if (!user || !el.selectCommunity) return;
+    const role = (user.role || '').toUpperCase();
+
+    if (role === 'GUARDIA' || role === 'ROLE_GUARD') {
+      const comm = user.community || { id: 'com_001', name: 'Fraccionamiento Asignado' };
+      el.selectCommunity.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.value = comm.id;
+      opt.textContent = comm.name;
+      el.selectCommunity.appendChild(opt);
+      el.selectCommunity.value = comm.id;
+      el.selectCommunity.disabled = true;
+      el.selectCommunity.title = 'Fraccionamiento asignado al guardia';
+      currentCommunityId = comm.id;
+      return;
+    }
+
+    el.selectCommunity.disabled = false;
+    el.selectCommunity.title = '';
+    try {
+      const communities = await window.HeylexAPI.getAdminCommunities();
+      if (Array.isArray(communities) && communities.length > 0) {
+        el.selectCommunity.innerHTML = '';
+        communities.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          el.selectCommunity.appendChild(opt);
+        });
+        currentCommunityId = communities[0].id;
+        el.selectCommunity.value = currentCommunityId;
+      }
+    } catch (e) {
+      // Mantiene opciones por defecto si falla
+    }
   }
 
   function showLoginModal() {
@@ -777,6 +805,8 @@
         currentSession = session;
         hideLoginModal();
         populateGuardProfile();
+        await applyCommunityScope(session.user);
+        loadVisits();
         window.HeylexUI.toast({
           title: 'Sesión Iniciada',
           message: `Bienvenido Oficial ${session.user.name}`,

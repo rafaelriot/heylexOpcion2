@@ -320,6 +320,72 @@
                 <span class="material-symbols-outlined text-xl">login</span>
                 <span>Ingresar al Portal</span>
               </button>
+
+              <div class="pt-2 text-center border-t border-outline-variant/30">
+                <button type="button" id="show-redeem-form-btn" class="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1">
+                  <span class="material-symbols-outlined text-sm text-secondary">vpn_key</span>
+                  <span>¿Tienes un código de invitación? Crear mi cuenta</span>
+                </button>
+              </div>
+            </form>
+
+            <!-- Formulario Sencillo de Canje de Código -->
+            <form id="heylex-redeem-form" class="space-y-3 hidden">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Código de Invitación *</label>
+                <input type="text" id="redeem-code" required placeholder="Ej. INV-IB8LL3"
+                  class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm font-mono uppercase outline-none">
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Nombre(s) *</label>
+                  <input type="text" id="redeem-first-name" required placeholder="Ej. Laura"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Apellido Paterno *</label>
+                  <input type="text" id="redeem-last-name" required placeholder="Ej. Méndez"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Correo Electrónico *</label>
+                  <input type="email" id="redeem-email" required placeholder="tu@correo.mx"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Contraseña * (mín. 6)</label>
+                  <input type="password" id="redeem-password" required minlength="6" placeholder="••••••"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Teléfono</label>
+                  <input type="text" id="redeem-phone" placeholder="+52 993 000 0000"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Calle y Número / Lote</label>
+                  <input type="text" id="redeem-address" placeholder="Ej. Roble Real 42-B"
+                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                </div>
+              </div>
+
+              <button type="submit" id="redeem-submit-btn" class="w-full h-11 bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary font-label-md font-bold uppercase rounded-lg shadow-md transition-all flex items-center justify-center gap-2">
+                <span class="material-symbols-outlined text-lg">check_circle</span>
+                <span>Canjear Código y Crear Cuenta</span>
+              </button>
+
+              <div class="pt-2 text-center border-t border-outline-variant/30">
+                <button type="button" id="show-login-form-btn" class="text-xs font-bold text-on-surface-variant hover:text-primary hover:underline">
+                  Ya tengo cuenta, iniciar sesión
+                </button>
+              </div>
             </form>
           </div>
         </div>
@@ -676,6 +742,30 @@
     // Login Form Submit
     const loginForm = document.getElementById('heylex-login-form');
     loginForm.addEventListener('submit', handleLoginSubmit);
+
+    // Toggle Login <-> Canje de Código
+    const redeemForm = document.getElementById('heylex-redeem-form');
+    const showRedeemBtn = document.getElementById('show-redeem-form-btn');
+    const showLoginBtn = document.getElementById('show-login-form-btn');
+    const errAlert = document.getElementById('login-error-alert');
+
+    if (showRedeemBtn && redeemForm) {
+      showRedeemBtn.addEventListener('click', () => {
+        errAlert?.classList.add('hidden');
+        loginForm.classList.add('hidden');
+        redeemForm.classList.remove('hidden');
+      });
+    }
+    if (showLoginBtn && redeemForm) {
+      showLoginBtn.addEventListener('click', () => {
+        errAlert?.classList.add('hidden');
+        redeemForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+      });
+    }
+    if (redeemForm) {
+      redeemForm.addEventListener('submit', handleRedeemSubmit);
+    }
 
     // Logout Button
     const logoutBtn = document.getElementById('logout-btn');
@@ -1678,6 +1768,10 @@
 
     try {
       const session = await window.HeylexAPI.login(email, pass);
+      if ((session.user?.role || '').toUpperCase() === 'GUARDIA') {
+        window.location.href = 'caseta.html';
+        return;
+      }
       updateHeaderUserStatus(session);
       updatePersistentResidentDock(session);
       window.showToast?.('Bienvenido', `Sesión iniciada como ${session.user.name}`);
@@ -1690,6 +1784,52 @@
       submitBtn.innerHTML = `
         <span class="material-symbols-outlined text-xl">login</span>
         <span>Ingresar al Portal</span>
+      `;
+    }
+  }
+
+  async function handleRedeemSubmit(e) {
+    e.preventDefault();
+    const errAlert = document.getElementById('login-error-alert');
+    const submitBtn = document.getElementById('redeem-submit-btn');
+
+    const payload = {
+      code: (document.getElementById('redeem-code')?.value || '').trim().toUpperCase(),
+      firstName: (document.getElementById('redeem-first-name')?.value || '').trim(),
+      lastName: (document.getElementById('redeem-last-name')?.value || '').trim(),
+      email: (document.getElementById('redeem-email')?.value || '').trim(),
+      password: document.getElementById('redeem-password')?.value || '',
+      phone: (document.getElementById('redeem-phone')?.value || '').trim(),
+      address: (document.getElementById('redeem-address')?.value || '').trim()
+    };
+
+    errAlert.classList.add('hidden');
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = `
+      <span class="material-symbols-outlined text-lg animate-spin">sync</span>
+      <span>Creando cuenta...</span>
+    `;
+
+    try {
+      const session = await window.HeylexAPI.redeemEnrollmentCode(payload);
+      window.showToast?.('¡Cuenta Creada!', `Bienvenido a ${session.user.community?.name || 'HEYLEX'}`);
+
+      if (session.user.role === 'ADMINISTRADOR') {
+        window.location.href = 'admin.html';
+        return;
+      }
+
+      updateHeaderUserStatus(session);
+      updatePersistentResidentDock(session);
+      showProfileDashboard(session.user);
+    } catch (err) {
+      errAlert.classList.remove('hidden');
+      document.getElementById('login-error-msg').textContent = err.message || 'No se pudo canjear el código.';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = `
+        <span class="material-symbols-outlined text-lg">check_circle</span>
+        <span>Canjear Código y Crear Cuenta</span>
       `;
     }
   }

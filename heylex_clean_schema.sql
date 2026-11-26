@@ -1,4 +1,7 @@
 -- ==============================================================================
+-- AVISO: Este archivo fue reemplazado por database/heylex_xampp_install.sql
+--        (instalación limpia, alineada con backend/models/*.php, en utf8mb4).
+-- ==============================================================================
 -- HEYLEX SECURITY PLATFORM - BASE DE DATOS LIGERA, MODERNA Y OPTIMIZADA
 -- Compatible con: MySQL 5.7+ / MariaDB 10.3+ / MySQL 8.0+
 -- Base de Datos: seteinc_app

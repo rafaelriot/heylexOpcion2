@@ -219,27 +219,66 @@
       </div>
 
       <!-- MAIN NAVIGATION TABS FOR DASHBOARD TABLES -->
-      <div class="flex items-center gap-2 overflow-x-auto border-b border-gray-200 pb-2">
-        <button class="dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0" data-tab="residents">
-          <span class="material-symbols-outlined text-lg">group</span>
-          <span>Padrón Residentes</span>
-        </button>
-        <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="access_logs">
-          <span class="material-symbols-outlined text-lg text-secondary">history</span>
-          <span>Bitácora de Caseta (Accesos)</span>
-        </button>
-        <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="visits">
-          <span class="material-symbols-outlined text-lg text-primary">qr_code_2</span>
-          <span>Visitas Programadas</span>
-        </button>
-        <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="enrollment">
-          <span class="material-symbols-outlined text-lg text-amber-600">key</span>
-          <span>Códigos de Enrolamiento</span>
-        </button>
-        <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="finance">
-          <span class="material-symbols-outlined text-lg text-emerald-600">payments</span>
-          <span>Finanzas & Cuotas</span>
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0" data-tab="residents">
+            <span class="material-symbols-outlined text-lg">group</span>
+            <span>Residentes</span>
+          </button>
+          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="access_logs">
+            <span class="material-symbols-outlined text-lg text-secondary">history</span>
+            <span>Bitácora</span>
+          </button>
+          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="visits">
+            <span class="material-symbols-outlined text-lg text-primary">qr_code_2</span>
+            <span>Visitas</span>
+          </button>
+          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="finance">
+            <span class="material-symbols-outlined text-lg text-emerald-600">payments</span>
+            <span>Finanzas</span>
+          </button>
+        </div>
+
+        <!-- Configuración Dropdown -->
+        <div class="relative" id="config-menu-wrapper">
+          <button id="config-menu-btn" type="button" class="px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0">
+            <span class="material-symbols-outlined text-lg text-primary">settings</span>
+            <span id="config-menu-label">Configuración</span>
+            <span class="material-symbols-outlined text-base">expand_more</span>
+          </button>
+
+          <div id="config-menu-dropdown" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-200 py-2 z-40">
+            <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">Administración del Sistema</div>
+            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="users" data-config-label="Usuarios">
+              <span class="material-symbols-outlined text-indigo-600 text-xl mt-0.5 shrink-0">manage_accounts</span>
+              <div>
+                <div class="text-xs font-bold text-primary">Usuarios y Personal</div>
+                <div class="text-[11px] text-gray-500 leading-snug">Alta, edición y baja de residentes, guardias y admins.</div>
+              </div>
+            </button>
+            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Códigos">
+              <span class="material-symbols-outlined text-amber-600 text-xl mt-0.5 shrink-0">key</span>
+              <div>
+                <div class="text-xs font-bold text-primary">Códigos de Enrolamiento</div>
+                <div class="text-[11px] text-gray-500 leading-snug">Generar claves de invitación para auto-registro.</div>
+              </div>
+            </button>
+            <button id="config-item-communities" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors border-t border-gray-100 mt-1 pt-2.5" data-config-tab="communities" data-config-label="Fraccionamientos">
+              <span class="material-symbols-outlined text-[#576500] text-xl mt-0.5 shrink-0">location_city</span>
+              <div>
+                <div class="text-xs font-bold text-primary">Fraccionamientos</div>
+                <div class="text-[11px] text-gray-500 leading-snug">Inmuebles, direcciones y datos bancarios SPEI.</div>
+              </div>
+            </button>
+            <button id="config-item-licenses" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="licenses" data-config-label="Licencias">
+              <span class="material-symbols-outlined text-emerald-700 text-xl mt-0.5 shrink-0">workspace_premium</span>
+              <div>
+                <div class="text-xs font-bold text-primary">Planes y Licencias</div>
+                <div class="text-[11px] text-gray-500 leading-snug">Agregar, modificar o dar de baja licencias SaaS.</div>
+              </div>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- ================= PANE 1: RESIDENTS TABLE ================= -->
@@ -283,6 +322,60 @@
           <!-- Empty state message -->
           <div id="table-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
             No se encontraron residentes con el criterio de búsqueda seleccionado.
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PANE 1B: GESTIÓN DE USUARIOS ================= -->
+      <div id="tab-pane-users" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-4 p-5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                <span class="material-symbols-outlined text-lg">manage_accounts</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Directorio General de Usuarios</h3>
+                <p class="text-[11px] text-gray-500">Administradores, guardias de seguridad y residentes del fraccionamiento.</p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <select id="user-role-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                <option value="ALL" selected>Todos los Roles</option>
+                <option value="RESIDENTE">Solo Residentes</option>
+                <option value="GUARDIA">Solo Guardias</option>
+                <option value="ADMINISTRADOR">Solo Administradores</option>
+                <option value="ADMINISTRADOR_GENERAL">Solo Admin General</option>
+              </select>
+              <div class="relative flex-1 sm:w-64">
+                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                <input type="text" id="users-search-input" placeholder="Buscar usuario, correo, lote..." 
+                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              </div>
+              <button id="btn-open-create-user-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                <span class="material-symbols-outlined text-base">person_add</span>
+                <span>Nuevo Usuario</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Usuario</th>
+                  <th class="py-3 px-4">Rol</th>
+                  <th class="py-3 px-4">Ubicación / Área</th>
+                  <th class="py-3 px-4">Token QR / Estatus</th>
+                  <th class="py-3 px-4 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+
+          <div id="users-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No se encontraron usuarios con los criterios seleccionados.
           </div>
         </div>
       </div>
@@ -627,6 +720,100 @@
             </div>
           </div>
 
+        </div>
+      </div>
+
+      <!-- ================= PANE 6: FRACCIONAMIENTOS Y LICENCIAS (ADMIN GENERAL) ================= -->
+      <div id="tab-pane-communities" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-4 p-5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-lime-100 text-[#576500] flex items-center justify-center font-bold">
+                <span class="material-symbols-outlined text-lg">location_city</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Fraccionamientos y Licencias SaaS</h3>
+                <p class="text-[11px] text-gray-500">Administra inmuebles, planes contratados, vigencias y claves de licencia.</p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="relative flex-1 sm:w-64">
+                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                <input type="text" id="communities-search-input" placeholder="Buscar fraccionamiento, plan..." 
+                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              </div>
+              <button id="btn-open-create-community-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                <span class="material-symbols-outlined text-base">add_business</span>
+                <span>Nuevo Fraccionamiento</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Fraccionamiento / Inmueble</th>
+                  <th class="py-3 px-4">Plan y Clave de Licencia</th>
+                  <th class="py-3 px-4">Vigencia</th>
+                  <th class="py-3 px-4">Activaciones</th>
+                  <th class="py-3 px-4 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="communities-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+
+          <div id="communities-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No se encontraron fraccionamientos con ese criterio.
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PANE 7: PLANES Y LICENCIAS (ADMIN GENERAL) ================= -->
+      <div id="tab-pane-licenses" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-4 p-5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <span class="material-symbols-outlined text-lg">workspace_premium</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Catálogo de Planes y Licencias</h3>
+                <p class="text-[11px] text-gray-500">Asigna, renueva o suspende licencias SaaS por fraccionamiento.</p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="relative flex-1 sm:w-64">
+                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                <input type="text" id="licenses-search-input" placeholder="Buscar plan o clave..." 
+                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              </div>
+              <button id="btn-open-create-license-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                <span class="material-symbols-outlined text-base">add_card</span>
+                <span>Nueva Licencia</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Plan y Clave</th>
+                  <th class="py-3 px-4">Vigencia</th>
+                  <th class="py-3 px-4">Activaciones</th>
+                  <th class="py-3 px-4">Uso / Estatus</th>
+                  <th class="py-3 px-4 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="licenses-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+
+          <div id="licenses-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No se encontraron licencias con los filtros seleccionados.
+          </div>
         </div>
       </div>
 

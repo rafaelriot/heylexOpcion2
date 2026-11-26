@@ -8,6 +8,7 @@
 (function () {
   let currentCommunityId = null;
   let currentFilter = 'ALL';
+  let currentRoleFilter = 'ALL';
   let currentTab = 'residents';
   let residentToSuspend = null;
 
@@ -63,27 +64,78 @@
     }
   }
 
+  function activateTab(tabName, configLabel = null) {
+    const idleBtnCls = 'dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
+    const activeBtnCls = 'dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0';
+
+    document.querySelectorAll('.dash-tab-btn').forEach((b) => {
+      b.className = (b.getAttribute('data-tab') === tabName && !configLabel) ? activeBtnCls : idleBtnCls;
+    });
+
+    const configBtn = document.getElementById('config-menu-btn');
+    const configLabelEl = document.getElementById('config-menu-label');
+    if (configBtn && configLabelEl) {
+      if (configLabel) {
+        configBtn.className = 'px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0';
+        configLabelEl.textContent = `Configuración · ${configLabel}`;
+      } else {
+        configBtn.className = 'px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
+        configLabelEl.textContent = 'Configuración';
+      }
+    }
+
+    currentTab = tabName;
+    document.querySelectorAll('.dash-pane').forEach((pane) => pane.classList.add('hidden'));
+    const activePane = document.getElementById(`tab-pane-${currentTab}`);
+    if (activePane) activePane.classList.remove('hidden');
+
+    if (currentTab === 'users') loadUsersTable();
+    else if (currentTab === 'communities') loadCommunitiesTable();
+    else if (currentTab === 'licenses') loadLicensesTable();
+    else if (currentTab === 'access_logs') loadAccessLogsTable();
+    else if (currentTab === 'visits') loadAllVisitsTable();
+    else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
+    else if (currentTab === 'finance') loadFinanceModule();
+  }
+
   function bindEventListeners() {
     // Navigation Tabs Controller
     document.querySelectorAll('.dash-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.dash-tab-btn').forEach((b) => {
-          b.className = 'dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
-        });
-        btn.className = 'dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0';
-        
-        currentTab = btn.getAttribute('data-tab');
-        document.querySelectorAll('.dash-pane').forEach((pane) => pane.classList.add('hidden'));
-        const activePane = document.getElementById(`tab-pane-${currentTab}`);
-        if (activePane) activePane.classList.remove('hidden');
-
-        // Load tab specific data
-        if (currentTab === 'access_logs') loadAccessLogsTable();
-        else if (currentTab === 'visits') loadAllVisitsTable();
-        else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
-        else if (currentTab === 'finance') loadFinanceModule();
+        activateTab(btn.getAttribute('data-tab'), null);
       });
     });
+
+    // Configuración Dropdown Controller
+    const configWrapper = document.getElementById('config-menu-wrapper');
+    const configBtn = document.getElementById('config-menu-btn');
+    const configDropdown = document.getElementById('config-menu-dropdown');
+
+    if (configBtn && configDropdown) {
+      configBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        configDropdown.classList.toggle('hidden');
+      });
+
+      document.querySelectorAll('.config-menu-item').forEach((item) => {
+        item.addEventListener('click', () => {
+          configDropdown.classList.add('hidden');
+          activateTab(item.getAttribute('data-config-tab'), item.getAttribute('data-config-label'));
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        if (configWrapper && !configWrapper.contains(e.target)) {
+          configDropdown.classList.add('hidden');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          configDropdown.classList.add('hidden');
+        }
+      });
+    }
 
     // Refresh buttons
     const refLogs = document.getElementById('refresh-logs-btn');
@@ -278,6 +330,53 @@
       });
     }
 
+    // Role Filter (Todos / Residentes / Guardias / Administradores) en pestaña Usuarios
+    const roleFilterEl = document.getElementById('user-role-filter');
+    if (roleFilterEl) {
+      roleFilterEl.addEventListener('change', (e) => {
+        currentRoleFilter = e.target.value;
+        loadUsersTable();
+      });
+    }
+
+    // Buscador en pestaña Usuarios
+    const usersSearchEl = document.getElementById('users-search-input');
+    if (usersSearchEl) {
+      usersSearchEl.addEventListener('input', () => {
+        loadUsersTable();
+      });
+    }
+
+    // Alta de Usuario (Admin / Guardia / Residente)
+    const btnCreateUser = document.getElementById('btn-open-create-user-modal');
+    if (btnCreateUser) {
+      btnCreateUser.addEventListener('click', () => openUserFormModal(null));
+    }
+
+    // Buscador en pestaña Fraccionamientos
+    const commSearchEl = document.getElementById('communities-search-input');
+    if (commSearchEl) {
+      commSearchEl.addEventListener('input', () => {
+        loadCommunitiesTable();
+      });
+    }
+
+    // Alta de Fraccionamiento / Comunidad
+    const btnCreateCommunity = document.getElementById('btn-open-create-community-modal');
+    if (btnCreateCommunity) {
+      btnCreateCommunity.addEventListener('click', () => openCommunityFormModal(null));
+    }
+
+    // Planes y Licencias
+    const licSearchEl = document.getElementById('licenses-search-input');
+    if (licSearchEl) {
+      licSearchEl.addEventListener('input', () => loadLicensesTable());
+    }
+    const btnCreateLicense = document.getElementById('btn-open-create-license-modal');
+    if (btnCreateLicense) {
+      btnCreateLicense.addEventListener('click', () => openLicenseFormModal(null));
+    }
+
     // Logout
     const logoutBtn = document.getElementById('admin-logout-btn');
     if (logoutBtn) {
@@ -296,9 +395,17 @@
     }
   }
 
+  function isAdminRole(role) {
+    return role === 'ADMINISTRADOR' || role === 'ADMINISTRADOR_GENERAL';
+  }
+
   function checkAdminSession() {
     const session = window.HeylexAPI.getCurrentSession();
-    if (session && session.user && session.user.role === 'ADMINISTRADOR') {
+    if (session && session.user && session.user.role === 'GUARDIA') {
+      window.location.href = 'caseta.html';
+      return;
+    }
+    if (session && session.user && isAdminRole(session.user.role)) {
       showDashboardView(session.user);
     } else {
       showLoginView();
@@ -310,31 +417,51 @@
     document.getElementById('admin-dashboard-view').classList.add('hidden');
   }
 
+  async function refreshCommunitySelector(preferredId = null) {
+    const communities = await window.HeylexAPI.getAdminCommunities();
+    const selector = document.getElementById('community-selector');
+    selector.innerHTML = '';
+
+    if (communities.length === 0) {
+      selector.innerHTML = `<option value="">Sin fraccionamientos asignados</option>`;
+      return communities;
+    }
+
+    communities.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = `${c.name} (${c.type})`;
+      selector.appendChild(opt);
+    });
+
+    const targetId = preferredId && communities.some(c => String(c.id) === String(preferredId))
+      ? preferredId
+      : communities[0].id;
+    selector.value = targetId;
+    currentCommunityId = targetId;
+    return communities;
+  }
+
   async function showDashboardView(adminUser) {
     document.getElementById('admin-login-view').classList.add('hidden');
     document.getElementById('admin-dashboard-view').classList.remove('hidden');
     document.getElementById('current-admin-name').textContent = adminUser.name;
 
+    const configCommItem = document.getElementById('config-item-communities');
+    if (configCommItem) {
+      configCommItem.classList.toggle('hidden', adminUser.role !== 'ADMINISTRADOR_GENERAL');
+    }
+    const configLicItem = document.getElementById('config-item-licenses');
+    if (configLicItem) {
+      configLicItem.classList.toggle('hidden', adminUser.role !== 'ADMINISTRADOR_GENERAL');
+    }
+
     // Load assigned communities for multitenancy
     try {
-      const communities = await window.HeylexAPI.getAdminCommunities();
-      const selector = document.getElementById('community-selector');
-      selector.innerHTML = '';
-
-      if (communities.length === 0) {
-        selector.innerHTML = `<option value="">Sin fraccionamientos asignados</option>`;
-        return;
+      const communities = await refreshCommunitySelector();
+      if (communities.length > 0) {
+        loadDashboardData();
       }
-
-      communities.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.id;
-        opt.textContent = `${c.name} (${c.type})`;
-        selector.appendChild(opt);
-      });
-
-      currentCommunityId = communities[0].id;
-      loadDashboardData();
     } catch (err) {
       showToast(err.message || 'Error al cargar comunidades');
     }
@@ -342,7 +469,15 @@
 
   async function loadDashboardData() {
     if (!currentCommunityId) return;
-    await Promise.all([loadMetrics(), loadResidentsTable()]);
+    const tasks = [loadMetrics(), loadResidentsTable()];
+    if (currentTab === 'users') {
+      tasks.push(loadUsersTable());
+    } else if (currentTab === 'communities') {
+      tasks.push(loadCommunitiesTable());
+    } else if (currentTab === 'licenses') {
+      tasks.push(loadLicensesTable());
+    }
+    await Promise.all(tasks);
   }
 
   async function loadMetrics() {
@@ -1128,6 +1263,779 @@
     }
   }
 
+  // Tabla de Fraccionamientos y Licencias SaaS (Administrador General)
+  async function loadCommunitiesTable() {
+    const tbody = document.getElementById('communities-table-body');
+    const emptyState = document.getElementById('communities-empty-state');
+    if (!tbody) return;
+
+    const q = (document.getElementById('communities-search-input')?.value || '').trim().toLowerCase();
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando fraccionamientos...</td></tr>`;
+
+    try {
+      let communities = await window.HeylexAPI.getAdminCommunities();
+      if (q) {
+        communities = communities.filter(c =>
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.address || '').toLowerCase().includes(q) ||
+          (c.licensePlan || '').toLowerCase().includes(q) ||
+          (c.licenseKey || '').toLowerCase().includes(q)
+        );
+      }
+
+      tbody.innerHTML = '';
+      if (communities.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      const statusBadgeMap = {
+        activo: '<span class="px-2 py-0.5 rounded-full bg-lime-100 text-[#3f4a00] text-[10px] font-black uppercase">Activa</span>',
+        inactivo: '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Inactiva</span>',
+        expirado: '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-black uppercase">Expirada</span>'
+      };
+
+      communities.forEach((c) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const licStatus = (c.licenseStatus || 'activo').toLowerCase();
+        const badge = statusBadgeMap[licStatus] || statusBadgeMap.activo;
+        const maxAct = c.maxActivations || 100;
+        const curAct = c.currentActivations || 0;
+        const pct = Math.min(100, Math.round((curAct / maxAct) * 100));
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-primary">${c.name}</div>
+            <div class="text-[11px] text-gray-500 capitalize">${c.type || 'fraccionamiento'} · ${c.address || 'Sin dirección'}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-gray-800 flex items-center gap-2">${c.licensePlan || 'Plan Estándar'} ${badge}</div>
+            <div class="text-[11px] font-mono text-gray-500 mt-0.5">${c.licenseKey || 'Sin clave'}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-semibold text-gray-800">${c.licenseValidUntil || '2026-12-31'}</div>
+            <div class="text-[10px] text-gray-500">${c.bank || 'BBVA México'}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-gray-800">${curAct} / ${maxAct}</div>
+            <div class="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
+              <div class="h-full bg-primary rounded-full" style="width:${pct}%"></div>
+            </div>
+          </td>
+          <td class="py-3.5 px-4 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <button class="edit-comm-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">edit</span>
+                <span>Editar / Licencia</span>
+              </button>
+              <button class="delete-comm-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">delete</span>
+                <span>Eliminar</span>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector('.edit-comm-btn').addEventListener('click', () => openCommunityFormModal(c));
+        tr.querySelector('.delete-comm-btn').addEventListener('click', () => handleDeleteCommunity(c));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar fraccionamientos.'}</td></tr>`;
+    }
+  }
+
+  async function handleDeleteCommunity(comm) {
+    const confirmed = await window.HeylexUI.confirm({
+      title: 'Eliminar Fraccionamiento',
+      message: `¿Deseas dar de baja "${comm.name}"?\nSe desactivará el fraccionamiento y su licencia SaaS.`,
+      confirmText: 'Sí, Eliminar',
+      cancelText: 'Cancelar',
+      isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+      await window.HeylexAPI.deleteCommunity(comm.communityId || comm.id);
+      await refreshCommunitySelector();
+      await loadDashboardData();
+      showToast(`Fraccionamiento eliminado: ${comm.name}`);
+    } catch (err) {
+      window.HeylexUI.alert({
+        title: 'No se pudo eliminar',
+        message: err.message || 'Ocurrió un error al eliminar el fraccionamiento.',
+        type: 'error'
+      });
+    }
+  }
+
+  // Modal Corporativo: Alta / Edición de Fraccionamiento (seleccionando licencia del catálogo)
+  async function openCommunityFormModal(existing = null) {
+    const isEdit = Boolean(existing && (existing.communityId || existing.id));
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    let licenses = [];
+    try {
+      licenses = await window.HeylexAPI.getLicenses('');
+    } catch (e) {
+      licenses = [];
+    }
+
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+    const selectCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-primary focus:border-primary focus:outline-none bg-gray-50 box-border';
+
+    const selType = existing?.type || 'fraccionamiento';
+    const selLicId = Number(existing?.licenseId || 0);
+    const licenseOptions = [
+      `<option value="0">-- Sin licencia asignada --</option>`,
+      ...licenses.map(l => `
+        <option value="${l.id}" ${Number(l.id) === selLicId ? 'selected' : ''}>
+          ${esc(l.plan)} (${esc(l.key)}) · Vence ${esc(l.validUntil || 'N/A')}
+        </option>
+      `)
+    ].join('');
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="${labelCls}">Nombre del Fraccionamiento *</label>
+            <input type="text" id="modal-comm-name" value="${esc(existing?.name)}" placeholder="Ej. Residencial Los Pinos" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Tipo de Inmueble</label>
+            <select id="modal-comm-type" class="${selectCls}">
+              <option value="fraccionamiento" ${selType === 'fraccionamiento' ? 'selected' : ''}>Fraccionamiento</option>
+              <option value="condominio" ${selType === 'condominio' ? 'selected' : ''}>Condominio</option>
+              <option value="residencial" ${selType === 'residencial' ? 'selected' : ''}>Residencial</option>
+              <option value="edificio" ${selType === 'edificio' ? 'selected' : ''}>Edificio / Torre</option>
+              <option value="estacionamiento" ${selType === 'estacionamiento' ? 'selected' : ''}>Estacionamiento</option>
+              <option value="fabrica" ${selType === 'fabrica' ? 'selected' : ''}>Parque Industrial</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="${labelCls}">Plan / Licencia Asignada</label>
+          <select id="modal-comm-license" class="${selectCls}">
+            ${licenseOptions}
+          </select>
+        </div>
+
+        <div>
+          <label class="${labelCls}">Dirección / Ubicación</label>
+          <input type="text" id="modal-comm-address" value="${esc(existing?.address)}" placeholder="Ej. Av. Paseo Tabasco 450, Villahermosa" class="${inputCls}">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">WhatsApp / Teléfono Caseta</label>
+            <input type="text" id="modal-comm-phone" value="${esc(existing?.phone || existing?.whatsapp)}" placeholder="529931234567" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Descripción Breve</label>
+            <input type="text" id="modal-comm-desc" value="${esc(existing?.description)}" placeholder="Fraccionamiento Residencial Privado" class="${inputCls}">
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-gray-100 space-y-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Datos Bancarios para Pagos (SPEI)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="${labelCls}">Banco</label>
+              <input type="text" id="modal-comm-bank" value="${esc(existing?.bank || 'BBVA México')}" class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">Beneficiario</label>
+              <input type="text" id="modal-comm-beneficiary" value="${esc(existing?.beneficiary)}" placeholder="Asociación A.C." class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">CLABE (18 dígitos)</label>
+              <input type="text" id="modal-comm-clabe" value="${esc(existing?.clabe)}" placeholder="012 790 00000000000 0" class="${inputCls}">
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const confirmed = await window.HeylexUI.modal({
+      title: isEdit ? `Editar Fraccionamiento: ${existing.name}` : 'Registrar Nuevo Fraccionamiento',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Guardar Fraccionamiento',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+
+    if (!confirmed) return;
+
+    const payload = {
+      name: (document.getElementById('modal-comm-name')?.value || '').trim(),
+      type: document.getElementById('modal-comm-type')?.value || 'fraccionamiento',
+      licenseId: parseInt(document.getElementById('modal-comm-license')?.value || '0', 10),
+      address: (document.getElementById('modal-comm-address')?.value || '').trim(),
+      phone: (document.getElementById('modal-comm-phone')?.value || '').trim(),
+      whatsapp: (document.getElementById('modal-comm-phone')?.value || '').trim(),
+      description: (document.getElementById('modal-comm-desc')?.value || '').trim(),
+      bank: (document.getElementById('modal-comm-bank')?.value || '').trim(),
+      beneficiary: (document.getElementById('modal-comm-beneficiary')?.value || '').trim(),
+      clabe: (document.getElementById('modal-comm-clabe')?.value || '').trim()
+    };
+
+    if (!payload.name) {
+      window.HeylexUI.alert({
+        title: 'Nombre Requerido',
+        message: 'Ingresa el nombre del fraccionamiento o inmueble.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    try {
+      const saved = isEdit
+        ? await window.HeylexAPI.updateCommunity(existing.communityId || existing.id, payload)
+        : await window.HeylexAPI.createCommunity(payload);
+      await refreshCommunitySelector(isEdit ? currentCommunityId : saved.id);
+      await loadDashboardData();
+      window.HeylexUI.alert({
+        title: isEdit ? 'Fraccionamiento Actualizado' : 'Fraccionamiento Registrado',
+        message: `"${saved.name}" (${saved.licensePlan}) guardado correctamente.`,
+        type: 'success'
+      });
+      showToast(isEdit ? `Actualizado: ${saved.name}` : `Fraccionamiento creado: ${saved.name}`);
+    } catch (e) {
+      window.HeylexUI.alert({
+        title: isEdit ? 'Error al Actualizar' : 'Error al Registrar',
+        message: e.message || 'No se pudo guardar el fraccionamiento.',
+        type: 'error'
+      });
+    }
+  }
+
+  // Tabla de Planes y Licencias SaaS (Catálogo independiente)
+  async function loadLicensesTable() {
+    const tbody = document.getElementById('licenses-table-body');
+    const emptyState = document.getElementById('licenses-empty-state');
+    if (!tbody) return;
+
+    const searchVal = document.getElementById('licenses-search-input')?.value || '';
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando licencias...</td></tr>`;
+
+    try {
+      const licenses = await window.HeylexAPI.getLicenses(searchVal);
+      tbody.innerHTML = '';
+
+      if (licenses.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      const statusBadgeMap = {
+        activo: '<span class="px-2 py-0.5 rounded-full bg-lime-100 text-[#3f4a00] text-[10px] font-black uppercase">Activa</span>',
+        inactivo: '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Inactiva</span>',
+        expirado: '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-black uppercase">Expirada</span>'
+      };
+
+      licenses.forEach((lic) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const maxAct = lic.maxActivations || 100;
+        const curAct = lic.currentActivations || 0;
+        const pct = Math.min(100, Math.round((curAct / maxAct) * 100));
+        const assignedText = lic.assignedCount > 0 ? `${lic.assignedCount} fracc.` : 'Disponible';
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-primary">${lic.plan}</div>
+            <div class="text-[11px] font-mono text-gray-500">${lic.key}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-semibold text-gray-800">${lic.validUntil || 'Sin límite'}</div>
+            <div class="text-[10px] text-gray-500">Desde: ${lic.validFrom || '—'}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-gray-800">${curAct} / ${maxAct}</div>
+            <div class="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
+              <div class="h-full bg-primary rounded-full" style="width:${pct}%"></div>
+            </div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="flex items-center gap-2">${statusBadgeMap[lic.status] || lic.status}</div>
+            <div class="text-[10px] text-gray-500 mt-1">${assignedText}</div>
+          </td>
+          <td class="py-3.5 px-4 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <button class="edit-lic-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">edit</span>
+                <span>Editar</span>
+              </button>
+              <button class="delete-lic-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">delete</span>
+                <span>Eliminar</span>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector('.edit-lic-btn').addEventListener('click', () => openLicenseFormModal(lic));
+        tr.querySelector('.delete-lic-btn').addEventListener('click', () => handleDeleteLicense(lic));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar licencias.'}</td></tr>`;
+    }
+  }
+
+  async function handleDeleteLicense(lic) {
+    const confirmed = await window.HeylexUI.confirm({
+      title: 'Eliminar Plan / Licencia',
+      message: `¿Deseas eliminar la licencia "${lic.plan}" (${lic.key})?`,
+      confirmText: 'Sí, Eliminar',
+      cancelText: 'Cancelar',
+      isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+      await window.HeylexAPI.deleteLicense(lic.id);
+      await loadDashboardData();
+      showToast(`Licencia eliminada: ${lic.key}`);
+    } catch (err) {
+      window.HeylexUI.alert({
+        title: 'No se pudo eliminar',
+        message: err.message || 'Ocurrió un error al eliminar la licencia.',
+        type: 'error'
+      });
+    }
+  }
+
+  // Modal Corporativo: Alta / Edición de Plan o Licencia (catálogo independiente)
+  async function openLicenseFormModal(existing = null) {
+    const isEdit = Boolean(existing && existing.id);
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+    const selectCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-primary focus:border-primary focus:outline-none bg-gray-50 box-border';
+
+    const today = new Date().toISOString().split('T')[0];
+    const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
+    const selStatus = existing?.status || 'activo';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Nombre del Plan *</label>
+            <input type="text" id="modal-lic-plan" value="${esc(existing?.plan || 'Plan Premium Residencial 2026')}" placeholder="Ej. Plan Pro 2026" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Clave (vacío = auto)</label>
+            <input type="text" id="modal-lic-key" value="${esc(existing?.key)}" placeholder="Ej. HLX-2026-PRO" class="${inputCls} font-mono uppercase">
+          </div>
+          <div>
+            <label class="${labelCls}">Estado</label>
+            <select id="modal-lic-status" class="${selectCls}">
+              <option value="activo" ${selStatus === 'activo' ? 'selected' : ''}>Activa</option>
+              <option value="inactivo" ${selStatus === 'inactivo' ? 'selected' : ''}>Inactiva</option>
+              <option value="expirado" ${selStatus === 'expirado' ? 'selected' : ''}>Expirada</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Activación</label>
+            <input type="date" id="modal-lic-from" value="${esc(existing?.validFrom || today)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Vigencia Hasta</label>
+            <input type="date" id="modal-lic-until" value="${esc(existing?.validUntil || nextYear)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Máx. Activaciones</label>
+            <input type="number" min="1" id="modal-lic-max" value="${esc(existing?.maxActivations || 200)}" class="${inputCls}">
+          </div>
+        </div>
+      </div>
+    `;
+
+    const confirmed = await window.HeylexUI.modal({
+      title: isEdit ? `Editar Licencia: ${existing.plan}` : 'Nueva Licencia / Plan SaaS',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Registrar Licencia',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+
+    if (!confirmed) return;
+
+    const payload = {
+      plan: (document.getElementById('modal-lic-plan')?.value || '').trim(),
+      key: (document.getElementById('modal-lic-key')?.value || '').trim(),
+      status: document.getElementById('modal-lic-status')?.value || 'activo',
+      validFrom: document.getElementById('modal-lic-from')?.value || today,
+      validUntil: document.getElementById('modal-lic-until')?.value || nextYear,
+      maxActivations: parseInt(document.getElementById('modal-lic-max')?.value || '200', 10)
+    };
+
+    if (!payload.plan) {
+      window.HeylexUI.alert({
+        title: 'Datos Incompletos',
+        message: 'Ingresa el nombre del plan.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    try {
+      const saved = isEdit
+        ? await window.HeylexAPI.updateLicense(existing.id, payload)
+        : await window.HeylexAPI.createLicense(payload);
+      await loadDashboardData();
+      window.HeylexUI.alert({
+        title: isEdit ? 'Licencia Actualizada' : 'Licencia Registrada',
+        message: `${saved.plan} (${saved.key}) guardada en el catálogo.`,
+        type: 'success'
+      });
+      showToast(isEdit ? `Licencia actualizada: ${saved.key}` : `Licencia creada: ${saved.key}`);
+    } catch (e) {
+      window.HeylexUI.alert({
+        title: isEdit ? 'Error al Actualizar' : 'Error al Registrar',
+        message: e.message || 'No se pudo guardar la licencia.',
+        type: 'error'
+      });
+    }
+  }
+
+  // Tabla de Directorio General de Usuarios (Admin, Guardia, Residente)
+  async function loadUsersTable() {
+    const tbody = document.getElementById('users-table-body');
+    const emptyState = document.getElementById('users-empty-state');
+    if (!tbody || !currentCommunityId) return;
+
+    const searchVal = document.getElementById('users-search-input')?.value || '';
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando usuarios...</td></tr>`;
+
+    try {
+      const users = await window.HeylexAPI.getCommunityUsers(currentCommunityId, currentRoleFilter, searchVal);
+      tbody.innerHTML = '';
+
+      if (users.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      const roleBadgeMap = {
+        ADMINISTRADOR_GENERAL: '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black uppercase">Admin General</span>',
+        ADMINISTRADOR: '<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase">Administrador</span>',
+        GUARDIA: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">Guardia</span>',
+        RESIDENTE: '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-black uppercase">Residente</span>'
+      };
+
+      users.forEach((u) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const isAct = u.licenseStatus === 'ACTIVE';
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="flex items-center gap-3">
+              <img src="${window.HeylexAPI.getAvatarForUser ? window.HeylexAPI.getAvatarForUser(u) : ''}" alt="${u.name}" class="w-9 h-9 rounded-full object-cover bg-primary shrink-0 border border-primary/20">
+              <div>
+                <div class="font-bold text-gray-900">${u.name}</div>
+                <div class="text-[11px] text-gray-500">${u.email} | ${u.phone}</div>
+              </div>
+            </div>
+          </td>
+          <td class="py-3.5 px-4">${roleBadgeMap[u.role] || u.role}</td>
+          <td class="py-3.5 px-4">
+            <div class="font-semibold text-gray-800">${u.unit}</div>
+            <div class="text-[11px] text-gray-500">${u.zone}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="font-mono text-[11px] font-bold text-primary">${u.qrCode || '—'}</div>
+            <div class="text-[10px] font-bold ${isAct ? 'text-emerald-600' : 'text-red-600'}">${isAct ? 'ACTIVO' : 'SUSPENDIDO'}</div>
+          </td>
+          <td class="py-3.5 px-4 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <button class="edit-user-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">edit</span>
+                <span>Editar</span>
+              </button>
+              <button class="delete-user-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">delete</span>
+                <span>Eliminar</span>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector('.edit-user-btn').addEventListener('click', () => openUserFormModal(u));
+        tr.querySelector('.delete-user-btn').addEventListener('click', () => handleDeleteUser(u));
+        tbody.appendChild(tr);
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar usuarios.'}</td></tr>`;
+    }
+  }
+
+  async function handleDeleteUser(user) {
+    const confirmed = await window.HeylexUI.confirm({
+      title: 'Eliminar Usuario',
+      message: `¿Deseas eliminar a ${user.name} (${user.role})?\nPerderá el acceso a la plataforma, conservando su historial en la base de datos.`,
+      confirmText: 'Sí, Eliminar',
+      cancelText: 'Cancelar',
+      isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+      await window.HeylexAPI.deleteUser(user.id);
+      await loadDashboardData();
+      showToast(`Usuario eliminado: ${user.name}`);
+    } catch (err) {
+      window.HeylexUI.alert({
+        title: 'No se pudo eliminar',
+        message: err.message || 'Ocurrió un error al eliminar el usuario.',
+        type: 'error'
+      });
+    }
+  }
+
+  // Modal Corporativo: Alta / Edición de Usuario (Administrador, Guardia o Residente)
+  async function openUserFormModal(existingUser = null) {
+    const isEdit = Boolean(existingUser && existingUser.id);
+    let communities = [];
+    try {
+      communities = await window.HeylexAPI.getAdminCommunities();
+    } catch (e) {
+      communities = [];
+    }
+
+    if (communities.length === 0) {
+      window.HeylexUI.alert({
+        title: 'Sin Fraccionamientos',
+        message: 'Primero registra al menos un fraccionamiento antes de gestionar usuarios.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    const session = window.HeylexAPI.getCurrentSession();
+    const canAssignGeneral = session?.user?.role === 'ADMINISTRADOR_GENERAL';
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const selCommId = isEdit ? existingUser.communityId : currentCommunityId;
+    const selRole = isEdit ? (existingUser.role || 'RESIDENTE') : 'RESIDENTE';
+    const selGender = isEdit && existingUser.gender === 'F' ? 'm' : 'h';
+
+    const communityOptions = communities.map(c => `
+      <option value="${esc(c.id)}" ${String(c.id) === String(selCommId) ? 'selected' : ''}>
+        ${esc(c.name)} (${esc(c.type)})
+      </option>
+    `).join('');
+
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+    const selectCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-primary focus:border-primary focus:outline-none bg-gray-50 box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Rol en Plataforma *</label>
+            <select id="modal-user-role" class="${selectCls}">
+              <option value="RESIDENTE" ${selRole === 'RESIDENTE' ? 'selected' : ''}>Residente</option>
+              <option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>
+              <option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>
+              ${canAssignGeneral ? `<option value="ADMINISTRADOR_GENERAL" ${selRole === 'ADMINISTRADOR_GENERAL' ? 'selected' : ''}>Administrador General</option>` : ''}
+            </select>
+          </div>
+          <div>
+            <label id="modal-user-community-label" class="${labelCls}">Fraccionamiento *</label>
+            <select id="modal-user-community" class="${selectCls}">
+              ${communityOptions}
+            </select>
+          </div>
+          <div>
+            <label class="${labelCls}">Género</label>
+            <select id="modal-user-gender" class="${selectCls}">
+              <option value="h" ${selGender === 'h' ? 'selected' : ''}>Masculino</option>
+              <option value="m" ${selGender === 'm' ? 'selected' : ''}>Femenino</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Nombre(s) *</label>
+            <input type="text" id="modal-user-first" value="${esc(existingUser?.firstName)}" placeholder="Ej. Laura" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Apellido Paterno *</label>
+            <input type="text" id="modal-user-last" value="${esc(existingUser?.lastName)}" placeholder="Ej. Méndez" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Apellido Materno</label>
+            <input type="text" id="modal-user-second-last" value="${esc(existingUser?.secondLastName)}" placeholder="Ej. Soto" class="${inputCls}">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Correo Electrónico *</label>
+            <input type="email" id="modal-user-email" value="${esc(existingUser?.email)}" placeholder="usuario@heylex.mx" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">${isEdit ? 'Nueva Contraseña (opcional)' : 'Contraseña * (mín. 6)'}</label>
+            <input type="password" id="modal-user-password" placeholder="${isEdit ? 'Dejar vacío para mantener' : '••••••'}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Teléfono Móvil</label>
+            <input type="text" id="modal-user-phone" value="${esc(existingUser?.phone)}" placeholder="+52 993 000 0000" class="${inputCls}">
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-gray-100 space-y-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Ubicación / Asignación</div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label id="modal-user-zone-label" class="${labelCls}">Privada</label>
+              <input type="text" id="modal-user-zone" value="${esc(existingUser?.zone)}" placeholder="Ej. Privada Los Robles" class="${inputCls}">
+            </div>
+            <div>
+              <label id="modal-user-street-label" class="${labelCls}">Calle</label>
+              <input type="text" id="modal-user-street" value="${esc(existingUser?.street)}" placeholder="Ej. Roble Real" class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">Número</label>
+              <input type="text" id="modal-user-number" value="${esc(existingUser?.number)}" placeholder="Ej. 42" class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">Interior</label>
+              <input type="text" id="modal-user-interior" value="${esc(existingUser?.interior)}" placeholder="Ej. B" class="${inputCls}">
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const confirmed = await window.HeylexUI.modal({
+      title: isEdit ? `Editar Usuario: ${existingUser.name}` : 'Alta de Usuario en Comunidad',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Registrar Usuario',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl',
+      onOpen: (modalEl) => {
+        const roleSelect = modalEl.querySelector('#modal-user-role');
+        const commSelect = modalEl.querySelector('#modal-user-community');
+        const commLabel = modalEl.querySelector('#modal-user-community-label');
+        const zoneLabel = modalEl.querySelector('#modal-user-zone-label');
+        const zoneInput = modalEl.querySelector('#modal-user-zone');
+        const streetLabel = modalEl.querySelector('#modal-user-street-label');
+        const streetInput = modalEl.querySelector('#modal-user-street');
+
+        const syncLabels = () => {
+          const val = roleSelect.value;
+          const isGen = val === 'ADMINISTRADOR_GENERAL';
+
+          if (commSelect && commLabel) {
+            commSelect.disabled = isGen;
+            commSelect.classList.toggle('opacity-60', isGen);
+            commSelect.classList.toggle('cursor-not-allowed', isGen);
+            commSelect.classList.toggle('bg-gray-100', isGen);
+            commLabel.textContent = isGen ? 'Fraccionamiento (Todos)' : 'Fraccionamiento *';
+          }
+
+          if (val === 'GUARDIA') {
+            zoneLabel.textContent = 'Caseta';
+            zoneInput.placeholder = 'Ej. Caseta Principal';
+            streetLabel.textContent = 'Área / Turno';
+            streetInput.placeholder = 'Ej. Acceso Vehicular';
+          } else if (val === 'ADMINISTRADOR' || isGen) {
+            zoneLabel.textContent = 'Departamento';
+            zoneInput.placeholder = 'Ej. Administración General';
+            streetLabel.textContent = 'Oficina';
+            streetInput.placeholder = 'Ej. Oficinas Cumbres';
+          } else {
+            zoneLabel.textContent = 'Privada';
+            zoneInput.placeholder = 'Ej. Privada Los Robles';
+            streetLabel.textContent = 'Calle';
+            streetInput.placeholder = 'Ej. Roble Real';
+          }
+        };
+        syncLabels();
+        roleSelect.addEventListener('change', syncLabels);
+      }
+    });
+
+    if (!confirmed) return;
+
+    const selectedRole = document.getElementById('modal-user-role')?.value || 'RESIDENTE';
+    const selectedComm = document.getElementById('modal-user-community')?.value || '';
+
+    const payload = {
+      communityId: selectedRole === 'ADMINISTRADOR_GENERAL' ? (selectedComm || currentCommunityId || communities[0].id) : selectedComm,
+      role: selectedRole,
+      gender: document.getElementById('modal-user-gender')?.value || 'h',
+      firstName: (document.getElementById('modal-user-first')?.value || '').trim(),
+      lastName: (document.getElementById('modal-user-last')?.value || '').trim(),
+      secondLastName: (document.getElementById('modal-user-second-last')?.value || '').trim(),
+      email: (document.getElementById('modal-user-email')?.value || '').trim(),
+      password: document.getElementById('modal-user-password')?.value || '',
+      phone: (document.getElementById('modal-user-phone')?.value || '').trim(),
+      zone: (document.getElementById('modal-user-zone')?.value || '').trim(),
+      street: (document.getElementById('modal-user-street')?.value || '').trim(),
+      number: (document.getElementById('modal-user-number')?.value || '').trim(),
+      interior: (document.getElementById('modal-user-interior')?.value || '').trim()
+    };
+
+    const passwordInvalid = isEdit
+      ? (payload.password !== '' && payload.password.length < 6)
+      : payload.password.length < 6;
+
+    if (!payload.communityId || !payload.firstName || !payload.lastName || !payload.email || passwordInvalid) {
+      window.HeylexUI.alert({
+        title: 'Datos Incompletos',
+        message: isEdit
+          ? 'Verifica fraccionamiento, nombre, apellido paterno, correo y que la nueva contraseña (si la cambias) tenga al menos 6 caracteres.'
+          : 'Selecciona un fraccionamiento e ingresa nombre, apellido paterno, correo válido y una contraseña de al menos 6 caracteres.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    try {
+      const saved = isEdit
+        ? await window.HeylexAPI.updateUser(existingUser.id, payload)
+        : await window.HeylexAPI.createUser(payload);
+
+      if (String(saved.communityId) !== String(currentCommunityId)) {
+        await refreshCommunitySelector(saved.communityId);
+      }
+
+      await loadDashboardData();
+      window.HeylexUI.alert({
+        title: isEdit ? 'Usuario Actualizado' : 'Usuario Registrado',
+        message: isEdit
+          ? `Los datos de ${saved.name} (${saved.role}) se actualizaron correctamente.`
+          : `${saved.name} (${saved.role}) fue dado de alta.\nCorreo: ${saved.email}\nToken QR: ${saved.qrCode}`,
+        type: 'success'
+      });
+      showToast(isEdit ? `Actualizado: ${saved.name}` : `Alta exitosa: ${saved.name}`);
+    } catch (e) {
+      window.HeylexUI.alert({
+        title: isEdit ? 'No se pudo actualizar' : 'No se pudo registrar',
+        message: e.message || 'Ocurrió un error al guardar el usuario en la base de datos.',
+        type: 'error'
+      });
+    }
+  }
+
   // Modal Corporativo: Visualizador Oficial de Recibo
   function openReceiptModal(payment) {
     const receiptHtml = `
@@ -1221,7 +2129,11 @@
     errBox.classList.add('hidden');
     try {
       const session = await window.HeylexAPI.login(email, pass);
-      if (session.user.role !== 'ADMINISTRADOR') {
+      if (session.user.role === 'GUARDIA') {
+        window.location.href = 'caseta.html';
+        return;
+      }
+      if (!isAdminRole(session.user.role)) {
         throw new Error('Esta cuenta es de residente. Solo administradores pueden ingresar a este panel.');
       }
       showDashboardView(session.user);

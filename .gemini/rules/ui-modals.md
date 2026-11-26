@@ -20,3 +20,10 @@ Toda interacción que requiera confirmación, aviso, alerta de error o captura d
    - **Tipografía:** Familia `Montserrat, sans-serif`.
    - **Botones:** Botón primario con fondo `bg-primary` y texto en `#d4f034`, o `bg-error` para cancelaciones definitivas; botón secundario neutro con borde `border-gray-300`.
 
+4. **Alineación y Presentación de Formularios en Modales:**
+   - **Ancho del modal:** Usar `maxWidth: 'max-w-2xl'` en formularios con filas de 2 o 3 columnas para evitar que las etiquetas se partan en dos líneas o los campos se compriman.
+   - **Alineación de filas:** Toda fila en grid (`grid-cols-1 sm:grid-cols-2` o `sm:grid-cols-3`) debe llevar `items-end` y `gap-3` para que todos los campos queden alineados horizontalmente por la base.
+   - **Etiquetas (Labels):** Redactar etiquetas cortas que quepan en una sola línea (`text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none`), sin saltos de línea ni asteriscos sueltos.
+   - **Altura uniforme de controles:** Todos los `<input>` y `<select>` dentro de un formulario deben compartir la misma altura (`h-10 px-3 rounded-xl border border-gray-300 text-xs box-border`).
+   - **Agrupación visual:** Separar secciones lógicas (por ejemplo, datos generales vs. datos bancarios o ubicación) con `pt-3 border-t border-gray-100` y un subtítulo breve de sección.
+

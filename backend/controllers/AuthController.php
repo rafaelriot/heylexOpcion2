@@ -74,7 +74,7 @@ class AuthController extends BaseController {
             'id' => (int)$user['id_u'],
             'name' => trim("{$user['nombre_u']} {$user['apaterno_u']} {$user['amaterno_u']}"),
             'email' => $user['email_u'],
-            'role' => ($user['id_ro'] == 4 ? 'ADMINISTRADOR' : ($user['id_ro'] == 3 ? 'GUARDIA' : 'RESIDENTE')),
+            'role' => ($user['id_ro'] == 6 ? 'ADMINISTRADOR_GENERAL' : ($user['id_ro'] == 4 ? 'ADMINISTRADOR' : ($user['id_ro'] == 3 ? 'GUARDIA' : 'RESIDENTE'))),
             'gender' => ($user['sexo_u'] === 'm' ? 'female' : 'male'),
             'unit' => $unitDisplay,
             'qrCode' => $user['tokenqr_u'],
