@@ -429,9 +429,36 @@
     }
   }
 
+  function formatRoleShort(role) {
+    if (role === 'ADMINISTRADOR_GENERAL') return 'Admin General';
+    if (role === 'ADMINISTRADOR') return 'Administrador';
+    if (role === 'GUARDIA') return 'Guardia';
+    return 'Residente';
+  }
+
+  function updateAdminHeaderUser(user) {
+    const badge = document.getElementById('admin-header-user-badge');
+    const nameEl = document.getElementById('admin-header-user-name');
+    const roleEl = document.getElementById('admin-header-user-role');
+    if (!badge || !nameEl || !roleEl) return;
+    if (user && user.name) {
+      nameEl.textContent = user.name;
+      nameEl.title = user.name;
+      roleEl.textContent = formatRoleShort(user.role);
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+    } else {
+      nameEl.textContent = '';
+      roleEl.textContent = '';
+      badge.classList.add('hidden');
+      badge.classList.remove('flex');
+    }
+  }
+
   function showLoginView() {
     isDashboardLicenseLocked = false;
     applyLicenseLockState(false);
+    updateAdminHeaderUser(null);
     document.getElementById('admin-login-view').classList.remove('hidden');
     document.getElementById('admin-dashboard-view').classList.add('hidden');
   }
@@ -518,6 +545,7 @@
     document.getElementById('admin-login-view').classList.add('hidden');
     document.getElementById('admin-dashboard-view').classList.remove('hidden');
     document.getElementById('current-admin-name').textContent = adminUser.name;
+    updateAdminHeaderUser(adminUser);
 
     const isGeneral = adminUser.role === 'ADMINISTRADOR_GENERAL';
     const configEnrollItem = document.getElementById('config-item-enrollment');

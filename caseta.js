@@ -231,7 +231,34 @@
     }
   }
 
+  function formatCasetaRoleShort(role) {
+    const r = (role || '').toUpperCase();
+    if (r === 'ADMINISTRADOR_GENERAL') return 'Admin General';
+    if (r === 'ADMINISTRADOR') return 'Administrador';
+    return 'Guardia';
+  }
+
+  function updateCasetaHeaderUser(user) {
+    const badge = document.getElementById('caseta-header-user-badge');
+    const nameEl = document.getElementById('caseta-header-user-name');
+    const roleEl = document.getElementById('caseta-header-user-role');
+    if (!badge || !nameEl || !roleEl) return;
+    if (user && user.name) {
+      nameEl.textContent = user.name;
+      nameEl.title = user.name;
+      roleEl.textContent = formatCasetaRoleShort(user.role);
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+    } else {
+      nameEl.textContent = '';
+      roleEl.textContent = '';
+      badge.classList.add('hidden');
+      badge.classList.remove('flex');
+    }
+  }
+
   function showLoginModal() {
+    updateCasetaHeaderUser(null);
     el.loginModal.classList.remove('hidden');
   }
 
@@ -245,6 +272,7 @@
     const u = currentSession.user;
     if (el.guardName) el.guardName.textContent = u.name || 'Oficial en Turno';
     if (el.guardAvatar && u.avatar) el.guardAvatar.src = u.avatar;
+    updateCasetaHeaderUser(u);
   }
 
   /* =========================================================================

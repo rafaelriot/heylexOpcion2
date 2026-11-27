@@ -210,12 +210,35 @@
     }
   }
 
+  function formatPortalRoleShort(role) {
+    if (role === 'ADMINISTRADOR_GENERAL') return 'Admin General';
+    if (role === 'ADMINISTRADOR') return 'Administrador';
+    if (role === 'GUARDIA') return 'Guardia';
+    return 'Residente';
+  }
+
   function updateHeaderUserStatus(session) {
     const desktopBtn = document.getElementById('portal-open-btn');
     const mobileBtn = document.getElementById('mobile-portal-btn');
-    const userLabelDesktop = document.getElementById('portal-user-name');
+    const leftBadge = document.getElementById('portal-header-user-badge');
+    const leftName = document.getElementById('portal-header-user-name');
+    const leftRole = document.getElementById('portal-header-user-role');
+
+    if (leftBadge && !leftBadge.dataset.wired) {
+      leftBadge.dataset.wired = '1';
+      leftBadge.addEventListener('click', () => {
+        if (typeof openPortalModal === 'function') openPortalModal();
+      });
+    }
 
     if (session && session.user) {
+      if (leftBadge && leftName && leftRole) {
+        leftName.textContent = session.user.name || 'Usuario';
+        leftName.title = session.user.name || '';
+        leftRole.textContent = formatPortalRoleShort(session.user.role);
+        leftBadge.classList.remove('hidden');
+        leftBadge.classList.add('inline-flex');
+      }
       if (desktopBtn) {
         desktopBtn.classList.remove('bg-primary-container', 'text-on-primary');
         desktopBtn.classList.add('bg-secondary-fixed', 'text-primary');
@@ -231,6 +254,12 @@
         `;
       }
     } else {
+      if (leftBadge && leftName && leftRole) {
+        leftName.textContent = '';
+        leftRole.textContent = '';
+        leftBadge.classList.add('hidden');
+        leftBadge.classList.remove('inline-flex');
+      }
       if (desktopBtn) {
         desktopBtn.className = 'inline-flex items-center justify-center h-11 px-space-md font-label-sm text-label-sm uppercase bg-primary-container text-on-primary hover:bg-primary-container/80 rounded-lg shadow-sm transition-all gap-1.5 font-bold border border-secondary-fixed/30';
         desktopBtn.innerHTML = `

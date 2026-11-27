@@ -100,8 +100,8 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       
       <!-- Logo & Caseta ID -->
-      <div class="flex items-center gap-3">
-        <a href="index.html" class="flex items-center gap-2 group" title="Ir al Portal Principal">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a href="index.html" class="flex items-center gap-2 group shrink-0" title="Ir al Portal Principal">
           <div class="w-10 h-10 rounded-xl bg-brand-blue border border-brand-accent/40 flex items-center justify-center text-brand-accent shadow-md group-hover:scale-105 transition-transform">
             <svg class="w-6 h-6" viewBox="0 0 32 32" fill="none">
               <path d="M8 6V26M24 6V26M8 16H24" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
@@ -110,12 +110,21 @@
           </div>
           <div>
             <div class="flex items-center gap-1.5">
-              <span class="text-xl font-black tracking-tight text-white leading-none">HEYLEX</span>
+              <span class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">HEYLEX</span>
               <span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-brand-accent text-brand-navy font-mono">CASETA</span>
             </div>
-            <span class="text-[11px] text-slate-400 font-medium">Control de Acceso Operativo</span>
+            <span class="hidden sm:block text-[11px] text-slate-400 font-medium">Control de Acceso Operativo</span>
           </div>
         </a>
+
+        <!-- Logged-in User Badge (Top-Left Standard) -->
+        <div id="caseta-header-user-badge" class="hidden items-center gap-1.5 pl-2 sm:pl-3 border-l border-brand-border min-w-0">
+          <span class="material-symbols-outlined text-base text-brand-accent shrink-0">account_circle</span>
+          <div class="flex flex-col min-w-0 leading-tight">
+            <span id="caseta-header-user-name" class="text-[11px] sm:text-xs font-bold text-white truncate max-w-[115px] sm:max-w-[190px]"></span>
+            <span id="caseta-header-user-role" class="text-[9px] font-bold uppercase tracking-wider text-brand-accent truncate"></span>
+          </div>
+        </div>
 
         <!-- Community Selector -->
         <div class="hidden md:flex items-center gap-2 ml-4 pl-4 border-l border-brand-border">
@@ -641,10 +650,10 @@
   </div>
 
   <!-- SCRIPTS -->
-  <script src="jsQR.js?v=20261127b"></script>
-  <script src="ui-dialogs.js?v=20261127b"></script>
-  <script src="api.js?v=20261127b"></script>
-  <script src="caseta.js?v=20261127b"></script>
+  <script src="jsQR.js?v=20261127c"></script>
+  <script src="ui-dialogs.js?v=20261127c"></script>
+  <script src="api.js?v=20261127c"></script>
+  <script src="caseta.js?v=20261127c"></script>
 </body>
 </html>
 

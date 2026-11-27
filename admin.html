@@ -61,18 +61,26 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
       
       <!-- Brand & Title -->
-      <div class="flex items-center gap-3">
-        <a href="index.html" class="flex items-center gap-2">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <a href="index.html" class="flex items-center gap-2 shrink-0">
           <div class="w-9 h-9 rounded-lg bg-secondary-fixed text-primary flex items-center justify-center font-bold shadow-sm">
             <span class="material-symbols-outlined text-2xl font-bold">admin_panel_settings</span>
           </div>
           <div class="flex flex-col">
-            <span class="text-lg font-extrabold tracking-tight leading-none">HEYLEX</span>
+            <span class="text-base sm:text-lg font-extrabold tracking-tight leading-none">HEYLEX</span>
             <span class="text-[9px] text-secondary-fixed font-bold uppercase tracking-wider">Admin Portal</span>
           </div>
         </a>
-        <div class="hidden md:block h-6 w-[1px] bg-white/20 mx-2"></div>
-        <div class="hidden md:flex items-center gap-2 text-xs text-white/80">
+        <!-- Logged-in User Badge (Top-Left Standard) -->
+        <div id="admin-header-user-badge" class="hidden items-center gap-1.5 pl-2 sm:pl-3 border-l border-white/20 min-w-0">
+          <span class="material-symbols-outlined text-base text-secondary-fixed shrink-0">account_circle</span>
+          <div class="flex flex-col min-w-0 leading-tight">
+            <span id="admin-header-user-name" class="text-[11px] sm:text-xs font-bold text-white truncate max-w-[110px] sm:max-w-[210px]"></span>
+            <span id="admin-header-user-role" class="text-[9px] font-bold uppercase tracking-wider text-secondary-fixed truncate"></span>
+          </div>
+        </div>
+        <div class="hidden lg:block h-6 w-[1px] bg-white/20 mx-1"></div>
+        <div class="hidden lg:flex items-center gap-2 text-xs text-white/80">
           <span class="material-symbols-outlined text-sm text-secondary-fixed">shield</span>
           <span>Gestión de Inmuebles, Cobranza & Licencias</span>
         </div>
@@ -888,8 +896,8 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261127b"></script>
-  <script src="api.js?v=20261127b"></script>
-  <script src="admin.js?v=20261127b"></script>
+  <script src="ui-dialogs.js?v=20261127c"></script>
+  <script src="api.js?v=20261127c"></script>
+  <script src="admin.js?v=20261127c"></script>
 </body>
 </html>
