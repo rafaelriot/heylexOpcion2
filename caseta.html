@@ -596,7 +596,13 @@
 
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-300 mb-1">Contraseña</label>
-          <input id="login-password" type="password" required value="guardia123" class="w-full px-3.5 py-2.5 rounded-xl bg-brand-dark border border-brand-border text-xs text-white outline-none focus:border-brand-accent">
+          <div class="relative">
+            <input id="login-password" type="password" required value="guardia123" class="w-full h-11 pl-3.5 pr-12 rounded-xl bg-brand-dark border border-brand-border text-xs text-white outline-none focus:border-brand-accent">
+            <button type="button" id="toggle-guard-password" aria-label="Mostrar u ocultar contraseña"
+              class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-slate-400 hover:text-brand-accent transition-colors">
+              <span class="material-symbols-outlined text-lg">visibility</span>
+            </button>
+          </div>
         </div>
 
         <button type="submit" class="w-full py-3 rounded-xl bg-brand-accent hover:bg-lime-400 text-brand-navy font-black text-xs uppercase shadow-lg transition-transform active:scale-95">

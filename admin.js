@@ -144,6 +144,17 @@
       showLoginView();
     });
 
+    const toggleAdminPassBtn = document.getElementById('toggle-admin-password');
+    const adminPassInput = document.getElementById('admin-password');
+    if (toggleAdminPassBtn && adminPassInput) {
+      toggleAdminPassBtn.addEventListener('click', () => {
+        const isHidden = adminPassInput.type === 'password';
+        adminPassInput.type = isHidden ? 'text' : 'password';
+        const icon = toggleAdminPassBtn.querySelector('.material-symbols-outlined');
+        if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+      });
+    }
+
     window.addEventListener('pageshow', (event) => {
       const session = window.HeylexAPI.getCurrentSession();
       if (session && session.user && isAdminRole(session.user.role)) {

@@ -303,7 +303,11 @@
                   <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-lg">lock</span>
                   <input type="password" id="login-password" required placeholder="••••••••" 
                     value="password123"
-                    class="w-full h-11 pl-10 pr-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
+                    class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
+                  <button type="button" id="toggle-portal-password" aria-label="Mostrar u ocultar contraseña"
+                    class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+                    <span class="material-symbols-outlined text-lg">visibility</span>
+                  </button>
                 </div>
               </div>
 
@@ -751,6 +755,17 @@
     // Login Form Submit
     const loginForm = document.getElementById('heylex-login-form');
     loginForm.addEventListener('submit', handleLoginSubmit);
+
+    const togglePortalPassBtn = document.getElementById('toggle-portal-password');
+    const portalPassInput = document.getElementById('login-password');
+    if (togglePortalPassBtn && portalPassInput) {
+      togglePortalPassBtn.addEventListener('click', () => {
+        const isHidden = portalPassInput.type === 'password';
+        portalPassInput.type = isHidden ? 'text' : 'password';
+        const icon = togglePortalPassBtn.querySelector('.material-symbols-outlined');
+        if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+      });
+    }
 
     // Toggle Login <-> Canje de Código
     const redeemForm = document.getElementById('heylex-redeem-form');

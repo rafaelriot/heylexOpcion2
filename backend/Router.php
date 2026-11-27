@@ -110,7 +110,11 @@ class Router {
             if (str_contains($e->getMessage(), 'HEYLEX_JWT_SECRET')) {
                 Response::error('Configuración del servidor incompleta: falta HEYLEX_JWT_SECRET en backend/config/env.local.php.', 500);
             }
-            Response::error('Error interno del servidor.', 500);
+            Response::error('Error interno del servidor.', 500, [
+                'type' => get_class($e),
+                'location' => basename($e->getFile()) . ':' . $e->getLine(),
+                'detail' => $e->getMessage()
+            ]);
         }
     }
 }
