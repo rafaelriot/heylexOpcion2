@@ -46,6 +46,49 @@ CREATE TABLE IF NOT EXISTS `apppagos` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Historial de pagos y recibos validados';
 
 
+-- 1B. JERARQUÍA OFICIAL DE ADMINISTRADORES (RN-01 / RN-09: 1..N Admin General + 1 Admin local por fraccionamiento)
+INSERT INTO `usuarios` (
+  `id_u`, `id_ro`, `id_eu`, `email_u`, `pasword_u`, `tokenqr_u`, `qractivo_u`,
+  `nombre_u`, `apaterno_u`, `amaterno_u`, `telefonomovil_u`, `sexo_u`,
+  `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`, `activo_u`, `fecharegistro_u`
+) VALUES (
+  1650, 6, 1, 'admingeneral@heylex.mx', md5('HeylexAdmin2026!'), 'HLX-ADG-CORP-01', 'y',
+  'Dirección', 'General', 'HEYLEX', '+52 993 378 4115', 'h',
+  'Corporativo HEYLEX', 'Acceso Global', '0', '', 'y', NOW()
+) ON DUPLICATE KEY UPDATE
+  `id_ro` = 6, `id_eu` = 1, `activo_u` = 'y';
+
+DELETE su FROM `serviciosusuarios` su
+INNER JOIN `usuarios` u ON u.id_u = su.id_u
+WHERE u.id_ro = 6;
+
+INSERT INTO `usuarios` (
+  `id_u`, `id_ro`, `id_eu`, `email_u`, `pasword_u`, `tokenqr_u`, `qractivo_u`,
+  `nombre_u`, `apaterno_u`, `amaterno_u`, `telefonomovil_u`, `sexo_u`,
+  `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`, `activo_u`, `fecharegistro_u`
+) VALUES (
+  1652, 4, 1, 'admin@heylex.mx', md5('admin123'), 'HLX-ADM-MORALES-01', 'y',
+  'Lic. Roberto', 'Morales', 'Pérez', '+52 993 311 2233', 'h',
+  'Administración Cumbres', 'Oficinas Cumbres', '1', '', 'y', NOW()
+) ON DUPLICATE KEY UPDATE
+  `id_ro` = 4, `id_eu` = 1, `activo_u` = 'y';
+
+INSERT INTO `usuarios` (
+  `id_u`, `id_ro`, `id_eu`, `email_u`, `pasword_u`, `tokenqr_u`, `qractivo_u`,
+  `nombre_u`, `apaterno_u`, `amaterno_u`, `telefonomovil_u`, `sexo_u`,
+  `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`, `activo_u`, `fecharegistro_u`
+) VALUES (
+  1653, 4, 1, 'admin.altavista@heylex.mx', md5('admin123'), 'HLX-ADM-ALTAVISTA-01', 'y',
+  'Arq. Mariana', 'Estrada', 'López', '+52 993 422 5566', 'm',
+  'Admin Altavista', 'Torre Altavista', 'PB', '', 'y', NOW()
+) ON DUPLICATE KEY UPDATE
+  `id_ro` = 4, `id_eu` = 1, `activo_u` = 'y';
+
+DELETE FROM `serviciosusuarios` WHERE `id_u` IN (1652, 1653);
+INSERT IGNORE INTO `serviciosusuarios` (`id_se`, `id_u`) VALUES
+(2, 1652),
+(1, 1653);
+
 -- 2. PADRÓN DE RESIDENTES MODELO EN `usuarios` (id_ro = 5: Residente, id_se = 2: Cumbres)
 
 -- 2.1 Actualizar / Insertar Residente 1: Ing. Carlos Mendoza R. (ID 1665)

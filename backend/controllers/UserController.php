@@ -57,7 +57,7 @@ class UserController extends BaseController {
             ];
             $roleId = $roleMap[$roleParam] ?? null;
 
-            $users = $this->userModel->listByCommunity($idSe, $roleId, $search);
+            $users = $this->userModel->listByCommunity($idSe, $roleId, $search, $this->isGeneralAdmin());
             Response::success(['users' => $users]);
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
@@ -65,7 +65,9 @@ class UserController extends BaseController {
             if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'GUARDIA'], true)) {
                 Response::error('Solo puedes registrar usuarios con rol Residente o Guardia.', 403);
             }
-            $idSe = $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
+            $idSe = ($requestedRole === 'ADMINISTRADOR_GENERAL')
+                ? 0
+                : $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
 
             try {
                 $user = $this->userModel->createUser($input, $idSe, $this->authUserId());
@@ -89,7 +91,9 @@ class UserController extends BaseController {
             }
 
             $this->assertCanManageUser($userId);
-            $idSe = $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
+            $idSe = ($requestedRole === 'ADMINISTRADOR_GENERAL')
+                ? 0
+                : $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
 
             try {
                 $user = $this->userModel->updateUser($userId, $input, $idSe, $this->authUserId());

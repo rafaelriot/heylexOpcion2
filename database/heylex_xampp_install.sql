@@ -13,12 +13,15 @@
 -- ¡ATENCIÓN! Este script BORRA y vuelve a crear la base `seteinc_app`.
 --
 -- Usuarios de prueba (contraseña en MD5 legacy; se migra a bcrypt en el primer login):
---   admin@heylex.mx          / admin123     (Administrador, rol 4)
---   guardia@heylex.mx        / guardia123   (Guardia,       rol 3)
---   residente@heylex.mx      / password123  (Residente al corriente)
---   suspendido@heylex.mx     / password123  (Residente suspendido por mora)
---   david.ruiz@heylex.mx     / password123  (Residente al corriente)
---   valeria.ortiz@heylex.mx  / password123  (Residente con 3 cuotas vencidas)
+--   admingeneral@heylex.mx    / HeylexAdmin2026! (Administrador General, rol 6 - Global, controla todos los fraccionamientos)
+--   admin@heylex.mx           / admin123         (Administrador, rol 4 - Exclusivo Residencial Cumbres Del Ángel, id_se=2)
+--   admin.altavista@heylex.mx / admin123         (Administrador, rol 4 - Exclusivo Torre Altavista Condominios, id_se=1)
+--   guardia@heylex.mx         / guardia123       (Guardia,       rol 3 - Cumbres, id_se=2)
+--   residente@heylex.mx       / password123      (Residente al corriente - Cumbres)
+--   suspendido@heylex.mx      / password123      (Residente suspendido por mora - Cumbres)
+--   david.ruiz@heylex.mx      / password123      (Residente al corriente - Cumbres)
+--   valeria.ortiz@heylex.mx   / password123      (Residente con 3 cuotas vencidas - Cumbres)
+-- Reglas oficiales de negocio: ver docs/REGLAS_DE_NEGOCIO.md
 -- ==============================================================================
 
 SET NAMES utf8mb4;
@@ -395,27 +398,33 @@ INSERT INTO `appplanes` (`id_plan`, `codigo_plan`, `nombre_plan`, `descripcion_p
 INSERT INTO `applicencias` (`id_lic`, `id_cl`, `id_se`, `id_plan`, `tipo_lic`, `clave_lic`, `fechacreacion_lic`, `fechaactivacion_lic`, `fechavencimiento_lic`, `estado_lic`, `maximasactivaciones_lic`, `activacionesactuales_lic`, `activo_lic`) VALUES
 (1, 2, 2, 3, 'Plan Residencial Pro', 'KD7XM-4Z8PQ-TN6KY-R3V2A-9F4C', '2026-04-20', '2026-04-20', '2026-12-31', 'activo', 200, 4, 'y');
 
--- Usuarios: admin (1652), guardia (721) y 4 residentes (1665-1668)
+-- Usuarios semilla (RN-01 / RN-09):
+--   * 1 Administrador General global (1650, rol 6 - puede haber 1..N sin fila en serviciosusuarios)
+--   * 1 Administrador local exclusivo por cada fraccionamiento (1652 -> Cumbres id_se=2; 1653 -> Altavista id_se=1)
+--   * 1 Guardia (721, rol 3) y 4 Residentes (1665-1668, rol 5) en Cumbres
 INSERT INTO `usuarios` (`id_u`, `id_ro`, `id_eu`, `email_u`, `pasword_u`, `tokenqr_u`, `qractivo_u`, `nombre_u`, `apaterno_u`, `amaterno_u`, `sexo_u`, `telefonomovil_u`, `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`, `activo_u`) VALUES
-(721,  3, 1, 'guardia@heylex.mx',       MD5('guardia123'),  'HLX-GRD-GOMEZ-01',    'y', 'Roberto',      'Gómez',   'Oficial',   'h', '+52 993 555 0101', 'Caseta Principal',       'Acceso Vehicular',    'A',  '',  'y'),
-(1652, 6, 1, 'admin@heylex.mx',         MD5('admin123'),    'HLX-ADM-MORALES-01',  'y', 'Lic. Roberto', 'Morales', 'Pérez',     'h', '+52 993 311 2233', 'Administración General', 'Oficinas Cumbres',    '1',  '',  'y'),
-(1665, 5, 1, 'residente@heylex.mx',     MD5('password123'), 'HLX-RES-MENDOZA-42B', 'y', 'Carlos',       'Mendoza', 'R.',        'h', '+52 993 123 4567', 'Privada Los Robles',     'Roble Real',          '42', 'B', 'y'),
-(1666, 5, 3, 'suspendido@heylex.mx',    MD5('password123'), 'HLX-RES-GARZA-18A',   'n', 'Ana Sofía',    'Garza',   'Treviño',   'm', '+52 993 987 6543', 'Privada Los Robles',     'Roble Real',          '18', 'A', 'y'),
-(1667, 5, 1, 'david.ruiz@heylex.mx',    MD5('password123'), 'HLX-RES-RUIZ-LOT07',  'y', 'David',        'Ruiz',    'Calderón',  'h', '+52 993 555 1122', 'Av. Las Palmas',         'Circuito Palmeras',   '07', '',  'y'),
-(1668, 5, 3, 'valeria.ortiz@heylex.mx', MD5('password123'), 'HLX-RES-ORTIZ-03C',   'n', 'Valeria',      'Ortiz',   'Blanco',    'm', '+52 993 666 3344', 'Privada Magnolia',       'Paseo de las Flores', '03', 'C', 'y');
+(721,  3, 1, 'guardia@heylex.mx',         MD5('guardia123'),       'HLX-GRD-GOMEZ-01',     'y', 'Roberto',      'Gómez',   'Oficial',  'h', '+52 993 555 0101', 'Caseta Principal',       'Acceso Vehicular',    'A',  '',  'y'),
+(1650, 6, 1, 'admingeneral@heylex.mx',    MD5('HeylexAdmin2026!'), 'HLX-ADG-CORP-01',      'y', 'Dirección',    'General', 'HEYLEX',   'h', '+52 993 378 4115', 'Corporativo HEYLEX',     'Acceso Global',       '0',  '',  'y'),
+(1652, 4, 1, 'admin@heylex.mx',           MD5('admin123'),         'HLX-ADM-MORALES-01',   'y', 'Lic. Roberto', 'Morales', 'Pérez',    'h', '+52 993 311 2233', 'Administración Cumbres', 'Oficinas Cumbres',    '1',  '',  'y'),
+(1653, 4, 1, 'admin.altavista@heylex.mx', MD5('admin123'),         'HLX-ADM-ALTAVISTA-01', 'y', 'Arq. Mariana', 'Estrada', 'López',    'm', '+52 993 422 5566', 'Admin Altavista',        'Torre Altavista',     'PB', '',  'y'),
+(1665, 5, 1, 'residente@heylex.mx',       MD5('password123'),      'HLX-RES-MENDOZA-42B',  'y', 'Carlos',       'Mendoza', 'R.',       'h', '+52 993 123 4567', 'Privada Los Robles',     'Roble Real',          '42', 'B', 'y'),
+(1666, 5, 3, 'suspendido@heylex.mx',      MD5('password123'),      'HLX-RES-GARZA-18A',    'n', 'Ana Sofía',    'Garza',   'Treviño',  'm', '+52 993 987 6543', 'Privada Los Robles',     'Roble Real',          '18', 'A', 'y'),
+(1667, 5, 1, 'david.ruiz@heylex.mx',      MD5('password123'),      'HLX-RES-RUIZ-LOT07',   'y', 'David',        'Ruiz',    'Calderón', 'h', '+52 993 555 1122', 'Av. Las Palmas',         'Circuito Palmeras',   '07', '',  'y'),
+(1668, 5, 3, 'valeria.ortiz@heylex.mx',   MD5('password123'),      'HLX-RES-ORTIZ-03C',    'n', 'Valeria',      'Ortiz',   'Blanco',   'm', '+52 993 666 3344', 'Privada Magnolia',       'Paseo de las Flores', '03', 'C', 'y');
 
 ALTER TABLE `usuarios` AUTO_INCREMENT = 1700;
 
--- El administrador gestiona ambas comunidades; el resto pertenece a Cumbres (id_se = 2)
+-- Asignación 1:1 de Administradores locales y personal/residentes (Admin General 1650 es global: 0 filas aquí)
 INSERT INTO `serviciosusuarios` (`id_se`, `id_u`) VALUES
-(2, 1652), (1, 1652),
+(1, 1653),
+(2, 1652),
 (2, 721),
 (2, 1665), (2, 1666), (2, 1667), (2, 1668);
 
 INSERT INTO `appinvitaciones` (`id_inv`, `id_se`, `id_uc`, `origen_inv`, `tipo_inv`, `invitacion_inv`, `usosmaximos_inv`, `usosactuales_inv`, `fechacreacion_inv`, `fechavencimiento_inv`, `estado_inv`) VALUES
-(101, 2, 1652, 'web', 'residente',     'INV-WQGX1M',  10, 4, '2026-06-10 14:54:04', '2026-12-31 23:59:59', 'activo'),
-(102, 2, 1652, 'web', 'residente',     'INV-IB8LL3',  10, 6, '2026-10-01 18:21:30', '2026-11-30 23:59:59', 'activo'),
-(103, 2, 1652, 'web', 'administrador', 'ADM-SEC2026',  5, 1, '2026-01-15 09:00:00', '2026-12-31 23:59:59', 'activo');
+(101, 2, 1650, 'web', 'residente',     'INV-WQGX1M',  10, 4, '2026-06-10 14:54:04', '2026-12-31 23:59:59', 'activo'),
+(102, 2, 1650, 'web', 'residente',     'INV-IB8LL3',  10, 6, '2026-10-01 18:21:30', '2026-11-30 23:59:59', 'activo'),
+(103, 2, 1650, 'web', 'administrador', 'ADM-SEC2026',  1, 1, '2026-01-15 09:00:00', '2026-12-31 23:59:59', 'inactivo');
 
 -- Visitas con fechas relativas al día de instalación para que los QR sean válidos al probar
 INSERT INTO `appvisitasprogramadas` (`id_vp`, `id_se`, `id_u`, `origen_vp`, `nombre_vp`, `asunto_vp`, `telefono_vp`, `tipovisita_vp`, `tipocruce_vp`, `fechainicial_vp`, `horainicial_vp`, `fechafinal_vp`, `horafinal_vp`, `tokenqr_vp`, `qractivo_vp`, `observacionguardia_vp`, `observacionvisitante_vp`, `estado_vp`) VALUES
@@ -477,10 +486,9 @@ INSERT INTO `apppagos` (`id_pag`, `id_cuo`, `id_u`, `id_ua`, `folio_pag`, `monto
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ==============================================================================
--- 7. PLANTILLA PARA DAR DE ALTA USUARIOS MANUALMENTE
---    (la aplicación aún no tiene formulario de alta de usuarios)
---    Descomenta, ajusta los valores y ejecuta en phpMyAdmin -> pestaña SQL.
---    id_ro: 3 = Guardia, 4 = Administrador, 5 = Residente
+-- 7. PLANTILLA SQL OPCIONAL PARA ALTA MANUAL (También disponible en Panel Admin)
+--    Ver reglas oficiales de roles y cupos en docs/REGLAS_DE_NEGOCIO.md
+--    id_ro: 3 = Guardia, 4 = Administrador (máx. 1/fracc.), 5 = Residente, 6 = Admin General (1..N global)
 -- ==============================================================================
 -- USE `seteinc_app`;
 -- INSERT INTO `usuarios` (`id_ro`, `email_u`, `pasword_u`, `tokenqr_u`, `nombre_u`, `apaterno_u`, `amaterno_u`, `sexo_u`, `telefonomovil_u`, `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`)

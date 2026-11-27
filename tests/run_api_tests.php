@@ -92,9 +92,18 @@ testAssert(array_key_exists('communityLicense', $genUser) && $genUser['community
 
 $admLogin = apiCall('POST', 'login', ['email' => 'admin@heylex.mx', 'password' => 'admin123']);
 $admToken = (string)($admLogin['data']['token'] ?? '');
-testAssert($admLogin['code'] === 200 && $admToken !== '', 'Login ADMINISTRADOR (admin@heylex.mx) -> 200');
+testAssert($admLogin['code'] === 200 && $admToken !== '', 'Login ADMINISTRADOR Cumbres (admin@heylex.mx) -> 200');
 $admRole = (string)($admLogin['data']['user']['role'] ?? '');
 testAssert($admRole === 'ADMINISTRADOR', 'Rol admin@heylex.mx === ADMINISTRADOR', "actual={$admRole}");
+
+$altLogin = apiCall('POST', 'login', ['email' => 'admin.altavista@heylex.mx', 'password' => 'admin123']);
+$altToken = (string)($altLogin['data']['token'] ?? '');
+if ($altLogin['code'] === 200 && $altToken !== '') {
+    testAssert(($altLogin['data']['user']['role'] ?? '') === 'ADMINISTRADOR', 'Login ADMINISTRADOR Altavista (admin.altavista@heylex.mx) -> ADMINISTRADOR');
+    $altComms = apiCall('GET', 'communities', null, $altToken);
+    testAssert($altComms['code'] === 200 && count($altComms['data']['communities'] ?? []) === 1 && (int)($altComms['data']['communities'][0]['serviceId'] ?? 0) === 1, 'Admin Altavista solo ve Torre Altavista (id_se=1)');
+    testAssert(apiCall('GET', 'residents', null, $altToken, '&id_se=2')['code'] === 403, 'Admin Altavista bloqueado en Cumbres (id_se=2) -> 403');
+}
 
 $grdLogin = apiCall('POST', 'login', ['email' => 'guardia@heylex.mx', 'password' => 'guardia123']);
 $grdToken = (string)($grdLogin['data']['token'] ?? '');
@@ -134,6 +143,12 @@ if ($admRole === 'ADMINISTRADOR') {
 testAssert(apiCall('GET', 'plans', null, $genToken)['code'] === 200 && count(apiCall('GET', 'plans', null, $genToken)['data']['plans'] ?? []) >= 1, 'Admin General accede al Catalogo de Planes -> 200');
 testAssert(apiCall('GET', 'licenses', null, $genToken)['code'] === 200, 'Admin General accede a Planes y Licencias -> 200');
 testAssert(apiCall('GET', 'enrollment_codes', null, $genToken, '&id_se=2')['code'] === 200, 'Admin General accede a Codigos de Invitacion -> 200');
+$genAdminsList = apiCall('GET', 'users', null, $genToken, '&id_se=2&role=ADMINISTRADOR_GENERAL');
+testAssert($genAdminsList['code'] === 200 && count($genAdminsList['data']['users'] ?? []) >= 1, 'Admin General visualiza cuentas ADMINISTRADOR_GENERAL globales en Directorio de Usuarios');
+if ($admRole === 'ADMINISTRADOR') {
+    $admSeesGen = apiCall('GET', 'users', null, $admToken, '&id_se=2&role=ADMINISTRADOR_GENERAL');
+    testAssert($admSeesGen['code'] === 200 && count($admSeesGen['data']['users'] ?? []) === 0, 'Admin local NO visualiza cuentas ADMINISTRADOR_GENERAL');
+}
 testAssert(apiCall('GET', 'guard_visits', null, $grdToken)['code'] === 200, 'Guardia consulta visitas del dia -> 200');
 testAssert(apiCall('GET', 'plans', null, $grdToken)['code'] === 403, 'Guardia bloqueado en Catalogo de Planes -> 403');
 testAssert(apiCall('GET', 'licenses', null, $grdToken)['code'] === 403, 'Guardia bloqueado en Licencias -> 403');
@@ -182,6 +197,7 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
 
     $newPlanId = 0;
     $newLicId = 0;
+    $newCommId = 0;
     $createdIds = [];
     try {
         // 5a. Catalogo de Planes + Licencia con cupo FIJO heredado del Plan (+1 residente libre)
@@ -293,29 +309,61 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
             if (!empty($okRedeem['data']['user']['id'])) $createdIds[] = (int)$okRedeem['data']['user']['id'];
         }
 
-        // Admin General crea codigo ADM- (no consume cupo de residentes, funciona aun al 100% de residentes)
-        $admEnr = apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'administrador', 'maxUses' => 1, 'days' => 7], $genToken);
-        $admCode = (string)($admEnr['data']['code'] ?? '');
-        testAssert($admEnr['code'] === 200 && str_starts_with($admCode, 'ADM-'), 'Admin General genera codigo ADM- -> 200');
-        if ($admCode !== '') {
-            $admRedeem = apiCall('POST', 'redeem_code', [
-                'communityId' => 2, 'code' => $admCode, 'firstName' => 'QA', 'lastName' => 'AdminNuevo',
-                'email' => "qa_adm_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-            ]);
-            testAssert(
-                $admRedeem['code'] === 200 && ($admRedeem['data']['user']['role'] ?? '') === 'ADMINISTRADOR' && isset($admRedeem['data']['user']['communityLicense']),
-                'Canje de ADM- crea ADMINISTRADOR sin consumir cupo de residentes y devuelve communityLicense -> 200'
-            );
-            if (!empty($admRedeem['data']['user']['id'])) $createdIds[] = (int)$admRedeem['data']['user']['id'];
+        // 5d. Regla estricta RN-01: max 1 ADMINISTRADOR local por fraccionamiento + multiples ADMINISTRADOR_GENERAL (1..N)
+        // Comunidad 2 ya tiene a admin@heylex.mx -> crear 2do Admin o emitir ADM- en id_se=2 debe fallar con 409
+        testAssert(apiCall('POST', 'users', [
+            'role' => 'ADMINISTRADOR', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'AdminDuplicado',
+            'email' => "qa_adm_dup_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $genToken)['code'] === 409, 'RN-01: Bloquea crear 2do ADMINISTRADOR local en fraccionamiento que ya tiene uno -> 409');
+        testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'administrador', 'maxUses' => 1, 'days' => 7], $genToken)['code'] === 409, 'RN-01: Bloquea emitir codigo ADM- en fraccionamiento que ya tiene Administrador -> 409');
+
+        // Multiples Administradores Generales (1..N): Admin General crea un 2do Admin General global -> 200
+        $cGen2 = apiCall('POST', 'users', [
+            'role' => 'ADMINISTRADOR_GENERAL', 'firstName' => 'QA', 'lastName' => 'AdminGeneralDos',
+            'email' => "qa_adg2_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $genToken);
+        $cGen2User = $cGen2['data']['user'] ?? [];
+        testAssert(
+            $cGen2['code'] === 200 && array_key_exists('communityId', $cGen2User) && $cGen2User['communityId'] === null,
+            'RN-01: Permite multiples ADMINISTRADOR_GENERAL (1..N) globales sin inmueble -> 200'
+        );
+        if (!empty($cGen2User['id'])) $createdIds[] = (int)$cGen2User['id'];
+
+        // Fraccionamiento nuevo (sin Admin y sin licencia aun) -> Admin General emite ADM- (1 uso) y se canjea -> 200
+        $cComm = apiCall('POST', 'communities', ['name' => "Residencial QA {$ts}", 'type' => 'fraccionamiento'], $genToken);
+        $newCommId = (int)($cComm['data']['community']['communityId'] ?? 0);
+        testAssert($cComm['code'] === 200 && $newCommId > 0, 'Admin General crea fraccionamiento nuevo sin Admin ni licencia -> 200');
+        if ($newCommId > 0) {
+            $admEnr = apiCall('POST', 'enrollment_codes', ['communityId' => $newCommId, 'type' => 'administrador', 'maxUses' => 5, 'days' => 7], $genToken);
+            $admCode = (string)($admEnr['data']['code'] ?? '');
+            testAssert($admEnr['code'] === 200 && str_starts_with($admCode, 'ADM-'), 'Admin General emite codigo ADM- en fraccionamiento sin Admin -> 200');
+            if ($admCode !== '') {
+                $admRedeem = apiCall('POST', 'redeem_code', [
+                    'communityId' => $newCommId, 'code' => $admCode, 'firstName' => 'QA', 'lastName' => 'AdminNuevo',
+                    'email' => "qa_adm_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+                ]);
+                testAssert(
+                    $admRedeem['code'] === 200 && ($admRedeem['data']['user']['role'] ?? '') === 'ADMINISTRADOR' && (($admRedeem['data']['user']['communityLicense']['isActive'] ?? true) === false),
+                    'Canje de ADM- crea 1er ADMINISTRADOR aun con licencia pendiente y devuelve communityLicense.isActive=false -> 200'
+                );
+                if (!empty($admRedeem['data']['user']['id'])) $createdIds[] = (int)$admRedeem['data']['user']['id'];
+
+                // Intentar crear 2do Admin en el nuevo fraccionamiento -> 409
+                testAssert(apiCall('POST', 'users', [
+                    'role' => 'ADMINISTRADOR', 'communityId' => $newCommId, 'firstName' => 'QA', 'lastName' => 'AdminExtra',
+                    'email' => "qa_adm_ex_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+                ], $genToken)['code'] === 409, 'RN-01: 2do ADMINISTRADOR en fraccionamiento nuevo bloqueado -> 409');
+            }
         }
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);
         }
-        if ($origLicId > 0) {
-            apiCall('PUT', 'communities', ['communityId' => 2, 'licenseId' => $origLicId], $genToken);
+        if ($newCommId > 0) {
+            apiCall('DELETE', 'communities', ['communityId' => $newCommId], $genToken, '&id_se=' . $newCommId);
         }
         if ($newLicId > 0) {
+            apiCall('PUT', 'communities', ['communityId' => 2, 'licenseId' => $origLicId], $genToken);
             apiCall('DELETE', 'licenses', ['id' => $newLicId], $genToken, '&id=' . $newLicId);
         }
         if ($newPlanId > 0) {

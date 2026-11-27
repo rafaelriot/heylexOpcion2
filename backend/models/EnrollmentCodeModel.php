@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
 require_once __DIR__ . '/LicenseModel.php';
+require_once __DIR__ . '/UserModel.php';
 
 class EnrollmentCodeModel extends BaseModel {
     /**
@@ -47,6 +48,11 @@ class EnrollmentCodeModel extends BaseModel {
                     "Los usos solicitados ({$maxUses}) exceden el cupo disponible en el plan \"{$licStatus['plan']}\" ({$available} disponibles de {$maxCap}). Reduce el número de usos a {$available} o menos."
                 );
             }
+        }
+
+        if ($type === 'administrador') {
+            UserModel::assertSingleCommunityAdmin($this->pdo, $id_se, 0);
+            $maxUses = 1;
         }
 
         $prefix = ($type === 'administrador') ? 'ADM-' : 'INV-';
@@ -153,6 +159,9 @@ class EnrollmentCodeModel extends BaseModel {
             }
             $isAdminCode = strtolower((string)$inv['tipo_inv']) === 'administrador';
             $roleId = $isAdminCode ? 4 : 5;
+            if ($roleId === 4) {
+                UserModel::assertSingleCommunityAdmin($this->pdo, $idSe, 0);
+            }
             LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, $roleId);
             $qrPrefix = $isAdminCode ? 'HLX-ADM-' : 'HLX-RES-';
             $tokenQr = $qrPrefix . strtoupper(bin2hex(random_bytes(4)));

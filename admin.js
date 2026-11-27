@@ -896,6 +896,11 @@
     if (adminFilterBtn) {
       adminFilterBtn.classList.toggle('hidden', !isGeneral);
     }
+    const roleFilterOptGen = document.querySelector('#user-role-filter option[value="ADMINISTRADOR_GENERAL"]');
+    if (roleFilterOptGen) {
+      roleFilterOptGen.hidden = !isGeneral;
+      roleFilterOptGen.disabled = !isGeneral;
+    }
     const configCommItem = document.getElementById('config-item-communities');
     if (configCommItem) {
       configCommItem.classList.toggle('hidden', !isGeneral);
@@ -2547,8 +2552,9 @@
           </td>
           <td class="py-3.5 px-4">${roleBadgeMap[u.role] || u.role}</td>
           <td class="py-3.5 px-4">
-            <div class="font-semibold text-gray-800">${u.unit}</div>
-            <div class="text-[11px] text-gray-500">${u.zone}</div>
+            ${u.role === 'ADMINISTRADOR_GENERAL'
+              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-bold text-[11px]"><span class="material-symbols-outlined text-xs">public</span><span>Acceso Global · Todos</span></span>`
+              : `<div class="font-semibold text-gray-800">${u.unit}</div><div class="text-[11px] text-gray-500">${u.zone}</div>`}
           </td>
           <td class="py-3.5 px-4">
             <div class="font-mono text-[11px] font-bold text-primary">${u.qrCode || '—'}</div>
@@ -2808,7 +2814,7 @@
         ? await window.HeylexAPI.updateUser(existingUser.id, payload)
         : await window.HeylexAPI.createUser(payload);
 
-      if (String(saved.communityId) !== String(currentCommunityId)) {
+      if (saved.communityId && String(saved.communityId) !== String(currentCommunityId)) {
         await refreshCommunitySelector(saved.communityId);
       }
 

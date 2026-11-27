@@ -261,13 +261,23 @@
               rRes.className = 'cursor-pointer border-2 border-gray-200 hover:border-gray-300 rounded-xl p-3 flex flex-col gap-1 transition-all';
             }
           }
-          if (role === 'residente' && availNum !== null) {
+          if (role === 'administrador') {
+            usesLabel.textContent = 'Usos Máximos (1 Admin por fracc.)';
+            usesInput.value = '1';
+            usesInput.max = '1';
+            usesInput.readOnly = true;
+            usesInput.classList.add('bg-gray-100', 'text-gray-500');
+          } else if (role === 'residente' && availNum !== null) {
+            usesInput.readOnly = false;
+            usesInput.classList.remove('bg-gray-100', 'text-gray-500');
             usesLabel.textContent = `Usos Máximos (máx. ${availNum} libres)`;
             usesInput.max = String(Math.max(1, availNum));
             if (parseInt(usesInput.value, 10) > availNum && availNum > 0) {
               usesInput.value = String(availNum);
             }
           } else {
+            usesInput.readOnly = false;
+            usesInput.classList.remove('bg-gray-100', 'text-gray-500');
             usesLabel.textContent = 'Usos Máximos';
             usesInput.max = '500';
           }

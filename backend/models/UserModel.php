@@ -126,11 +126,61 @@ class UserModel extends BaseModel {
     }
 
     /**
-     * Lista usuarios asignados a una comunidad (opcionalmente filtrados por rol y búsqueda)
+     * Garantiza máximo 1 ADMINISTRADOR local activo (id_ro = 4) por fraccionamiento (RN-01).
      */
-    public function listByCommunity(int $idSe, ?int $roleId = null, string $search = ''): array {
+    public static function assertSingleCommunityAdmin(PDO $pdo, int $idSe, int $excludeUserId = 0): void {
+        if ($idSe <= 0) {
+            return;
+        }
+        $sql = "
+            SELECT u.id_u, u.nombre_u, u.apaterno_u, u.email_u
+            FROM usuarios u
+            INNER JOIN serviciosusuarios su ON u.id_u = su.id_u
+            WHERE su.id_se = ? AND u.id_ro = 4 AND u.activo_u = 'y'
+        ";
+        $params = [$idSe];
+        if ($excludeUserId > 0) {
+            $sql .= " AND u.id_u <> ?";
+            $params[] = $excludeUserId;
+        }
+        $sql .= " LIMIT 1";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $existingAdmin = $stmt->fetch();
+        if ($existingAdmin) {
+            $name = trim("{$existingAdmin['nombre_u']} {$existingAdmin['apaterno_u']}");
+            throw new RuntimeException(
+                "Este fraccionamiento ya cuenta con un Administrador activo ({$name} · {$existingAdmin['email_u']}). Edita su cuenta o dalo de baja antes de asignar uno nuevo.",
+                409
+            );
+        }
+    }
+
+    /**
+     * Garantiza que siempre permanezca al menos 1 ADMINISTRADOR_GENERAL activo (id_ro = 6) en la plataforma (RN-01).
+     */
+    public static function assertAtLeastOneGeneralAdminRemains(PDO $pdo, int $removingUserId): void {
+        $stmt = $pdo->prepare("SELECT COUNT(*) FROM usuarios WHERE id_ro = 6 AND activo_u = 'y' AND id_u <> ?");
+        $stmt->execute([$removingUserId]);
+        if ((int)$stmt->fetchColumn() < 1) {
+            throw new InvalidArgumentException(
+                'No puedes eliminar ni cambiar de rol al último Administrador General activo de la plataforma. Registra otro Administrador General primero.'
+            );
+        }
+    }
+
+    /**
+     * Lista usuarios asignados a una comunidad (opcionalmente filtrados por rol y búsqueda).
+     * Si $includeGeneralAdmins es true (solo Administrador General), incluye también las cuentas globales
+     * ADMINISTRADOR_GENERAL (id_ro = 6) que no están atadas a serviciosusuarios.
+     */
+    public function listByCommunity(int $idSe, ?int $roleId = null, string $search = '', bool $includeGeneralAdmins = false): array {
         $this->requireConnection();
         $search = trim($search);
+
+        if (!$includeGeneralAdmins && $roleId === 6) {
+            return [];
+        }
 
         $sql = "
             SELECT
@@ -142,18 +192,25 @@ class UserModel extends BaseModel {
                 COALESCE(SUM(CASE WHEN c.estado_cuo = 'vencida' THEN 1 ELSE 0 END), 0) AS months_due,
                 MAX(p.fechapago_pag) AS last_payment_date
             FROM usuarios u
-            INNER JOIN serviciosusuarios su ON u.id_u = su.id_u
+            LEFT JOIN serviciosusuarios su ON u.id_u = su.id_u
             LEFT JOIN appcuotas c ON u.id_u = c.id_u
             LEFT JOIN apppagos p ON u.id_u = p.id_u
-            WHERE su.id_se = :id_se AND u.activo_u = 'y'
+            WHERE u.activo_u = 'y'
         ";
-        $params = [':id_se' => $idSe];
+        $params = [];
 
-        if ($roleId !== null) {
-            $sql .= " AND u.id_ro = :id_ro";
+        if ($roleId === 6) {
+            $sql .= " AND u.id_ro = 6";
+        } elseif ($roleId !== null) {
+            $sql .= " AND su.id_se = :id_se AND u.id_ro = :id_ro";
+            $params[':id_se'] = $idSe;
             $params[':id_ro'] = $roleId;
+        } elseif ($includeGeneralAdmins) {
+            $sql .= " AND ((su.id_se = :id_se AND u.id_ro IN (3, 4, 5)) OR u.id_ro = 6)";
+            $params[':id_se'] = $idSe;
         } else {
-            $sql .= " AND u.id_ro IN (3, 4, 5, 6)";
+            $sql .= " AND su.id_se = :id_se AND u.id_ro IN (3, 4, 5)";
+            $params[':id_se'] = $idSe;
         }
 
         if ($search !== '') {
@@ -166,7 +223,7 @@ class UserModel extends BaseModel {
             $params[':q5'] = $like;
         }
 
-        $sql .= " GROUP BY u.id_u ORDER BY u.id_ro ASC, u.id_u DESC";
+        $sql .= " GROUP BY u.id_u ORDER BY CASE WHEN u.id_ro = 6 THEN 0 ELSE u.id_ro END ASC, u.id_u DESC";
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
@@ -179,6 +236,7 @@ class UserModel extends BaseModel {
             $unit = trim("{$r['calle_u']} {$r['numero_u']}" . (!empty($r['numerointerior_u']) ? "-{$r['numerointerior_u']}" : ''));
             $isAct = ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y');
             $roleIdRow = (int)$r['id_ro'];
+            $isGeneral = ($roleIdRow === 6);
 
             return [
                 'id' => (string)$r['id_u'],
@@ -190,12 +248,12 @@ class UserModel extends BaseModel {
                 'gender' => ($r['sexo_u'] === 'm' ? 'F' : 'M'),
                 'phone' => $r['telefonomovil_u'] ?: ($r['telefonocasa_u'] ?: '+52 993 000 0000'),
                 'role' => $roleLabels[$roleIdRow] ?? 'RESIDENTE',
-                'communityId' => $commId,
-                'zone' => $r['colonia_u'] ?: 'General',
+                'communityId' => $isGeneral ? null : $commId,
+                'zone' => $isGeneral ? 'Acceso Global' : ($r['colonia_u'] ?: 'General'),
                 'street' => $r['calle_u'] ?? '',
                 'number' => $r['numero_u'] ?? '',
                 'interior' => $r['numerointerior_u'] ?? '',
-                'unit' => $unit ?: 'Sin unidad',
+                'unit' => $isGeneral ? 'Todos los Fraccionamientos' : ($unit ?: 'Sin unidad'),
                 'qrCode' => $r['tokenqr_u'],
                 'licenseStatus' => $isAct ? 'ACTIVE' : 'SUSPENDED',
                 'debtAmount' => (float)$r['debt_amount'],
@@ -262,6 +320,9 @@ class UserModel extends BaseModel {
 
         $this->pdo->beginTransaction();
         try {
+            if ($roleId === 4) {
+                self::assertSingleCommunityAdmin($this->pdo, $idSe, 0);
+            }
             LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, $roleId);
 
             $stmtIns = $this->pdo->prepare("
@@ -292,10 +353,12 @@ class UserModel extends BaseModel {
             ]);
             $newUserId = (int)$this->pdo->lastInsertId();
 
-            $stmtLink = $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)");
-            $stmtLink->execute([$idSe, $newUserId, $creatorId]);
-
-            LicenseModel::syncCommunityActivations($this->pdo, $idSe);
+            // ADMINISTRADOR_GENERAL (id_ro = 6) es global y no se vincula a serviciosusuarios
+            if ($roleId !== 6 && $idSe > 0) {
+                $stmtLink = $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)");
+                $stmtLink->execute([$idSe, $newUserId, $creatorId]);
+                LicenseModel::syncCommunityActivations($this->pdo, $idSe);
+            }
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -305,6 +368,7 @@ class UserModel extends BaseModel {
 
         $fullName = trim("{$firstName} {$lastName} {$secondLastName}");
         $unit = trim("{$street} {$number}" . ($interior !== '' ? "-{$interior}" : ''));
+        $isGeneral = ($roleId === 6);
 
         return [
             'id' => (string)$newUserId,
@@ -316,12 +380,12 @@ class UserModel extends BaseModel {
             'gender' => ($gender === 'm' ? 'F' : 'M'),
             'phone' => $phone ?: '+52 993 000 0000',
             'role' => $roleKey,
-            'communityId' => ($idSe === 2) ? 'com_001' : (($idSe === 1) ? 'com_002' : (string)$idSe),
-            'zone' => $zone ?: 'General',
+            'communityId' => $isGeneral ? null : (($idSe === 2) ? 'com_001' : (($idSe === 1) ? 'com_002' : (string)$idSe)),
+            'zone' => $isGeneral ? 'Acceso Global' : ($zone ?: 'General'),
             'street' => $street,
             'number' => $number,
             'interior' => $interior,
-            'unit' => $unit ?: 'Sin unidad',
+            'unit' => $isGeneral ? 'Todos los Fraccionamientos' : ($unit ?: 'Sin unidad'),
             'qrCode' => $tokenQr,
             'licenseStatus' => 'ACTIVE',
             'debtAmount' => 0.0,
@@ -392,6 +456,13 @@ class UserModel extends BaseModel {
 
         $this->pdo->beginTransaction();
         try {
+            if ($oldRoleId === 6 && $roleId !== 6) {
+                self::assertAtLeastOneGeneralAdminRemains($this->pdo, $userId);
+            }
+            if ($roleId === 4) {
+                self::assertSingleCommunityAdmin($this->pdo, $idSe, $userId);
+            }
+
             $alreadyResidentInTarget = ($oldRoleId === 5 && in_array($idSe, $oldServiceIds, true));
             if ($roleId === 5 && !$alreadyResidentInTarget) {
                 LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, 5);
@@ -421,14 +492,13 @@ class UserModel extends BaseModel {
             $stmtUpd = $this->pdo->prepare($sql);
             $stmtUpd->execute($params);
 
-            if ($roleKey !== 'ADMINISTRADOR_GENERAL') {
-                $this->pdo->prepare("DELETE FROM serviciosusuarios WHERE id_u = ?")->execute([$userId]);
+            // ADMINISTRADOR_GENERAL es global (0 filas en serviciosusuarios); resto pertenece a 1 fraccionamiento
+            $this->pdo->prepare("DELETE FROM serviciosusuarios WHERE id_u = ?")->execute([$userId]);
+            if ($roleKey !== 'ADMINISTRADOR_GENERAL' && $idSe > 0) {
                 $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)")->execute([$idSe, $userId, $modifierId]);
-            } else {
-                $this->pdo->prepare("INSERT IGNORE INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)")->execute([$idSe, $userId, $modifierId]);
             }
 
-            $affectedServices = array_unique(array_merge($oldServiceIds, [$idSe]));
+            $affectedServices = array_unique(array_filter(array_merge($oldServiceIds, [$idSe]), fn($v) => (int)$v > 0));
             foreach ($affectedServices as $seId) {
                 LicenseModel::syncCommunityActivations($this->pdo, (int)$seId);
             }
@@ -442,6 +512,7 @@ class UserModel extends BaseModel {
         $fullName = trim("{$firstName} {$lastName} {$secondLastName}");
         $unit = trim("{$street} {$number}" . ($interior !== '' ? "-{$interior}" : ''));
         $isAct = ((int)$existing['id_eu'] === 1 && $existing['qractivo_u'] === 'y');
+        $isGeneral = ($roleId === 6);
 
         return [
             'id' => (string)$userId,
@@ -453,12 +524,12 @@ class UserModel extends BaseModel {
             'gender' => ($gender === 'm' ? 'F' : 'M'),
             'phone' => $phone ?: '+52 993 000 0000',
             'role' => $roleKey,
-            'communityId' => ($idSe === 2) ? 'com_001' : (($idSe === 1) ? 'com_002' : (string)$idSe),
-            'zone' => $zone ?: 'General',
+            'communityId' => $isGeneral ? null : (($idSe === 2) ? 'com_001' : (($idSe === 1) ? 'com_002' : (string)$idSe)),
+            'zone' => $isGeneral ? 'Acceso Global' : ($zone ?: 'General'),
             'street' => $street,
             'number' => $number,
             'interior' => $interior,
-            'unit' => $unit ?: 'Sin unidad',
+            'unit' => $isGeneral ? 'Todos los Fraccionamientos' : ($unit ?: 'Sin unidad'),
             'qrCode' => $existing['tokenqr_u'],
             'licenseStatus' => $isAct ? 'ACTIVE' : 'SUSPENDED'
         ];
@@ -477,6 +548,10 @@ class UserModel extends BaseModel {
         $existing = $this->findById($userId);
         if (!$existing) {
             throw new RuntimeException('Usuario no encontrado.', 404);
+        }
+
+        if ((int)$existing['id_ro'] === 6) {
+            self::assertAtLeastOneGeneralAdminRemains($this->pdo, $userId);
         }
 
         $serviceIds = $this->getServiceIds($userId);
