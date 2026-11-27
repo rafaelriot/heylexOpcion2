@@ -97,7 +97,7 @@ abstract class BaseController {
 
     /**
      * ¿El usuario autenticado puede operar sobre la comunidad indicada?
-     * Administrador General: todas. Administrador: solo las asignadas. Guardia/Residente: solo la propia.
+     * Administrador General: todas. Administrador local / Guardia / Residente: solo el fraccionamiento asignado.
      */
     protected function canAccessCommunity(int $id_se): bool {
         if ($id_se <= 0) {
@@ -106,16 +106,7 @@ abstract class BaseController {
         if ($this->isGeneralAdmin()) {
             return true;
         }
-        if ($id_se === (int)($this->auth['id_se'] ?? 0)) {
-            return true;
-        }
-        if (!$this->isAdmin()) {
-            return false;
-        }
-        if ($this->authServiceIds === null) {
-            $this->authServiceIds = (new UserModel())->getServiceIds($this->authUserId());
-        }
-        return in_array($id_se, $this->authServiceIds, true);
+        return $id_se === (int)($this->auth['id_se'] ?? 0);
     }
 
     /**

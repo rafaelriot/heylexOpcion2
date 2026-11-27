@@ -125,7 +125,7 @@ class CommunityModel extends BaseModel {
     /**
      * Lista los fraccionamientos: todos para Administrador General, o solo los asignados para Administrador
      */
-    public function listCommunities(int $adminUserId, bool $isGeneralAdmin = false): array {
+    public function listCommunities(int $adminUserId, bool $isGeneralAdmin = false, ?int $assignedSeId = null): array {
         $this->requireConnection();
         $this->ensureSchema();
 
@@ -167,16 +167,28 @@ class CommunityModel extends BaseModel {
                 ORDER BY s.orden_se ASC, s.id_se ASC
             ");
         } else {
-            $stmt = $this->pdo->prepare("
-                {$selectCols}
-                FROM servicios s
-                INNER JOIN serviciosusuarios su ON s.id_se = su.id_se
-                LEFT JOIN appcomunidades c ON s.id_se = c.id_com
-                {$licJoin}
-                WHERE su.id_u = ? AND s.activo_se = 'y'
-                ORDER BY s.orden_se ASC, s.id_se ASC
-            ");
-            $stmt->execute([$adminUserId]);
+            if ($assignedSeId !== null && $assignedSeId > 0) {
+                $stmt = $this->pdo->prepare("
+                    {$selectCols}
+                    FROM servicios s
+                    LEFT JOIN appcomunidades c ON s.id_se = c.id_com
+                    {$licJoin}
+                    WHERE s.id_se = ? AND s.activo_se = 'y'
+                    LIMIT 1
+                ");
+                $stmt->execute([$assignedSeId]);
+            } else {
+                $stmt = $this->pdo->prepare("
+                    {$selectCols}
+                    FROM serviciosusuarios su
+                    INNER JOIN servicios s ON s.id_se = su.id_se
+                    LEFT JOIN appcomunidades c ON s.id_se = c.id_com
+                    {$licJoin}
+                    WHERE su.id_u = ? AND s.activo_se = 'y'
+                    LIMIT 1
+                ");
+                $stmt->execute([$adminUserId]);
+            }
         }
         $rows = $stmt->fetchAll();
 

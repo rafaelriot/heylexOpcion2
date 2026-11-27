@@ -464,12 +464,18 @@
   }
 
   async function refreshCommunitySelector(preferredId = null) {
-    const communities = await window.HeylexAPI.getAdminCommunities();
+    const session = window.HeylexAPI.getCurrentSession();
+    const isGeneral = session?.user?.role === 'ADMINISTRADOR_GENERAL';
+    let communities = await window.HeylexAPI.getAdminCommunities();
+    if (!isGeneral && communities.length > 1) {
+      communities = [communities[0]];
+    }
     const selector = document.getElementById('community-selector');
     selector.innerHTML = '';
 
     if (communities.length === 0) {
       selector.innerHTML = `<option value="">Sin fraccionamientos asignados</option>`;
+      selector.disabled = true;
       return communities;
     }
 
@@ -480,11 +486,19 @@
       selector.appendChild(opt);
     });
 
-    const targetId = preferredId && communities.some(c => String(c.id) === String(preferredId))
+    const targetId = isGeneral && preferredId && communities.some(c => String(c.id) === String(preferredId))
       ? preferredId
       : communities[0].id;
     selector.value = targetId;
     currentCommunityId = targetId;
+
+    const disableSelector = !isGeneral || isDashboardLicenseLocked;
+    selector.disabled = disableSelector;
+    selector.classList.toggle('opacity-70', disableSelector);
+    selector.classList.toggle('cursor-not-allowed', disableSelector);
+    selector.classList.toggle('cursor-pointer', !disableSelector);
+    selector.title = isGeneral ? 'Cambiar de fraccionamiento' : 'Fraccionamiento asignado a tu cuenta';
+
     return communities;
   }
 
@@ -515,9 +529,13 @@
     setNavLinkDisabled(landingLink, isDashboardLicenseLocked);
 
     if (commSelector) {
-      commSelector.disabled = isDashboardLicenseLocked;
-      commSelector.classList.toggle('opacity-50', isDashboardLicenseLocked);
-      commSelector.classList.toggle('cursor-not-allowed', isDashboardLicenseLocked);
+      const curSession = window.HeylexAPI.getCurrentSession();
+      const isGeneral = curSession?.user?.role === 'ADMINISTRADOR_GENERAL';
+      const disableComm = isDashboardLicenseLocked || !isGeneral;
+      commSelector.disabled = disableComm;
+      commSelector.classList.toggle('opacity-70', disableComm);
+      commSelector.classList.toggle('cursor-not-allowed', disableComm);
+      commSelector.classList.toggle('cursor-pointer', !disableComm);
     }
 
     if (!dash) return;
@@ -2014,7 +2032,7 @@
           </div>
           <div>
             <label id="modal-user-community-label" class="${labelCls}">Fraccionamiento *</label>
-            <select id="modal-user-community" class="${selectCls}">
+            <select id="modal-user-community" class="${selectCls} ${!canAssignGeneral ? 'opacity-70 cursor-not-allowed' : ''}" ${!canAssignGeneral ? 'disabled' : ''}>
               ${communityOptions}
             </select>
           </div>

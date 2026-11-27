@@ -56,7 +56,8 @@ class CommunityController extends BaseController {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
         if ($method === 'GET') {
-            $communities = $this->communityModel->listCommunities($this->authUserId(), $this->isGeneralAdmin());
+            $assignedSeId = $this->isGeneralAdmin() ? null : $this->resolveCommunityId(null);
+            $communities = $this->communityModel->listCommunities($this->authUserId(), $this->isGeneralAdmin(), $assignedSeId);
             Response::success(['communities' => $communities]);
         } elseif ($method === 'POST') {
             if (!$this->isGeneralAdmin()) {

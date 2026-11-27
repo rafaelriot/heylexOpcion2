@@ -197,7 +197,7 @@
     if (!user || !el.selectCommunity) return;
     const role = (user.role || '').toUpperCase();
 
-    if (role === 'GUARDIA' || role === 'ROLE_GUARD') {
+    if (role !== 'ADMINISTRADOR_GENERAL') {
       const comm = user.community || { id: 'com_001', name: 'Fraccionamiento Asignado' };
       el.selectCommunity.innerHTML = '';
       const opt = document.createElement('option');
@@ -206,7 +206,7 @@
       el.selectCommunity.appendChild(opt);
       el.selectCommunity.value = comm.id;
       el.selectCommunity.disabled = true;
-      el.selectCommunity.title = 'Fraccionamiento asignado al guardia';
+      el.selectCommunity.title = 'Fraccionamiento asignado a tu cuenta';
       currentCommunityId = comm.id;
       return;
     }
