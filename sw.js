@@ -1,5 +1,5 @@
 // HEYLEX PWA Service Worker (sw.js)
-const CACHE_NAME = 'heylex-pwa-v12';
+const CACHE_NAME = 'heylex-pwa-v13';
 
 const STATIC_ASSETS = [
   './',

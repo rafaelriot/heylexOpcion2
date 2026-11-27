@@ -909,16 +909,6 @@
 
     // Visits search
     let visitSearchTimeout;
-    const toggleGuardPassBtn = document.getElementById('toggle-guard-password');
-    const guardPassInput = document.getElementById('login-password');
-    if (toggleGuardPassBtn && guardPassInput) {
-      toggleGuardPassBtn.addEventListener('click', () => {
-        const isHidden = guardPassInput.type === 'password';
-        guardPassInput.type = isHidden ? 'text' : 'password';
-        const icon = toggleGuardPassBtn.querySelector('.material-symbols-outlined');
-        if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
-      });
-    }
     el.searchVisits.oninput = (e) => {
       clearTimeout(visitSearchTimeout);
       visitSearchTimeout = setTimeout(() => {

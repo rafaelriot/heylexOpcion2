@@ -599,7 +599,8 @@
           <div class="relative">
             <input id="login-password" type="password" required value="guardia123" class="w-full h-11 pl-3.5 pr-12 rounded-xl bg-brand-dark border border-brand-border text-xs text-white outline-none focus:border-brand-accent">
             <button type="button" id="toggle-guard-password" aria-label="Mostrar u ocultar contraseña"
-              class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-slate-400 hover:text-brand-accent transition-colors">
+              onclick="var i=document.getElementById('login-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
+              class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-slate-400 hover:text-brand-accent transition-colors">
               <span class="material-symbols-outlined text-lg">visibility</span>
             </button>
           </div>
@@ -640,10 +641,10 @@
   </div>
 
   <!-- SCRIPTS -->
-  <script src="jsQR.js"></script>
-  <script src="ui-dialogs.js"></script>
-  <script src="api.js"></script>
-  <script src="caseta.js"></script>
+  <script src="jsQR.js?v=20261127"></script>
+  <script src="ui-dialogs.js?v=20261127"></script>
+  <script src="api.js?v=20261127"></script>
+  <script src="caseta.js?v=20261127"></script>
 </body>
 </html>
 

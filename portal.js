@@ -305,7 +305,7 @@
                     value="password123"
                     class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
                   <button type="button" id="toggle-portal-password" aria-label="Mostrar u ocultar contraseña"
-                    class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+                    class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
                     <span class="material-symbols-outlined text-lg">visibility</span>
                   </button>
                 </div>
