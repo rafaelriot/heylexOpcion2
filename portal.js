@@ -473,6 +473,10 @@
             </div>
 
             <div class="flex items-center gap-2 ml-auto shrink-0">
+              <button id="portal-account-btn" title="Mi Perfil y Contraseña" class="h-11 px-2.5 sm:h-9 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold uppercase flex items-center gap-1 transition-all">
+                <span class="material-symbols-outlined text-base">lock_reset</span>
+                <span class="hidden sm:inline">Mi Cuenta</span>
+              </button>
               <button id="logout-btn" title="Cerrar Sesión" class="h-11 w-11 sm:h-9 sm:w-9 rounded-lg bg-error-container text-error hover:bg-error hover:text-on-error flex items-center justify-center transition-all">
                 <span class="material-symbols-outlined text-lg sm:text-base">logout</span>
               </button>
@@ -497,9 +501,13 @@
               <span class="material-symbols-outlined text-lg">group_add</span>
               <span>Invitados y Paquetería</span>
             </button>
-            <button id="tab-btn-details" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary">
+            <button id="tab-btn-details" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0">
               <span class="material-symbols-outlined text-lg">badge</span>
               <span>Datos del Inmueble</span>
+            </button>
+            <button id="tab-btn-community" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0">
+              <span class="material-symbols-outlined text-lg">campaign</span>
+              <span>Avisos y Amenidades</span>
             </button>
           </div>
 
@@ -717,6 +725,31 @@
               </div>
             </div>
 
+            <!-- TAB 4: AVISOS (COMUNICADOS) Y AMENIDADES -->
+            <div id="tab-content-community" class="portal-tab-panel hidden space-y-5">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-secondary">campaign</span>
+                    <span>Comunicados Oficiales</span>
+                  </h4>
+                </div>
+                <div id="portal-comunicados-list" class="space-y-2.5 text-xs">
+                  <div class="p-4 text-center text-on-surface-variant">Cargando comunicados...</div>
+                </div>
+              </div>
+
+              <div class="space-y-2.5 pt-2 border-t border-outline-variant/30">
+                <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-base text-emerald-600">deck</span>
+                  <span>Amenidades y Espacios del Fraccionamiento</span>
+                </h4>
+                <div id="portal-amenidades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div class="p-4 text-center text-on-surface-variant col-span-full">Cargando amenidades...</div>
+                </div>
+              </div>
+            </div>
+
           </div>
         </div>
 
@@ -886,6 +919,23 @@
     document.getElementById('tab-btn-access').addEventListener('click', () => switchTab('access'));
     document.getElementById('tab-btn-invites').addEventListener('click', () => switchTab('invites'));
     document.getElementById('tab-btn-details').addEventListener('click', () => switchTab('details'));
+    document.getElementById('tab-btn-community')?.addEventListener('click', () => {
+      switchTab('community');
+      loadPortalCommunityExtras();
+    });
+    document.getElementById('portal-account-btn')?.addEventListener('click', () => {
+      if (window.HeylexUI?.openAccountModal) {
+        window.HeylexUI.openAccountModal((updated) => {
+          const s = window.HeylexAPI.getCurrentSession();
+          if (s?.user) {
+            document.getElementById('profile-name').textContent = updated.name || s.user.name;
+            document.getElementById('profile-phone').textContent = `Tel: ${updated.phone || s.user.phone} | ${s.user.email || ''}`;
+            updateHeaderUserStatus(s);
+            updatePersistentResidentDock(s);
+          }
+        });
+      }
+    });
 
     // Regenerate QR Button
     document.getElementById('regenerate-qr-btn').addEventListener('click', generateResidentQR);
@@ -2044,6 +2094,66 @@
       activeBtn.classList.add('border-secondary', 'text-primary');
       activeBtn.classList.remove('border-transparent', 'text-on-surface-variant');
       activePanel.classList.remove('hidden');
+    }
+  }
+
+  async function loadPortalCommunityExtras() {
+    const comEl = document.getElementById('portal-comunicados-list');
+    const ameEl = document.getElementById('portal-amenidades-list');
+    const session = window.HeylexAPI.getCurrentSession();
+    const commId = session?.user?.community?.id || 'com_001';
+    if (!comEl || !ameEl) return;
+
+    try {
+      const [comunicados, amenidades] = await Promise.all([
+        window.HeylexAPI.getComunicados(commId, false),
+        window.HeylexAPI.getAmenidades(commId)
+      ]);
+
+      if (comunicados.length === 0) {
+        comEl.innerHTML = `<div class="p-4 text-center text-on-surface-variant bg-surface-container-low rounded-xl">No hay comunicados publicados por el momento.</div>`;
+      } else {
+        comEl.innerHTML = comunicados.map(c => {
+          const prio = String(c.prioridad_com || 'normal').toLowerCase();
+          const badgeCls = prio === 'urgente' || prio === 'alta'
+            ? 'bg-error-container text-error'
+            : 'bg-secondary-fixed/40 text-primary';
+          return `
+            <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <h5 class="font-bold text-primary text-xs leading-snug">${c.titulo_com}</h5>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${badgeCls} shrink-0">${c.tipo_com || 'aviso'}</span>
+              </div>
+              <p class="text-[11px] text-on-surface-variant whitespace-pre-line leading-relaxed">${c.contenido_com}</p>
+              <div class="text-[10px] text-outline pt-1">${String(c.fecha_com || '').slice(0, 10)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (amenidades.length === 0) {
+        ameEl.innerHTML = `<div class="p-4 text-center text-on-surface-variant bg-surface-container-low rounded-xl col-span-full">No hay amenidades registradas.</div>`;
+      } else {
+        ameEl.innerHTML = amenidades.map(a => {
+          const disp = String(a.estado_rec || 'disponible').toLowerCase() === 'disponible';
+          const cost = Number(a.costo_rec || 0);
+          return `
+            <div class="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-primary text-xs">${a.nombre_rec}</span>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${a.estado_rec}</span>
+              </div>
+              <p class="text-[11px] text-on-surface-variant">${a.descripcion_rec || a.tipo_rec || 'Amenidad residencial'}</p>
+              <div class="text-[10px] font-semibold text-primary pt-1 flex items-center justify-between">
+                <span>Capacidad: ${a.capacidad_rec || 1} pers.</span>
+                <span>${cost > 0 ? `$${cost.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN` : 'Sin costo'}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    } catch (err) {
+      comEl.innerHTML = `<div class="p-3 text-error text-xs">No se pudieron cargar los avisos: ${err.message}</div>`;
     }
   }
 

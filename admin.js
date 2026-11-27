@@ -66,8 +66,11 @@
     finance: { title: 'Finanzas y Cobranza', icon: 'payments', group: 'Principal' },
     users: { title: 'Configuración › Usuarios', icon: 'manage_accounts', group: 'Config' },
     enrollment: { title: 'Configuración › Códigos', icon: 'key', group: 'Config' },
+    comunicados: { title: 'Configuración › Comunicados', icon: 'campaign', group: 'Config' },
+    amenidades: { title: 'Configuración › Amenidades', icon: 'deck', group: 'Config' },
     communities: { title: 'Configuración › Fraccionamientos', icon: 'location_city', group: 'Config' },
-    licenses: { title: 'Configuración › Licencias', icon: 'workspace_premium', group: 'Config' }
+    licenses: { title: 'Configuración › Licencias', icon: 'workspace_premium', group: 'Config' },
+    leads: { title: 'Configuración › Cotizaciones B2B', icon: 'request_quote', group: 'Config' }
   };
 
   function updateMobileSectionHeader(tabName, configLabel = null) {
@@ -266,6 +269,9 @@
       if (licensesSubView === 'plans') loadPlansTable();
       else loadLicensesTable();
     }
+    else if (currentTab === 'comunicados') loadComunicadosTable();
+    else if (currentTab === 'amenidades') loadAmenidadesTable();
+    else if (currentTab === 'leads') loadLeadsTable();
     else if (currentTab === 'access_logs') loadAccessLogsTable();
     else if (currentTab === 'visits') loadAllVisitsTable();
     else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
@@ -642,6 +648,27 @@
       btnCreatePlan.addEventListener('click', () => openPlanFormModal(null));
     }
 
+    document.getElementById('config-item-spei')?.addEventListener('click', () => {
+      document.getElementById('config-menu-dropdown')?.classList.add('hidden');
+      openCommunitySpeiModal();
+    });
+    document.getElementById('config-item-account')?.addEventListener('click', () => {
+      document.getElementById('config-menu-dropdown')?.classList.add('hidden');
+      if (window.HeylexUI?.openAccountModal) {
+        window.HeylexUI.openAccountModal((updated) => {
+          const s = window.HeylexAPI.getCurrentSession();
+          if (s?.user) {
+            document.getElementById('current-admin-name').textContent = updated.name || s.user.name;
+            updateAdminHeaderUser(s.user);
+          }
+        });
+      }
+    });
+    document.getElementById('btn-open-create-comunicado-modal')?.addEventListener('click', () => openComunicadoFormModal(null));
+    document.getElementById('btn-open-create-amenidad-modal')?.addEventListener('click', () => openAmenidadFormModal(null));
+    document.getElementById('leads-status-filter')?.addEventListener('change', () => loadLeadsTable());
+    document.getElementById('leads-search-input')?.addEventListener('input', () => loadLeadsTable());
+
     const copyKeyBtn = document.getElementById('btn-copy-license-key');
     if (copyKeyBtn) {
       copyKeyBtn.addEventListener('click', () => {
@@ -908,6 +935,10 @@
     const configLicItem = document.getElementById('config-item-licenses');
     if (configLicItem) {
       configLicItem.classList.toggle('hidden', !isGeneral);
+    }
+    const configLeadsItem = document.getElementById('config-item-leads');
+    if (configLeadsItem) {
+      configLeadsItem.classList.toggle('hidden', !isGeneral);
     }
 
     const isLicenseLocked = adminUser.role === 'ADMINISTRADOR' && (!adminUser.communityLicense || !adminUser.communityLicense.isActive);
@@ -1276,12 +1307,42 @@
           <td class="py-3 px-4 font-mono font-bold text-gray-700">${v.vehiclePlate || 'Sin placas'}</td>
           <td class="py-3 px-4 text-gray-600 text-[11px]">${v.reason || 'General'}</td>
           <td class="py-3 px-4 text-center">${stBadge}</td>
+          <td class="py-3 px-4 text-center">
+            ${isAct ? `
+              <button class="cancel-visit-admin-btn px-2.5 py-1 rounded bg-red-50 hover:bg-error hover:text-white text-error font-bold text-[11px] transition-all inline-flex items-center gap-1" data-id="${v.id}" data-name="${v.visitorName}">
+                <span class="material-symbols-outlined text-xs">cancel</span>
+                <span>Cancelar</span>
+              </button>
+            ` : `<span class="text-gray-400 text-[11px]">—</span>`}
+          </td>
         `;
         tbody.appendChild(tr);
       });
       hydrateMobileTableLabels(tbody);
+
+      tbody.querySelectorAll('.cancel-visit-admin-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const visitId = btn.getAttribute('data-id');
+          const vName = btn.getAttribute('data-name') || 'esta visita';
+          const ok = await window.HeylexUI.confirm({
+            title: 'Cancelar Pase de Visita',
+            message: `¿Deseas cancelar el pase de "${vName}"? Quedará invalidado inmediatamente en caseta.`,
+            confirmText: 'Sí, Cancelar Pase',
+            cancelText: 'Volver',
+            isDestructive: true
+          });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.cancelVisit(visitId, currentCommunityId);
+            showToast(`Pase cancelado: ${vName}`);
+            loadAllVisitsTable();
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
+        });
+      });
     } catch (e) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-error">Error al cargar visitas: ${e.message}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-error">Error al cargar visitas: ${e.message}</td></tr>`;
     }
   }
 
@@ -1362,10 +1423,18 @@
             </span>
           </td>
           <td class="py-3 px-4 text-center">
-            <button class="copy-code-btn px-2.5 py-1 rounded bg-gray-100 hover:bg-primary hover:text-white text-gray-700 font-bold text-[11px] transition-all inline-flex items-center gap-1" data-code="${c.code}" title="Copiar código al portapapeles">
-              <span class="material-symbols-outlined text-xs">content_copy</span>
-              <span>Copiar</span>
-            </button>
+            <div class="inline-flex items-center gap-1.5">
+              <button class="copy-code-btn px-2.5 py-1 rounded bg-gray-100 hover:bg-primary hover:text-white text-gray-700 font-bold text-[11px] transition-all inline-flex items-center gap-1" data-code="${c.code}" title="Copiar código al portapapeles">
+                <span class="material-symbols-outlined text-xs">content_copy</span>
+                <span>Copiar</span>
+              </button>
+              ${c.status === 'activo' ? `
+                <button class="revoke-code-btn px-2 py-1 rounded bg-red-50 hover:bg-error hover:text-white text-error font-bold text-[11px] transition-all inline-flex items-center gap-1" data-id="${c.id}" data-code="${c.code}" title="Revocar código">
+                  <span class="material-symbols-outlined text-xs">block</span>
+                  <span>Revocar</span>
+                </button>
+              ` : ''}
+            </div>
           </td>
         `;
         tbody.appendChild(tr);
@@ -1385,6 +1454,28 @@
               message: `Código: ${codeVal}`,
               type: 'info'
             });
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.revoke-code-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const codeId = btn.getAttribute('data-id');
+          const codeStr = btn.getAttribute('data-code');
+          const ok = await window.HeylexUI.confirm({
+            title: 'Revocar Código de Invitación',
+            message: `¿Deseas desactivar el código ${codeStr}? Ya no podrá canjearse para crear cuentas.`,
+            confirmText: 'Sí, Revocar',
+            cancelText: 'Cancelar',
+            isDestructive: true
+          });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.revokeEnrollmentCode(codeId);
+            showToast(`Código revocado: ${codeStr}`);
+            loadEnrollmentCodesTable();
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'No se pudo revocar', message: err.message, type: 'error' });
           }
         });
       });
@@ -1459,6 +1550,9 @@
         } else if (c.status === 'vencida') {
           badgeClass = 'bg-rose-50 text-rose-700 border border-rose-200';
           statusLabel = 'Vencida (Mora)';
+        } else if (c.status === 'cancelada') {
+          badgeClass = 'bg-gray-100 text-gray-500 border border-gray-200';
+          statusLabel = 'Cancelada';
         }
 
         const accessClass = (c.residentAccessStatus === 'SUSPENDIDO')
@@ -1471,10 +1565,20 @@
                <span class="material-symbols-outlined text-xs text-primary">receipt</span>
                <span>Ver Recibo</span>
              </button>`
-          : `<button class="register-payment-direct-btn px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all ml-auto" data-cuota-id="${c.id}" data-resident-name="${c.residentName}" data-amount="${c.amount}" data-concept="${c.concept}">
-               <span class="material-symbols-outlined text-xs">payments</span>
-               <span>Cobrar / Registrar</span>
-             </button>`;
+          : (c.status === 'cancelada')
+            ? `<span class="text-gray-400 text-[11px]">Cancelada</span>`
+            : `<div class="inline-flex items-center gap-1 justify-end">
+                 <button class="register-payment-direct-btn px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all" data-cuota-id="${c.id}">
+                   <span class="material-symbols-outlined text-xs">payments</span>
+                   <span>Cobrar</span>
+                 </button>
+                 <button class="edit-cuota-btn p-1.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-white text-primary transition-all" data-cuota-id="${c.id}" title="Editar cuota">
+                   <span class="material-symbols-outlined text-xs">edit</span>
+                 </button>
+                 <button class="cancel-cuota-btn p-1.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error transition-all" data-cuota-id="${c.id}" title="Cancelar cuota">
+                   <span class="material-symbols-outlined text-xs">delete</span>
+                 </button>
+               </div>`;
 
         tr.innerHTML = `
           <td class="py-3 px-3">
@@ -1510,6 +1614,37 @@
         btn.addEventListener('click', () => {
           const cuotaId = btn.getAttribute('data-cuota-id');
           openRegisterPaymentModal(cuotaId);
+        });
+      });
+
+      tbody.querySelectorAll('.edit-cuota-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cObj = cuotas.find(x => String(x.id) === String(btn.getAttribute('data-cuota-id')));
+          if (cObj) openEditCuotaModal(cObj);
+        });
+      });
+
+      tbody.querySelectorAll('.cancel-cuota-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cObj = cuotas.find(x => String(x.id) === String(btn.getAttribute('data-cuota-id')));
+          if (!cObj) return;
+          const ok = await window.HeylexUI.confirm({
+            title: 'Cancelar Cuota',
+            message: `¿Deseas cancelar "${cObj.concept}" de ${cObj.residentName} ($${Number(cObj.amount).toFixed(2)} MXN)? Si ya no tiene cuotas vencidas, su QR se reactivará automáticamente.`,
+            confirmText: 'Sí, Cancelar',
+            cancelText: 'Volver',
+            isDestructive: true
+          });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.cancelCuota(cObj.id);
+            await updateFinanceKPIs();
+            await loadCuotasTable();
+            await loadDashboardData();
+            showToast('Cuota cancelada correctamente');
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
         });
       });
 
@@ -1740,7 +1875,7 @@
     }
   }
 
-  // Modal Corporativo: Generar Nueva Cuota
+  // Modal Corporativo: Generar Nueva Cuota (individual o masiva para todo el fraccionamiento)
   async function openGenerateCuotaModal() {
     const residents = await window.HeylexAPI.getCommunityResidents(currentCommunityId, 'ALL');
     const residentsOptions = residents.map(r => `
@@ -1749,24 +1884,34 @@
       </option>
     `).join('');
 
+    const monthLabel = new Date().toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+    const defaultConcept = `Mantenimiento Mensual ${monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1)}`;
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-emerald-500 focus:outline-none bg-white box-border';
+
     const formHtml = `
       <div class="space-y-4 text-left">
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+          <input type="checkbox" id="modal-gen-bulk" class="w-4 h-4 rounded accent-emerald-600">
+          <span class="text-xs font-bold text-emerald-900">Aplicar masivamente a todos los residentes activos (${residents.length})</span>
+        </label>
+
         <div>
-          <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Residente Destinatario</label>
-          <select id="modal-gen-resident" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs font-medium focus:border-emerald-500 focus:outline-none bg-gray-50">
+          <label class="${labelCls}">Residente Destinatario</label>
+          <select id="modal-gen-resident" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-medium focus:border-emerald-500 focus:outline-none bg-gray-50 box-border">
             ${residentsOptions}
           </select>
         </div>
 
         <div>
-          <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Concepto de la Cuota</label>
-          <input type="text" id="modal-gen-concept" value="Mantenimiento Mensual Diciembre 2026" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white">
+          <label class="${labelCls}">Concepto de la Cuota *</label>
+          <input type="text" id="modal-gen-concept" value="${defaultConcept}" class="${inputCls}">
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Tipo de Cuota</label>
-            <select id="modal-gen-type" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white">
+            <label class="${labelCls}">Tipo de Cuota</label>
+            <select id="modal-gen-type" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white box-border">
               <option value="ordinaria" selected>Ordinaria</option>
               <option value="extraordinaria">Extraordinaria</option>
               <option value="amenidad">Amenidad / Renta</option>
@@ -1774,12 +1919,12 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Monto ($ MXN)</label>
-            <input type="number" step="0.01" id="modal-gen-amount" value="1850.00" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs font-bold focus:border-emerald-500 focus:outline-none bg-white">
+            <label class="${labelCls}">Monto ($ MXN) *</label>
+            <input type="number" step="0.01" id="modal-gen-amount" value="1850.00" class="${inputCls} font-bold">
           </div>
           <div>
-            <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Fecha Vencimiento</label>
-            <input type="date" id="modal-gen-due" value="${new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]}" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white">
+            <label class="${labelCls}">Fecha Vencimiento *</label>
+            <input type="date" id="modal-gen-due" value="${new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0]}" class="${inputCls}">
           </div>
         </div>
       </div>
@@ -1788,21 +1933,34 @@
     const result = await window.HeylexUI.modal({
       title: 'Emisión de Nueva Cuota Condominal',
       content: formHtml,
-      confirmText: 'Generar y Notificar Cuota',
-      cancelText: 'Cancelar'
+      confirmText: 'Generar Cuota(s)',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl',
+      onOpen: (overlay) => {
+        const bulkCb = overlay.querySelector('#modal-gen-bulk');
+        const resSel = overlay.querySelector('#modal-gen-resident');
+        if (bulkCb && resSel) {
+          bulkCb.addEventListener('change', () => {
+            resSel.disabled = bulkCb.checked;
+            resSel.classList.toggle('opacity-50', bulkCb.checked);
+          });
+        }
+      }
     });
 
     if (!result) return;
 
+    const isBulk = Boolean(document.getElementById('modal-gen-bulk')?.checked);
     const resSelect = document.getElementById('modal-gen-resident');
-    const selectedResOpt = resSelect.options[resSelect.selectedIndex];
+    const selectedResOpt = resSelect?.options?.[resSelect.selectedIndex];
 
     try {
-      const newCuota = await window.HeylexAPI.generateCuota({
+      const resp = await window.HeylexAPI.generateCuota({
         communityId: currentCommunityId,
-        residentId: resSelect.value,
-        residentName: selectedResOpt.getAttribute('data-name'),
-        unit: selectedResOpt.getAttribute('data-unit'),
+        applyToAllResidents: isBulk,
+        residentId: isBulk ? 0 : resSelect.value,
+        residentName: selectedResOpt?.getAttribute('data-name') || '',
+        unit: selectedResOpt?.getAttribute('data-unit') || '',
         concept: document.getElementById('modal-gen-concept').value,
         type: document.getElementById('modal-gen-type').value,
         amount: parseFloat(document.getElementById('modal-gen-amount').value || 1850),
@@ -1811,13 +1969,74 @@
 
       await updateFinanceKPIs();
       await loadCuotasTable();
-      showToast('Cuota generada y programada');
+      showToast(isBulk ? `Cuotas generadas (${resp.createdCount || 0} residentes)` : 'Cuota generada y programada');
     } catch (e) {
       window.HeylexUI.alert({
         title: 'Error',
         message: e.message || 'No se pudo generar la cuota.',
         type: 'error'
       });
+    }
+  }
+
+  async function openEditCuotaModal(cuota) {
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+          <strong>${esc(cuota.residentName)}</strong> · ${esc(cuota.unit)}
+        </div>
+        <div>
+          <label class="${labelCls}">Concepto *</label>
+          <input type="text" id="edit-cuota-concept" value="${esc(cuota.concept)}" class="${inputCls}">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Tipo</label>
+            <select id="edit-cuota-type" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+              <option value="ordinaria" ${cuota.type === 'ordinaria' ? 'selected' : ''}>Ordinaria</option>
+              <option value="extraordinaria" ${cuota.type === 'extraordinaria' ? 'selected' : ''}>Extraordinaria</option>
+              <option value="amenidad" ${cuota.type === 'amenidad' ? 'selected' : ''}>Amenidad / Renta</option>
+              <option value="multa" ${cuota.type === 'multa' ? 'selected' : ''}>Multa</option>
+            </select>
+          </div>
+          <div>
+            <label class="${labelCls}">Monto ($ MXN) *</label>
+            <input type="number" step="0.01" id="edit-cuota-amount" value="${Number(cuota.amount).toFixed(2)}" class="${inputCls} font-bold">
+          </div>
+          <div>
+            <label class="${labelCls}">Vencimiento *</label>
+            <input type="date" id="edit-cuota-due" value="${esc(cuota.dueDate)}" class="${inputCls}">
+          </div>
+        </div>
+      </div>
+    `;
+
+    const ok = await window.HeylexUI.modal({
+      title: 'Editar Cuota Condominal',
+      content: formHtml,
+      confirmText: 'Guardar Cambios',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+    if (!ok) return;
+
+    try {
+      await window.HeylexAPI.updateCuota(cuota.id, {
+        concept: (document.getElementById('edit-cuota-concept')?.value || '').trim(),
+        type: document.getElementById('edit-cuota-type')?.value || 'ordinaria',
+        amount: parseFloat(document.getElementById('edit-cuota-amount')?.value || '0'),
+        dueDate: document.getElementById('edit-cuota-due')?.value || ''
+      });
+      await updateFinanceKPIs();
+      await loadCuotasTable();
+      await loadDashboardData();
+      showToast('Cuota actualizada correctamente');
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
     }
   }
 
@@ -2969,5 +3188,457 @@
     setTimeout(() => {
       toast.classList.add('hidden');
     }, 3800);
+  }
+
+  // Modal Datos SPEI y Contacto (accesible para Administrador Local y General)
+  async function openCommunitySpeiModal() {
+    const comm = cachedCommunities.find(c => String(c.id) === String(currentCommunityId));
+    if (!comm) {
+      window.HeylexUI.alert({ title: 'Sin Fraccionamiento', message: 'No se encontró el fraccionamiento actual.', type: 'warning' });
+      return;
+    }
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-primary">
+          <strong>${esc(comm.name)}</strong> — Actualiza los datos bancarios SPEI y contacto que ven tus residentes en el Portal.
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Banco</label>
+            <input type="text" id="spei-bank" value="${esc(comm.bank)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Beneficiario</label>
+            <input type="text" id="spei-beneficiary" value="${esc(comm.beneficiary)}" class="${inputCls}">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">CLABE Interbancaria</label>
+            <input type="text" id="spei-clabe" value="${esc(comm.clabe)}" class="${inputCls} font-mono">
+          </div>
+          <div>
+            <label class="${labelCls}">Teléfono / WhatsApp</label>
+            <input type="text" id="spei-phone" value="${esc(comm.whatsapp || comm.phone)}" class="${inputCls}">
+          </div>
+        </div>
+        <div>
+          <label class="${labelCls}">Dirección</label>
+          <input type="text" id="spei-address" value="${esc(comm.address)}" class="${inputCls}">
+        </div>
+      </div>
+    `;
+
+    const ok = await window.HeylexUI.modal({
+      title: 'Datos SPEI y Contacto del Fraccionamiento',
+      content: formHtml,
+      confirmText: 'Guardar Datos',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+    if (!ok) return;
+
+    try {
+      const phone = (document.getElementById('spei-phone')?.value || '').trim();
+      await window.HeylexAPI.updateCommunity(comm.communityId || comm.id, {
+        bank: (document.getElementById('spei-bank')?.value || '').trim(),
+        beneficiary: (document.getElementById('spei-beneficiary')?.value || '').trim(),
+        clabe: (document.getElementById('spei-clabe')?.value || '').trim(),
+        phone,
+        whatsapp: phone,
+        address: (document.getElementById('spei-address')?.value || '').trim()
+      });
+      await refreshCommunitySelector(currentCommunityId);
+      showToast('Datos SPEI y contacto actualizados');
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
+    }
+  }
+
+  // ==================== PAQUETE 2: COMUNICADOS ====================
+  async function loadComunicadosTable() {
+    const tbody = document.getElementById('comunicados-table-body');
+    const emptyEl = document.getElementById('comunicados-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 5, 3);
+
+    try {
+      const list = await window.HeylexAPI.getComunicados(currentCommunityId, true);
+      tbody.innerHTML = '';
+      if (!list.length) {
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      list.forEach((c) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const isAct = String(c.estado_com || '').toLowerCase() === 'activo';
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-bold text-primary">${c.titulo_com}</div>
+            <div class="text-[11px] text-gray-500 line-clamp-2">${c.contenido_com}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-semibold uppercase text-[10px] text-gray-700">${c.tipo_com}</div>
+            <div class="text-[10px] text-gray-500 capitalize">Prioridad: ${c.prioridad_com}</div>
+          </td>
+          <td class="py-3 px-4 capitalize text-gray-700">${c.audiencia_com || 'todos'}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${isAct ? 'bg-lime-100 text-[#3f4a00]' : 'bg-gray-100 text-gray-600'}">${c.estado_com}</span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <div class="inline-flex items-center gap-1">
+              <button class="edit-com-btn h-8 px-2 rounded-lg bg-blue-50 hover:bg-primary hover:text-white text-primary text-[11px] font-bold">Editar</button>
+              <button class="del-com-btn h-8 px-2 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold">Eliminar</button>
+            </div>
+          </td>
+        `;
+        tr.querySelector('.edit-com-btn').addEventListener('click', () => openComunicadoFormModal(c));
+        tr.querySelector('.del-com-btn').addEventListener('click', async () => {
+          const ok = await window.HeylexUI.confirm({
+            title: 'Eliminar Comunicado',
+            message: `¿Deseas eliminar "${c.titulo_com}"?`,
+            confirmText: 'Sí, Eliminar',
+            cancelText: 'Cancelar',
+            isDestructive: true
+          });
+          if (!ok) return;
+          await window.HeylexAPI.deleteComunicado(c.id_com);
+          showToast('Comunicado eliminado');
+          loadComunicadosTable();
+        });
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-error">${e.message}</td></tr>`;
+    }
+  }
+
+  async function openComunicadoFormModal(existing = null) {
+    const isEdit = Boolean(existing && existing.id_com);
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div>
+          <label class="${labelCls}">Título del Comunicado *</label>
+          <input type="text" id="com-title" value="${esc(existing?.titulo_com)}" placeholder="Ej. Mantenimiento de alberca" class="${inputCls}">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Tipo</label>
+            <select id="com-type" class="${inputCls}">
+              <option value="aviso" ${existing?.tipo_com === 'aviso' ? 'selected' : ''}>Aviso</option>
+              <option value="general" ${existing?.tipo_com === 'general' ? 'selected' : ''}>General</option>
+              <option value="seguridad" ${existing?.tipo_com === 'seguridad' ? 'selected' : ''}>Seguridad</option>
+              <option value="finanzas" ${existing?.tipo_com === 'finanzas' ? 'selected' : ''}>Finanzas</option>
+            </select>
+          </div>
+          <div>
+            <label class="${labelCls}">Prioridad</label>
+            <select id="com-priority" class="${inputCls}">
+              <option value="normal" ${existing?.prioridad_com === 'normal' ? 'selected' : ''}>Normal</option>
+              <option value="alta" ${existing?.prioridad_com === 'alta' ? 'selected' : ''}>Alta</option>
+              <option value="urgente" ${existing?.prioridad_com === 'urgente' ? 'selected' : ''}>Urgente</option>
+              <option value="baja" ${existing?.prioridad_com === 'baja' ? 'selected' : ''}>Baja</option>
+            </select>
+          </div>
+          <div>
+            <label class="${labelCls}">Audiencia</label>
+            <select id="com-audience" class="${inputCls}">
+              <option value="todos" ${existing?.audiencia_com === 'todos' ? 'selected' : ''}>Todos</option>
+              <option value="residentes" ${existing?.audiencia_com === 'residentes' ? 'selected' : ''}>Residentes</option>
+              <option value="personal" ${existing?.audiencia_com === 'personal' ? 'selected' : ''}>Personal</option>
+            </select>
+          </div>
+          <div>
+            <label class="${labelCls}">Estado</label>
+            <select id="com-status" class="${inputCls}">
+              <option value="activo" ${!existing || existing?.estado_com === 'activo' ? 'selected' : ''}>Activo (Publicado)</option>
+              <option value="borrador" ${existing?.estado_com === 'borrador' ? 'selected' : ''}>Borrador</option>
+              <option value="archivado" ${existing?.estado_com === 'archivado' ? 'selected' : ''}>Archivado</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="${labelCls}">Contenido *</label>
+          <textarea id="com-content" rows="4" class="w-full p-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white">${esc(existing?.contenido_com)}</textarea>
+        </div>
+      </div>
+    `;
+
+    const ok = await window.HeylexUI.modal({
+      title: isEdit ? 'Editar Comunicado' : 'Nuevo Comunicado Oficial',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Publicar Comunicado',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+    if (!ok) return;
+
+    const payload = {
+      communityId: currentCommunityId,
+      title: (document.getElementById('com-title')?.value || '').trim(),
+      type: document.getElementById('com-type')?.value || 'aviso',
+      priority: document.getElementById('com-priority')?.value || 'normal',
+      audience: document.getElementById('com-audience')?.value || 'todos',
+      status: document.getElementById('com-status')?.value || 'activo',
+      content: (document.getElementById('com-content')?.value || '').trim()
+    };
+
+    try {
+      if (isEdit) await window.HeylexAPI.updateComunicado(existing.id_com, payload);
+      else await window.HeylexAPI.createComunicado(payload);
+      showToast(isEdit ? 'Comunicado actualizado' : 'Comunicado publicado');
+      loadComunicadosTable();
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
+    }
+  }
+
+  // ==================== PAQUETE 2: AMENIDADES ====================
+  async function loadAmenidadesTable() {
+    const tbody = document.getElementById('amenidades-table-body');
+    const emptyEl = document.getElementById('amenidades-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 6, 3);
+
+    try {
+      const list = await window.HeylexAPI.getAmenidades(currentCommunityId);
+      tbody.innerHTML = '';
+      if (!list.length) {
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      list.forEach((a) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const disp = String(a.estado_rec || 'disponible').toLowerCase() === 'disponible';
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-bold text-primary">${a.nombre_rec}</div>
+            <div class="text-[11px] text-gray-500">${a.descripcion_rec || ''}</div>
+          </td>
+          <td class="py-3 px-4 text-gray-700">${a.tipo_rec || 'Inmueble'}</td>
+          <td class="py-3 px-4 font-semibold">${a.capacidad_rec || 1} pers.</td>
+          <td class="py-3 px-4 font-bold text-emerald-700">$${Number(a.costo_rec || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${disp ? 'bg-lime-100 text-[#3f4a00]' : 'bg-amber-100 text-amber-800'}">${a.estado_rec}</span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <div class="inline-flex items-center gap-1">
+              <button class="edit-ame-btn h-8 px-2 rounded-lg bg-blue-50 hover:bg-primary hover:text-white text-primary text-[11px] font-bold">Editar</button>
+              <button class="del-ame-btn h-8 px-2 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold">Eliminar</button>
+            </div>
+          </td>
+        `;
+        tr.querySelector('.edit-ame-btn').addEventListener('click', () => openAmenidadFormModal(a));
+        tr.querySelector('.del-ame-btn').addEventListener('click', async () => {
+          const ok = await window.HeylexUI.confirm({
+            title: 'Eliminar Amenidad',
+            message: `¿Deseas dar de baja "${a.nombre_rec}"?`,
+            confirmText: 'Sí, Eliminar',
+            cancelText: 'Cancelar',
+            isDestructive: true
+          });
+          if (!ok) return;
+          await window.HeylexAPI.deleteAmenidad(a.id_rec);
+          showToast('Amenidad eliminada');
+          loadAmenidadesTable();
+        });
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-error">${e.message}</td></tr>`;
+    }
+  }
+
+  async function openAmenidadFormModal(existing = null) {
+    const isEdit = Boolean(existing && existing.id_rec);
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Nombre de la Amenidad *</label>
+            <input type="text" id="ame-name" value="${esc(existing?.nombre_rec)}" placeholder="Ej. Salón de Eventos" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Tipo</label>
+            <select id="ame-type" class="${inputCls}">
+              <option value="Inmueble" ${existing?.tipo_rec === 'Inmueble' ? 'selected' : ''}>Inmueble</option>
+              <option value="Mobiliario" ${existing?.tipo_rec === 'Mobiliario' ? 'selected' : ''}>Mobiliario</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Capacidad (pers.)</label>
+            <input type="number" min="1" id="ame-capacity" value="${esc(existing?.capacidad_rec || 20)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Costo Renta ($ MXN)</label>
+            <input type="number" min="0" step="0.01" id="ame-cost" value="${Number(existing?.costo_rec || 0).toFixed(2)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Estatus</label>
+            <select id="ame-status" class="${inputCls}">
+              <option value="disponible" ${!existing || existing?.estado_rec === 'disponible' ? 'selected' : ''}>Disponible</option>
+              <option value="mantenimiento" ${existing?.estado_rec === 'mantenimiento' ? 'selected' : ''}>Mantenimiento</option>
+              <option value="inactivo" ${existing?.estado_rec === 'inactivo' ? 'selected' : ''}>Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="${labelCls}">Descripción</label>
+          <input type="text" id="ame-desc" value="${esc(existing?.descripcion_rec)}" placeholder="Reglas o detalles de uso" class="${inputCls}">
+        </div>
+      </div>
+    `;
+
+    const ok = await window.HeylexUI.modal({
+      title: isEdit ? 'Editar Amenidad' : 'Nueva Amenidad',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Registrar Amenidad',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+    if (!ok) return;
+
+    const payload = {
+      communityId: currentCommunityId,
+      name: (document.getElementById('ame-name')?.value || '').trim(),
+      type: document.getElementById('ame-type')?.value || 'Inmueble',
+      capacity: parseInt(document.getElementById('ame-capacity')?.value || '10', 10),
+      cost: parseFloat(document.getElementById('ame-cost')?.value || '0'),
+      status: document.getElementById('ame-status')?.value || 'disponible',
+      description: (document.getElementById('ame-desc')?.value || '').trim()
+    };
+
+    try {
+      if (isEdit) await window.HeylexAPI.updateAmenidad(existing.id_rec, payload);
+      else await window.HeylexAPI.createAmenidad(payload);
+      showToast(isEdit ? 'Amenidad actualizada' : 'Amenidad registrada');
+      loadAmenidadesTable();
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
+    }
+  }
+
+  // ==================== PAQUETE 3: COTIZACIONES B2B / LEADS ====================
+  async function loadLeadsTable() {
+    const tbody = document.getElementById('leads-table-body');
+    const emptyEl = document.getElementById('leads-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 5, 3);
+
+    try {
+      const status = document.getElementById('leads-status-filter')?.value || '';
+      const search = document.getElementById('leads-search-input')?.value || '';
+      const leads = await window.HeylexAPI.getLeads(status, search);
+      tbody.innerHTML = '';
+      if (!leads.length) {
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      const badgeMap = {
+        nuevo: 'bg-blue-100 text-blue-800',
+        contactado: 'bg-amber-100 text-amber-800',
+        cotizado: 'bg-purple-100 text-purple-800',
+        cerrado: 'bg-emerald-100 text-emerald-800'
+      };
+
+      leads.forEach((l) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-mono font-bold text-primary">${l.folio}</div>
+            <div class="text-[10px] text-gray-500">${String(l.createdAt || '').slice(0, 16)}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-gray-900">${l.name}</div>
+            <div class="text-[11px] text-gray-500">${l.phone} · ${l.email}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-semibold text-gray-800">${l.sector}</div>
+            <div class="text-[11px] text-gray-500">${l.city || '—'} · ${l.units || 'Por definir'}</div>
+          </td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${badgeMap[l.status] || 'bg-gray-100 text-gray-700'}">${l.status}</span>
+          </td>
+          <td class="py-3 px-4 text-center">
+            <button class="edit-lead-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-white text-primary text-[11px] font-bold">Seguimiento</button>
+          </td>
+        `;
+        tr.querySelector('.edit-lead-btn').addEventListener('click', () => openLeadStatusModal(l));
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-error">${e.message}</td></tr>`;
+    }
+  }
+
+  async function openLeadStatusModal(lead) {
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-1">
+          <div class="font-bold text-primary">${esc(lead.folio)} · ${esc(lead.name)}</div>
+          <div class="text-gray-600">${esc(lead.phone)} · ${esc(lead.email)}</div>
+          <div class="text-gray-600">${esc(lead.comments || 'Sin comentarios adicionales.')}</div>
+        </div>
+        <div>
+          <label class="${labelCls}">Estatus de Seguimiento</label>
+          <select id="lead-status-sel" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+            <option value="nuevo" ${lead.status === 'nuevo' ? 'selected' : ''}>Nuevo</option>
+            <option value="contactado" ${lead.status === 'contactado' ? 'selected' : ''}>Contactado</option>
+            <option value="cotizado" ${lead.status === 'cotizado' ? 'selected' : ''}>Cotizado</option>
+            <option value="cerrado" ${lead.status === 'cerrado' ? 'selected' : ''}>Cerrado / Contratado</option>
+          </select>
+        </div>
+        <div>
+          <label class="${labelCls}">Notas Internas</label>
+          <textarea id="lead-internal-notes" rows="3" class="w-full p-3 rounded-xl border border-gray-300 text-xs bg-white">${esc(lead.internalNotes)}</textarea>
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({
+      title: `Seguimiento de Cotización (${lead.folio})`,
+      content: formHtml,
+      confirmText: 'Guardar Seguimiento',
+      cancelText: 'Cerrar',
+      maxWidth: 'max-w-lg'
+    });
+    if (!ok) return;
+    try {
+      await window.HeylexAPI.updateLead(lead.id, {
+        status: document.getElementById('lead-status-sel')?.value || lead.status,
+        internalNotes: document.getElementById('lead-internal-notes')?.value || ''
+      });
+      showToast(`Cotización ${lead.folio} actualizada`);
+      loadLeadsTable();
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
+    }
   }
 })();

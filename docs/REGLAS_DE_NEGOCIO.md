@@ -42,7 +42,9 @@ La plataforma opera con **4 roles activos** (tabla `roles`):
 | **Catálogo de Planes** (`plans`) | `401` | CRUD completo | `403` | `403` | `403` |
 | **Licencias SaaS** (`licenses`) | `401` | CRUD completo + pago | `403` | `403` | `403` |
 | **Activar Licencia con Clave** (`activate_license`) | `401` | Sí (cualquier fracc.) | Sí (solo su fracc.) | `403` | `403` |
-| **Fraccionamientos** (`communities`) | `401` | CRUD completo (todos) | Solo lectura del propio (1) | `403` | `403` |
+| **Fraccionamientos** (`communities`) | `401` | CRUD completo (todos) | Lectura + edición operativa/SPEI del propio (`PUT` sin cambiar nombre/tipo/licencia) | `403` | `403` |
+| **Mi Perfil y Contraseña** (`my_profile`, `change_password`) | `401` | Propio | Propio | Propio | Propio |
+| **Cotizaciones B2B** (`leads`) | `POST` (registro) | `GET`/`PUT` seguimiento | `403` | `403` | `403` |
 | **Usuarios — `ADMINISTRADOR_GENERAL`** (`users`) | `401` | Sí (`1..N`) | Ocultos / `403` | `403` | `403` |
 | **Usuarios — `ADMINISTRADOR` local** (`users`) | `401` | Sí (máx. 1 por fracc.) | `403` | `403` | `403` |
 | **Usuarios — `GUARDIA` y `RESIDENTE`** (`users`) | `401` | Sí (cualquier fracc.) | Sí (solo su fracc., lic. activa) | `403` | `403` |
@@ -53,7 +55,7 @@ La plataforma opera con **4 roles activos** (tabla `roles`):
 | **Caseta** (`verify_pass`, `record_access`, `register_delivery`, `guard_visits`, `all_visits`, `access_logs`) | `401` | Todos los fracc. | Solo su fracc. (lic. activa) | Solo su fracc. (botón `Panel Admin` bloqueado) | `403` |
 | **Pase QR Propio** (`generate_resident_pass`) | `401` | Sí | Sí | Sí | Sí (solo si está al corriente y con lic. activa) |
 | **Invitaciones QR Visitas/Paquetería** (`invitations` GET/POST/DELETE) | `401` | Todos | Solo su fracc. | Solo lectura | Propias (crear/cancelar solo si está al corriente) |
-| **Comunicados y Amenidades** (`comunicados`, `amenidades`) | `401` | Todos | Solo su fracc. | Solo su fracc. | Solo su fracc. |
+| **Comunicados y Amenidades** (`comunicados`, `amenidades`) | `401` | CRUD (todos) | CRUD (solo su fracc.) | Solo lectura (su fracc.) | Solo lectura (su fracc.) |
 
 ---
 

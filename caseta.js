@@ -333,6 +333,21 @@
     const nameEl = document.getElementById('caseta-header-user-name');
     const roleEl = document.getElementById('caseta-header-user-role');
     if (!badge || !nameEl || !roleEl) return;
+    if (!badge.dataset.wiredAccount) {
+      badge.dataset.wiredAccount = '1';
+      badge.style.cursor = 'pointer';
+      badge.title = 'Mi Perfil y Cambiar Contraseña';
+      badge.addEventListener('click', () => {
+        if (window.HeylexUI?.openAccountModal) {
+          window.HeylexUI.openAccountModal((updated) => {
+            if (currentSession?.user) {
+              currentSession.user.name = updated.name;
+              populateGuardProfile();
+            }
+          });
+        }
+      });
+    }
     if (user && user.name) {
       nameEl.textContent = user.name;
       nameEl.title = user.name;

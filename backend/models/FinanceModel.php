@@ -108,15 +108,162 @@ class FinanceModel extends BaseModel {
     }
 
     /**
-     * Crea una nueva cuota para un residente
+     * Crea una nueva cuota para un residente (o masivamente para todos los residentes activos del fraccionamiento)
      */
     public function createCuota(int $id_se, int $id_u, string $concept, string $type, float $amount, string $dueDate): int {
+        $allowedTypes = ['ordinaria', 'extraordinaria', 'amenidad', 'multa'];
+        if (!in_array($type, $allowedTypes, true)) {
+            $type = 'ordinaria';
+        }
+        $status = (strtotime($dueDate . ' 23:59:59') < strtotime(date('Y-m-d 00:00:00'))) ? 'vencida' : 'pendiente';
         $stmt = $this->pdo->prepare("
             INSERT INTO appcuotas (id_se, id_u, concepto_cuo, tipo_cuo, monto_cuo, fechavencimiento_cuo, estado_cuo, fechageneracion_cuo)
-            VALUES (?, ?, ?, ?, ?, ?, 'pendiente', NOW())
+            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
         ");
-        $stmt->execute([$id_se, $id_u, $concept, $type, $amount, $dueDate]);
-        return (int)$this->pdo->lastInsertId();
+        $stmt->execute([$id_se, $id_u, $concept, $type, $amount, $dueDate, $status]);
+        $newId = (int)$this->pdo->lastInsertId();
+        if ($status === 'vencida') {
+            $this->pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_ro = 5 AND id_u = ?")->execute([$id_u]);
+        }
+        return $newId;
+    }
+
+    /**
+     * Genera la misma cuota a todos los residentes activos del fraccionamiento (evita duplicados por mismo concepto)
+     */
+    public function createCuotasBulk(int $id_se, string $concept, string $type, float $amount, string $dueDate): array {
+        $this->requireConnection();
+        $allowedTypes = ['ordinaria', 'extraordinaria', 'amenidad', 'multa'];
+        if (!in_array($type, $allowedTypes, true)) {
+            $type = 'ordinaria';
+        }
+        $status = (strtotime($dueDate . ' 23:59:59') < strtotime(date('Y-m-d 00:00:00'))) ? 'vencida' : 'pendiente';
+
+        $stmtRes = $this->pdo->prepare("
+            SELECT DISTINCT u.id_u
+            FROM usuarios u
+            INNER JOIN serviciosusuarios su ON su.id_u = u.id_u
+            WHERE su.id_se = ? AND u.id_ro = 5 AND u.activo_u = 'y'
+        ");
+        $stmtRes->execute([$id_se]);
+        $residentIds = array_map('intval', $stmtRes->fetchAll(PDO::FETCH_COLUMN));
+        if (!$residentIds) {
+            throw new InvalidArgumentException('No hay residentes activos en este fraccionamiento para generar cuotas.');
+        }
+
+        $stmtDup = $this->pdo->prepare("
+            SELECT id_cuo FROM appcuotas
+            WHERE id_se = ? AND id_u = ? AND LOWER(concepto_cuo) = LOWER(?) AND estado_cuo <> 'cancelada'
+            LIMIT 1
+        ");
+        $stmtIns = $this->pdo->prepare("
+            INSERT INTO appcuotas (id_se, id_u, concepto_cuo, tipo_cuo, monto_cuo, fechavencimiento_cuo, estado_cuo, fechageneracion_cuo)
+            VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+        ");
+
+        $created = 0;
+        $skipped = 0;
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($residentIds as $rid) {
+                $stmtDup->execute([$id_se, $rid, $concept]);
+                if ($stmtDup->fetchColumn()) {
+                    $skipped++;
+                    continue;
+                }
+                $stmtIns->execute([$id_se, $rid, $concept, $type, $amount, $dueDate, $status]);
+                if ($status === 'vencida') {
+                    $this->pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_ro = 5 AND id_u = ?")->execute([$rid]);
+                }
+                $created++;
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+
+        return ['createdCount' => $created, 'skippedCount' => $skipped, 'totalResidents' => count($residentIds)];
+    }
+
+    /**
+     * Edita una cuota no pagada (ni cancelada)
+     */
+    public function updateCuota(int $id_cuo, string $concept, string $type, float $amount, string $dueDate): array {
+        $this->requireConnection();
+        $cuota = $this->getCuotaById($id_cuo);
+        if (!$cuota) {
+            throw new RuntimeException('La cuota especificada no existe.', 404);
+        }
+        if ($cuota['estado_cuo'] === 'pagada') {
+            throw new RuntimeException('No se puede editar una cuota que ya fue pagada.', 409);
+        }
+        if ($cuota['estado_cuo'] === 'cancelada') {
+            throw new RuntimeException('No se puede editar una cuota cancelada.', 409);
+        }
+
+        $allowedTypes = ['ordinaria', 'extraordinaria', 'amenidad', 'multa'];
+        if (!in_array($type, $allowedTypes, true)) {
+            $type = (string)$cuota['tipo_cuo'];
+        }
+        $newStatus = (strtotime($dueDate . ' 23:59:59') < strtotime(date('Y-m-d 00:00:00'))) ? 'vencida' : 'pendiente';
+
+        $this->pdo->prepare("
+            UPDATE appcuotas
+            SET concepto_cuo = ?, tipo_cuo = ?, monto_cuo = ?, fechavencimiento_cuo = ?, estado_cuo = ?
+            WHERE id_cuo = ?
+        ")->execute([$concept, $type, $amount, $dueDate, $newStatus, $id_cuo]);
+
+        $id_u = (int)$cuota['id_u'];
+        $stmtOver = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+        $stmtOver->execute([$id_u]);
+        $overdueCount = (int)$stmtOver->fetchColumn();
+        if ($overdueCount === 0) {
+            $this->pdo->prepare("UPDATE usuarios SET id_eu = 1, qractivo_u = 'y' WHERE id_ro = 5 AND id_u = ?")->execute([$id_u]);
+        } else {
+            $this->pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_ro = 5 AND id_u = ?")->execute([$id_u]);
+        }
+
+        return [
+            'id' => $id_cuo,
+            'concept' => $concept,
+            'type' => $type,
+            'amount' => $amount,
+            'dueDate' => $dueDate,
+            'status' => $newStatus
+        ];
+    }
+
+    /**
+     * Cancela una cuota no pagada y reactiva al residente si ya no tiene cuotas vencidas
+     */
+    public function cancelCuota(int $id_cuo): array {
+        $this->requireConnection();
+        $cuota = $this->getCuotaById($id_cuo);
+        if (!$cuota) {
+            throw new RuntimeException('La cuota especificada no existe.', 404);
+        }
+        if ($cuota['estado_cuo'] === 'pagada') {
+            throw new RuntimeException('No se puede cancelar una cuota que ya fue pagada.', 409);
+        }
+
+        $this->pdo->prepare("UPDATE appcuotas SET estado_cuo = 'cancelada' WHERE id_cuo = ?")->execute([$id_cuo]);
+
+        $id_u = (int)$cuota['id_u'];
+        $stmtOver = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+        $stmtOver->execute([$id_u]);
+        $overdueCount = (int)$stmtOver->fetchColumn();
+        $accessReactivated = false;
+        if ($overdueCount === 0) {
+            $this->pdo->prepare("UPDATE usuarios SET id_eu = 1, qractivo_u = 'y' WHERE id_ro = 5 AND id_u = ?")->execute([$id_u]);
+            $accessReactivated = true;
+        }
+
+        return [
+            'cancelledId' => $id_cuo,
+            'overdueRemaining' => $overdueCount,
+            'accessReactivated' => $accessReactivated
+        ];
     }
 
     /**

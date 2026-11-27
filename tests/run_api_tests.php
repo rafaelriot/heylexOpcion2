@@ -207,6 +207,7 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
     $newPlanId = 0;
     $newLicId = 0;
     $newCommId = 0;
+    $leadId = 0;
     $createdIds = [];
     try {
         // 5a. Catalogo de Planes + Licencia con cupo FIJO heredado del Plan (+1 residente libre)
@@ -437,7 +438,74 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
                 ], $admToken);
                 testAssert($payRes['code'] === 200 && ($payRes['data']['accessReactivated'] ?? false) === true, 'RN-07: Pagar cuota vencida reactiva acceso automaticamente -> 200');
                 testAssert(apiCall('POST', 'register_payment', ['cuotaId' => $qaCuoId, 'amount' => 500.00], $admToken)['code'] === 409, 'RN-07: Doble pago sobre cuota ya pagada devuelve 409');
+                testAssert(apiCall('DELETE', 'cuotas', ['id' => $qaCuoId], $admToken, "&id={$qaCuoId}")['code'] === 409, 'RN-07: Cancelar cuota ya pagada devuelve 409');
             }
+
+            // Editar y cancelar cuota pendiente + reactivacion al cancelar cuota vencida
+            $cCuoEdit = apiCall('POST', 'cuotas', [
+                'communityId' => 2,
+                'residentId' => $qaFinResId,
+                'concept' => 'Cuota QA Editable',
+                'type' => 'ordinaria',
+                'amount' => 300.00,
+                'dueDate' => date('Y-m-d', strtotime('+10 days'))
+            ], $admToken);
+            $editCuoId = (int)($cCuoEdit['data']['id'] ?? 0);
+            if ($editCuoId > 0) {
+                $uCuo = apiCall('PUT', 'cuotas', [
+                    'id' => $editCuoId,
+                    'concept' => 'Cuota QA Editada',
+                    'type' => 'extraordinaria',
+                    'amount' => 450.00,
+                    'dueDate' => date('Y-m-d', strtotime('-2 days'))
+                ], $admToken);
+                testAssert($uCuo['code'] === 200 && ($uCuo['data']['cuota']['status'] ?? '') === 'vencida', 'RN-07: Editar cuota actualiza monto y recalcula mora -> 200');
+                $delCuo = apiCall('DELETE', 'cuotas', ['id' => $editCuoId], $admToken, "&id={$editCuoId}");
+                testAssert($delCuo['code'] === 200 && ($delCuo['data']['accessReactivated'] ?? false) === true, 'RN-07: Cancelar cuota vencida reactiva acceso automaticamente -> 200');
+            }
+
+            // Cambio de contraseña y perfil propio
+            testAssert(apiCall('POST', 'change_password', ['currentPassword' => 'ClaveMala', 'newPassword' => 'Nueva123!'], $okRedeem['data']['token'])['code'] === 401, 'change_password rechaza clave actual incorrecta -> 401');
+            testAssert(apiCall('POST', 'change_password', ['currentPassword' => 'Pass1234!', 'newPassword' => 'NuevaPass123!'], $okRedeem['data']['token'])['code'] === 200, 'change_password actualiza contrasena en Bcrypt -> 200');
+            $reLogin = apiCall('POST', 'login', ['email' => "qa_enr_{$ts}@heylex.mx", 'password' => 'NuevaPass123!']);
+            testAssert($reLogin['code'] === 200 && !empty($reLogin['data']['token']), 'Login exitoso con nueva contrasena tras change_password -> 200');
+            testAssert(apiCall('PUT', 'my_profile', ['firstName' => 'QAEdit', 'lastName' => 'Canje', 'phone' => '+52 993 999 0000'], $okRedeem['data']['token'])['code'] === 200, 'my_profile actualiza contacto propio -> 200');
+        }
+
+        // Revocacion de codigo de invitacion (Admin Local)
+        $revCodeRes = apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 1, 'days' => 5], $admToken);
+        $revCodeId = (int)($revCodeRes['data']['id'] ?? 0);
+        if ($revCodeId > 0) {
+            testAssert(apiCall('DELETE', 'enrollment_codes', ['id' => $revCodeId], $admToken, "&id={$revCodeId}")['code'] === 200, 'Admin local revoca codigo INV- propio -> 200');
+        }
+
+        // Admin local actualiza datos SPEI de su fraccionamiento (200), bloqueado en otro (403)
+        testAssert(apiCall('PUT', 'communities', ['communityId' => 2, 'bank' => 'BBVA México'], $admToken)['code'] === 200, 'Admin local actualiza datos SPEI de su fraccionamiento -> 200');
+        testAssert(apiCall('PUT', 'communities', ['communityId' => 1, 'bank' => 'Otro'], $admToken)['code'] === 403, 'Admin local bloqueado al editar SPEI de otro fraccionamiento -> 403');
+
+        // Paquete 2: CRUD Comunicados y Amenidades
+        $comRes = apiCall('POST', 'comunicados', ['communityId' => 2, 'title' => "Aviso QA {$ts}", 'content' => 'Contenido de prueba QA', 'type' => 'aviso', 'priority' => 'normal'], $admToken);
+        $comId = (int)($comRes['data']['comunicado']['id_com'] ?? 0);
+        testAssert($comRes['code'] === 200 && $comId > 0, 'Paquete 2: Admin local crea comunicado -> 200');
+        if ($comId > 0) {
+            testAssert(apiCall('PUT', 'comunicados', ['id' => $comId, 'title' => "Aviso QA Editado {$ts}", 'content' => 'Contenido actualizado'], $admToken)['code'] === 200, 'Paquete 2: Admin local edita comunicado -> 200');
+            testAssert(apiCall('DELETE', 'comunicados', ['id' => $comId], $admToken, "&id={$comId}")['code'] === 200, 'Paquete 2: Admin local elimina comunicado -> 200');
+        }
+        $ameRes = apiCall('POST', 'amenidades', ['communityId' => 2, 'name' => "Terraza QA {$ts}", 'type' => 'Inmueble', 'capacity' => 25, 'cost' => 400], $admToken);
+        $ameId = (int)($ameRes['data']['amenidad']['id_rec'] ?? 0);
+        testAssert($ameRes['code'] === 200 && $ameId > 0, 'Paquete 2: Admin local crea amenidad -> 200');
+        if ($ameId > 0) {
+            testAssert(apiCall('PUT', 'amenidades', ['id' => $ameId, 'name' => "Terraza QA Edit {$ts}", 'status' => 'mantenimiento'], $admToken)['code'] === 200, 'Paquete 2: Admin local edita amenidad -> 200');
+            testAssert(apiCall('DELETE', 'amenidades', ['id' => $ameId], $admToken, "&id={$ameId}")['code'] === 200, 'Paquete 2: Admin local elimina amenidad -> 200');
+        }
+
+        // Paquete 3: Captura B2B Leads (publico POST, Admin General GET/PUT, Admin Local 403)
+        $leadPost = apiCall('POST', 'leads', ['name' => "Prospecto QA {$ts}", 'phone' => '9931234567', 'email' => "lead_{$ts}@empresa.mx", 'sector' => 'Residencial / Fraccionamiento', 'city' => 'Villahermosa']);
+        $leadId = (int)($leadPost['data']['lead']['id'] ?? 0);
+        testAssert($leadPost['code'] === 200 && $leadId > 0 && str_starts_with((string)($leadPost['data']['folio'] ?? ''), 'HLX-'), 'Paquete 3: POST /leads publico guarda cotizacion B2B -> 200');
+        testAssert(apiCall('GET', 'leads', null, $admToken)['code'] === 403, 'Paquete 3: Admin local bloqueado en bandeja de Leads -> 403');
+        if ($leadId > 0) {
+            testAssert(apiCall('PUT', 'leads', ['id' => $leadId, 'status' => 'contactado', 'internalNotes' => 'QA ok'], $genToken)['code'] === 200, 'Paquete 3: Admin General actualiza seguimiento de Lead -> 200');
         }
     } finally {
         foreach ($createdIds as $uid) {
@@ -452,6 +520,9 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         }
         if ($newPlanId > 0) {
             apiCall('DELETE', 'plans', ['id' => $newPlanId], $genToken, '&id=' . $newPlanId);
+        }
+        if ($leadId > 0) {
+            apiCall('DELETE', 'leads', null, $genToken, '&id=' . $leadId);
         }
     }
 }

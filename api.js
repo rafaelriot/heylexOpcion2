@@ -2359,6 +2359,199 @@ const HeylexAPI = (function () {
       }
 
       return visits;
+    },
+
+    // 29. Mi Perfil y Cambio de Contraseña (todos los roles autenticados)
+    async getMyProfile() {
+      const resp = await apiFetch('backend/api.php?action=my_profile');
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cargar tu perfil.');
+      return data.profile;
+    },
+
+    async updateMyProfile(payload) {
+      const resp = await apiFetch('backend/api.php?action=my_profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar tu perfil.');
+      const session = getStoredSession();
+      if (session && session.user && data.profile) {
+        session.user.name = data.profile.name || session.user.name;
+        session.user.phone = data.profile.phone || session.user.phone;
+        saveStoredSession(session);
+      }
+      return data.profile;
+    },
+
+    async changePassword(currentPassword, newPassword) {
+      const resp = await apiFetch('backend/api.php?action=change_password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cambiar la contraseña.');
+      return data;
+    },
+
+    // 30. Edición y Cancelación de Cuotas + Revocación de Códigos + Cancelar Visita
+    async updateCuota(id, payload) {
+      const resp = await apiFetch(`backend/api.php?action=cuotas&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...payload })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la cuota.');
+      return data.cuota;
+    },
+
+    async cancelCuota(id) {
+      const resp = await apiFetch(`backend/api.php?action=cuotas&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cancelar la cuota.');
+      return data;
+    },
+
+    async revokeEnrollmentCode(id) {
+      const resp = await apiFetch(`backend/api.php?action=enrollment_codes&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo revocar el código.');
+      return data;
+    },
+
+    async cancelVisit(id, communityId) {
+      const idSe = resolveServiceId(communityId);
+      const resp = await apiFetch(`backend/api.php?action=invitations&id=${encodeURIComponent(id)}&id_se=${idSe}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cancelar la visita.');
+      return data;
+    },
+
+    // 31. Comunicados y Amenidades (CRUD)
+    async getComunicados(communityId, includeAll = false) {
+      const idSe = resolveServiceId(communityId);
+      const qs = includeAll ? '&includeAll=1' : '';
+      const resp = await apiFetch(`backend/api.php?action=comunicados&id_se=${idSe}${qs}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar los comunicados.');
+      return data.comunicados || [];
+    },
+
+    async createComunicado(payload) {
+      const idSe = resolveServiceId(payload.communityId);
+      const resp = await apiFetch(`backend/api.php?action=comunicados&id_se=${idSe}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, communityId: idSe })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo crear el comunicado.');
+      return data.comunicado;
+    },
+
+    async updateComunicado(id, payload) {
+      const resp = await apiFetch(`backend/api.php?action=comunicados&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...payload })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar el comunicado.');
+      return data.comunicado;
+    },
+
+    async deleteComunicado(id) {
+      const resp = await apiFetch(`backend/api.php?action=comunicados&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo eliminar el comunicado.');
+      return data;
+    },
+
+    async getAmenidades(communityId) {
+      const idSe = resolveServiceId(communityId);
+      const resp = await apiFetch(`backend/api.php?action=amenidades&id_se=${idSe}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las amenidades.');
+      return data.amenidades || [];
+    },
+
+    async createAmenidad(payload) {
+      const idSe = resolveServiceId(payload.communityId);
+      const resp = await apiFetch(`backend/api.php?action=amenidades&id_se=${idSe}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, communityId: idSe })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo crear la amenidad.');
+      return data.amenidad;
+    },
+
+    async updateAmenidad(id, payload) {
+      const resp = await apiFetch(`backend/api.php?action=amenidades&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...payload })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la amenidad.');
+      return data.amenidad;
+    },
+
+    async deleteAmenidad(id) {
+      const resp = await apiFetch(`backend/api.php?action=amenidades&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo eliminar la amenidad.');
+      return data;
+    },
+
+    // 32. Cotizaciones B2B / Leads (Landing -> Admin General)
+    async createLead(payload) {
+      const resp = await fetch('backend/api.php?action=leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo registrar la cotización.');
+      return data;
+    },
+
+    async getLeads(status = '', search = '') {
+      const qs = new URLSearchParams({ action: 'leads', status: status || '', search: search || '' });
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las cotizaciones.');
+      return data.leads || [];
+    },
+
+    async updateLead(id, payload) {
+      const resp = await apiFetch(`backend/api.php?action=leads&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...payload })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la cotización.');
+      return data.lead;
     }
   };
 })();

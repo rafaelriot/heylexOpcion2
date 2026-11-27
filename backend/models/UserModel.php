@@ -48,6 +48,63 @@ class UserModel extends BaseModel {
     }
 
     /**
+     * Cambia la contraseña del usuario autenticado validando su contraseña actual
+     */
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): void {
+        $this->requireConnection();
+        if (strlen($newPassword) < 6) {
+            throw new InvalidArgumentException('La nueva contraseña debe tener al menos 6 caracteres.');
+        }
+        $user = $this->findById($userId);
+        if (!$user) {
+            throw new RuntimeException('Usuario no encontrado.', 404);
+        }
+        $storedHash = (string)($user['pasword_u'] ?? '');
+        $valid = password_verify($currentPassword, $storedHash) || (md5($currentPassword) === $storedHash);
+        if (!$valid) {
+            throw new RuntimeException('La contraseña actual es incorrecta.', 401);
+        }
+        $newHash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]);
+        $this->pdo->prepare("UPDATE usuarios SET pasword_u = ? WHERE id_u = ?")
+            ->execute([$newHash, $userId]);
+    }
+
+    /**
+     * Actualiza datos de contacto básicos del propio usuario autenticado (sin cambiar rol ni fraccionamiento)
+     */
+    public function updateProfile(int $userId, array $data): array {
+        $this->requireConnection();
+        $user = $this->findById($userId);
+        if (!$user) {
+            throw new RuntimeException('Usuario no encontrado.', 404);
+        }
+        $firstName = array_key_exists('firstName', $data) ? trim((string)$data['firstName']) : (string)$user['nombre_u'];
+        $lastName = array_key_exists('lastName', $data) ? trim((string)$data['lastName']) : (string)$user['apaterno_u'];
+        $secondLastName = array_key_exists('secondLastName', $data) ? trim((string)$data['secondLastName']) : (string)$user['amaterno_u'];
+        $phone = array_key_exists('phone', $data) ? trim((string)$data['phone']) : (string)$user['telefonomovil_u'];
+
+        if ($firstName === '' || $lastName === '') {
+            throw new InvalidArgumentException('Nombre y apellido paterno son obligatorios.');
+        }
+
+        $this->pdo->prepare("
+            UPDATE usuarios
+            SET nombre_u = ?, apaterno_u = ?, amaterno_u = ?, telefonomovil_u = ?
+            WHERE id_u = ?
+        ")->execute([$firstName, $lastName, $secondLastName, $phone, $userId]);
+
+        $fullName = trim("{$firstName} {$lastName} {$secondLastName}");
+        return [
+            'id' => $userId,
+            'name' => $fullName,
+            'firstName' => $firstName,
+            'lastName' => $lastName,
+            'secondLastName' => $secondLastName,
+            'phone' => $phone ?: '+52 993 000 0000'
+        ];
+    }
+
+    /**
      * IDs de servicio (comunidades) a los que está asignado un usuario
      * @return int[]
      */

@@ -434,6 +434,170 @@
       });
     },
 
+    // Diálogo de captura de texto (reemplaza window.prompt() nativo)
+    prompt({ title = 'Ingresar Información', message = '', placeholder = '', defaultValue = '', confirmText = 'Confirmar', cancelText = 'Cancelar', multiline = true } = {}) {
+      return new Promise((resolve) => {
+        const inputHtml = multiline
+          ? `<textarea id="heylex-prompt-input" rows="3" placeholder="${String(placeholder).replace(/"/g, '&quot;')}" class="w-full p-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-[#002546] focus:outline-none bg-white">${String(defaultValue).replace(/</g, '&lt;')}</textarea>`
+          : `<input type="text" id="heylex-prompt-input" value="${String(defaultValue).replace(/"/g, '&quot;')}" placeholder="${String(placeholder).replace(/"/g, '&quot;')}" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-[#002546] focus:outline-none bg-white">`;
+
+        const content = `
+          <div class="space-y-3 text-left">
+            ${message ? `<p class="text-xs text-gray-600 leading-relaxed">${String(message).replace(/</g, '&lt;')}</p>` : ''}
+            ${inputHtml}
+          </div>
+        `;
+
+        let capturedValue = '';
+        this.modal({
+          title,
+          content,
+          confirmText,
+          cancelText,
+          maxWidth: 'max-w-md',
+          onOpen: (overlay) => {
+            const inp = overlay.querySelector('#heylex-prompt-input');
+            if (inp) {
+              setTimeout(() => inp.focus(), 60);
+              inp.addEventListener('input', () => { capturedValue = inp.value; });
+              capturedValue = inp.value;
+            }
+          }
+        }).then((confirmed) => {
+          if (!confirmed) resolve(null);
+          else resolve(capturedValue);
+        });
+      });
+    },
+
+    // Modal compartido: Mi Perfil y Cambio de Contraseña (para Portal, Admin y Caseta)
+    async openAccountModal(onProfileUpdated) {
+      const api = window.HeylexAPI;
+      const session = api?.getCurrentSession ? api.getCurrentSession() : null;
+      if (!session || !session.user) {
+        this.alert({ title: 'Sesión Requerida', message: 'Inicia sesión para gestionar tu cuenta.', type: 'warning' });
+        return;
+      }
+
+      let profile = {
+        firstName: (session.user.name || '').split(' ')[0] || '',
+        lastName: (session.user.name || '').split(' ').slice(1, 2).join(' ') || '',
+        secondLastName: (session.user.name || '').split(' ').slice(2).join(' ') || '',
+        phone: session.user.phone || ''
+      };
+      try {
+        const fetched = await api.getMyProfile();
+        if (fetched) profile = { ...profile, ...fetched };
+      } catch (e) {}
+
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+      const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+      const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-[#002546] focus:outline-none bg-white box-border';
+
+      const formHtml = `
+        <div class="space-y-4 text-left">
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-[#002546] flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold">${esc(session.user.email)}</div>
+              <div class="text-[11px] text-gray-600">Rol: <strong>${esc(session.user.role)}</strong></div>
+            </div>
+            <span class="material-symbols-outlined text-xl text-[#002546]">manage_accounts</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="${labelCls}">Nombre(s) *</label>
+              <input type="text" id="acc-first-name" value="${esc(profile.firstName)}" class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">Apellido Paterno *</label>
+              <input type="text" id="acc-last-name" value="${esc(profile.lastName)}" class="${inputCls}">
+            </div>
+            <div>
+              <label class="${labelCls}">Teléfono Móvil</label>
+              <input type="text" id="acc-phone" value="${esc(profile.phone)}" placeholder="+52 993 000 0000" class="${inputCls}">
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-gray-100 space-y-2.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Cambiar Contraseña (Opcional)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label class="${labelCls}">Contraseña Actual</label>
+                <input type="password" id="acc-curr-pass" placeholder="Solo si deseas cambiarla" class="${inputCls}">
+              </div>
+              <div>
+                <label class="${labelCls}">Nueva Contraseña</label>
+                <input type="password" id="acc-new-pass" placeholder="Mínimo 6 caracteres" class="${inputCls}">
+              </div>
+              <div>
+                <label class="${labelCls}">Confirmar Nueva</label>
+                <input type="password" id="acc-conf-pass" placeholder="Repetir contraseña" class="${inputCls}">
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const confirmed = await this.modal({
+        title: 'Mi Perfil y Seguridad',
+        content: formHtml,
+        confirmText: 'Guardar Cambios',
+        cancelText: 'Cerrar',
+        maxWidth: 'max-w-2xl'
+      });
+      if (!confirmed) return;
+
+      const firstName = (document.getElementById('acc-first-name')?.value || '').trim();
+      const lastName = (document.getElementById('acc-last-name')?.value || '').trim();
+      const phone = (document.getElementById('acc-phone')?.value || '').trim();
+      const currPass = document.getElementById('acc-curr-pass')?.value || '';
+      const newPass = document.getElementById('acc-new-pass')?.value || '';
+      const confPass = document.getElementById('acc-conf-pass')?.value || '';
+
+      if (!firstName || !lastName) {
+        this.alert({ title: 'Datos Incompletos', message: 'Nombre y apellido paterno son obligatorios.', type: 'warning' });
+        return;
+      }
+
+      if (currPass || newPass || confPass) {
+        if (!currPass || newPass.length < 6) {
+          this.alert({ title: 'Contraseña Inválida', message: 'Ingresa tu contraseña actual y una nueva de al menos 6 caracteres.', type: 'warning' });
+          return;
+        }
+        if (newPass !== confPass) {
+          this.alert({ title: 'No Coinciden', message: 'La nueva contraseña y su confirmación no coinciden.', type: 'warning' });
+          return;
+        }
+      }
+
+      try {
+        const updatedProfile = await api.updateMyProfile({
+          firstName,
+          lastName,
+          secondLastName: profile.secondLastName || '',
+          phone
+        });
+        if (currPass && newPass) {
+          await api.changePassword(currPass, newPass);
+        }
+        if (typeof onProfileUpdated === 'function') {
+          onProfileUpdated(updatedProfile);
+        }
+        this.toast({
+          title: 'Cuenta Actualizada',
+          message: currPass ? 'Perfil y contraseña guardados correctamente.' : 'Datos de contacto actualizados.',
+          type: 'success'
+        });
+      } catch (err) {
+        this.alert({
+          title: 'No se pudo actualizar',
+          message: err.message || 'Ocurrió un error al guardar los cambios.',
+          type: 'error'
+        });
+      }
+    },
+
     // Notificación flotante (Toast)
     toast({ title = '', message = '', type = 'info', duration = 3500 } = {}) {
       let container = document.getElementById('heylex-toast-container');

@@ -18,6 +18,7 @@ require_once __DIR__ . '/controllers/GuardController.php';
 require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/LicenseController.php';
 require_once __DIR__ . '/controllers/PlanController.php';
+require_once __DIR__ . '/controllers/LeadController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -71,6 +72,9 @@ class Router {
             'licenses'               => [LicenseController::class, 'licenses', [BaseController::ROLE_ADMIN_GENERAL]],
             'activate_license'       => [LicenseController::class, 'activate', $admin],
             'generate_resident_pass' => [AuthController::class, 'generateResidentPass', self::ANY],
+            'change_password'        => [AuthController::class, 'changePassword', self::ANY],
+            'my_profile'             => [AuthController::class, 'myProfile', self::ANY],
+            'leads'                  => [LeadController::class, 'leads', self::PUBLIC],
 
             'comunicados'            => [ComunicadoController::class, 'list', self::ANY],
             'amenidades'             => [AmenidadController::class, 'list', self::ANY],

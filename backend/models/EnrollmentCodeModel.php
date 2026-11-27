@@ -78,6 +78,28 @@ class EnrollmentCodeModel extends BaseModel {
     }
 
     /**
+     * Revoca/desactiva un código de invitación (estado_inv = 'inactivo')
+     */
+    public function revokeCode(int $idInv, bool $isGeneralAdmin, int $adminSeId): void {
+        $this->requireConnection();
+        $stmt = $this->pdo->prepare("SELECT * FROM appinvitaciones WHERE id_inv = ? AND activo_inv = 'y' LIMIT 1");
+        $stmt->execute([$idInv]);
+        $inv = $stmt->fetch();
+        if (!$inv) {
+            throw new RuntimeException('Código de invitación no encontrado.', 404);
+        }
+        if (!$isGeneralAdmin) {
+            if ((int)$inv['id_se'] !== $adminSeId) {
+                throw new RuntimeException('No puedes revocar códigos de otro fraccionamiento.', 403);
+            }
+            if (strtolower((string)$inv['tipo_inv']) !== 'residente') {
+                throw new RuntimeException('Solo el Administrador General puede revocar códigos de Administrador (ADM-).', 403);
+            }
+        }
+        $this->pdo->prepare("UPDATE appinvitaciones SET estado_inv = 'inactivo' WHERE id_inv = ?")->execute([$idInv]);
+    }
+
+    /**
      * Canjea un código de enrolamiento: valida vigencia/usos, crea la cuenta y descuenta 1 uso
      */
     public function redeemCode(array $data): array {

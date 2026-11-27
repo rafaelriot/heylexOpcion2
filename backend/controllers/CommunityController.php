@@ -74,13 +74,24 @@ class CommunityController extends BaseController {
             }
             Response::success(['community' => $community], 'Fraccionamiento y licencia registrados exitosamente.');
         } elseif ($method === 'PUT' || $method === 'PATCH') {
-            if (!$this->isGeneralAdmin()) {
-                Response::error('Solo el Administrador General puede editar fraccionamientos y licencias.', 403);
-            }
             $input = $this->getJsonInput();
             $idSe = (int)($input['communityId'] ?? $this->getQueryInt('id_se', 0));
             if ($idSe <= 0) {
                 Response::error('ID de fraccionamiento inválido.', 400);
+            }
+            if (!$this->isGeneralAdmin()) {
+                if (!$this->canAccessCommunity($idSe)) {
+                    Response::error('No puedes editar información de otro fraccionamiento.', 403);
+                }
+                // Admin local solo puede editar datos operativos/SPEI de su propio fraccionamiento (sin cambiar nombre, tipo ni licencia)
+                $allowedKeys = ['address', 'description', 'phone', 'whatsapp', 'bank', 'beneficiary', 'clabe'];
+                $filtered = [];
+                foreach ($allowedKeys as $k) {
+                    if (array_key_exists($k, $input)) {
+                        $filtered[$k] = $input[$k];
+                    }
+                }
+                $input = $filtered;
             }
             try {
                 $community = $this->communityModel->updateCommunity($idSe, $input, $this->authUserId());

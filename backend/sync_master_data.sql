@@ -95,6 +95,26 @@ CREATE TABLE IF NOT EXISTS `apppagos` (
   INDEX `idx_pag_fecha` (`fechapago_pag`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Historial de pagos y recibos validados';
 
+CREATE TABLE IF NOT EXISTS `appleads` (
+  `id_lead` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `folio_lead` varchar(30) NOT NULL,
+  `nombre_lead` varchar(120) NOT NULL,
+  `telefono_lead` varchar(30) NOT NULL,
+  `email_lead` varchar(120) NOT NULL,
+  `sector_lead` varchar(80) NOT NULL DEFAULT 'Residencial / Fraccionamiento',
+  `ciudad_lead` varchar(100) NOT NULL DEFAULT '',
+  `unidades_lead` varchar(80) NOT NULL DEFAULT '',
+  `comentarios_lead` text DEFAULT NULL,
+  `estado_lead` enum('nuevo','contactado','cotizado','cerrado') NOT NULL DEFAULT 'nuevo',
+  `notas_internas_lead` text DEFAULT NULL,
+  `activo_lead` enum('y','n') NOT NULL DEFAULT 'y',
+  `fechaalta_lead` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `fechamodif_lead` datetime DEFAULT NULL,
+  PRIMARY KEY (`id_lead`),
+  UNIQUE KEY `uk_lead_folio` (`folio_lead`),
+  KEY `idx_lead_estado` (`estado_lead`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Solicitudes B2B de cotización desde Landing Page';
+
 
 -- 1B. JERARQUÍA OFICIAL DE ADMINISTRADORES (RN-01 / RN-09)
 -- Respeta IDs y contraseñas Bcrypt existentes validando por email_u (sin duplicados)

@@ -177,4 +177,68 @@ class AuthController extends BaseController {
             'expiresInSeconds' => 180
         ]);
     }
+
+    /**
+     * Endpoint /change_password: POST cambia la contraseña del usuario autenticado
+     */
+    public function changePassword(): void {
+        $this->requireMethod('POST');
+        $input = $this->getJsonInput();
+        $currentPassword = (string)($input['currentPassword'] ?? '');
+        $newPassword = (string)($input['newPassword'] ?? '');
+
+        if ($currentPassword === '' || $newPassword === '') {
+            Response::error('Debes ingresar tu contraseña actual y la nueva contraseña.', 400);
+        }
+
+        try {
+            $this->userModel->changePassword($this->authUserId(), $currentPassword, $newPassword);
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            $code = in_array($e->getCode(), [401, 404], true) ? $e->getCode() : 400;
+            Response::error($e->getMessage(), $code);
+        }
+
+        Response::success([], 'Contraseña actualizada exitosamente.');
+    }
+
+    /**
+     * Endpoint /my_profile: GET/PUT actualiza datos de contacto del usuario autenticado
+     */
+    public function myProfile(): void {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        $userId = $this->authUserId();
+
+        if ($method === 'GET') {
+            $u = $this->userModel->findById($userId);
+            if (!$u) {
+                Response::error('Usuario no encontrado.', 404);
+            }
+            Response::success([
+                'profile' => [
+                    'id' => (int)$u['id_u'],
+                    'email' => $u['email_u'],
+                    'name' => trim("{$u['nombre_u']} {$u['apaterno_u']} {$u['amaterno_u']}"),
+                    'firstName' => $u['nombre_u'],
+                    'lastName' => $u['apaterno_u'],
+                    'secondLastName' => $u['amaterno_u'],
+                    'phone' => $u['telefonomovil_u'] ?: ($u['telefonocasa_u'] ?: '')
+                ]
+            ]);
+        } elseif ($method === 'PUT' || $method === 'PATCH' || $method === 'POST') {
+            $input = $this->getJsonInput();
+            try {
+                $profile = $this->userModel->updateProfile($userId, $input);
+            } catch (InvalidArgumentException $e) {
+                Response::error($e->getMessage(), 400);
+            } catch (RuntimeException $e) {
+                $code = $e->getCode() === 404 ? 404 : 400;
+                Response::error($e->getMessage(), $code);
+            }
+            Response::success(['profile' => $profile], 'Perfil actualizado correctamente.');
+        } else {
+            Response::error('Method Not Allowed', 405);
+        }
+    }
 }

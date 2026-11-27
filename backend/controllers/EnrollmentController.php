@@ -78,6 +78,20 @@ class EnrollmentController extends BaseController {
 
             $res['licenseSummary'] = $this->licenseModel->getCommunityLicenseStatus($id_se);
             Response::success($res, 'Código de invitación generado correctamente.');
+        } elseif ($method === 'DELETE') {
+            $input = $this->getJsonInput();
+            $idInv = (int)($this->getQueryInt('id', 0) ?: ($input['id'] ?? 0));
+            if ($idInv <= 0) {
+                Response::error('ID de código inválido.', 400);
+            }
+            $ownSe = $this->resolveCommunityId(null);
+            try {
+                $this->enrollmentModel->revokeCode($idInv, $this->isGeneralAdmin(), $ownSe);
+            } catch (RuntimeException $e) {
+                $code = in_array($e->getCode(), [403, 404], true) ? $e->getCode() : 400;
+                Response::error($e->getMessage(), $code);
+            }
+            Response::success(['revokedId' => $idInv], 'Código de invitación revocado.');
         } else {
             Response::error('Method Not Allowed', 405);
         }
