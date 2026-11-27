@@ -98,7 +98,22 @@ class UserModel extends BaseModel {
         $stmtDebt->execute([$userId]);
         $debt = (float)$stmtDebt->fetchColumn();
 
-        $isSuspended = ($user['id_eu'] == 3 || $user['qractivo_u'] === 'n' || $debt > 0);
+        $licStatus = strtolower((string)($lic['estado_lic'] ?? 'inactivo'));
+        $licValidUntil = (string)($lic['fechavencimiento_lic'] ?? '');
+        $licExpired = ($licValidUntil !== '' && $licValidUntil !== '0000-00-00' && strtotime($licValidUntil . ' 23:59:59') < time());
+        $licActive = ($lic && $licStatus === 'activo' && !$licExpired);
+
+        $userSuspended = ($user['id_eu'] == 3 || $user['qractivo_u'] === 'n' || $debt > 0 || $user['activo_u'] !== 'y');
+        $isSuspended = $userSuspended || (!$licActive && (int)($user['id_ro'] ?? 0) !== 6);
+
+        $suspensionReason = null;
+        if ($userSuspended) {
+            $suspensionReason = 'Acceso suspendido por mora administrativa.';
+        } elseif (!$licActive && (int)($user['id_ro'] ?? 0) !== 6) {
+            $suspensionReason = $licExpired
+                ? 'La licencia del fraccionamiento ha vencido.'
+                : 'La licencia del fraccionamiento se encuentra inactiva.';
+        }
 
         return [
             'status' => $isSuspended ? 'SUSPENDED' : 'ACTIVE',
@@ -106,7 +121,7 @@ class UserModel extends BaseModel {
             'validUntil' => (!empty($lic['fechavencimiento_lic']) && $lic['fechavencimiento_lic'] !== '0000-00-00') ? $lic['fechavencimiento_lic'] : '2026-12-31',
             'canGenerateOwnQr' => ($user['qractivo_u'] === 'y' && !$isSuspended),
             'canInviteVisitors' => ($user['activo_u'] === 'y' && !$isSuspended),
-            'suspensionReason' => $isSuspended ? 'Acceso suspendido por mora administrativa.' : null,
+            'suspensionReason' => $suspensionReason,
             'debtAmount' => $debt
         ];
     }

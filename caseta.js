@@ -509,11 +509,13 @@
   /* =========================================================================
    * 8. WEBRTC LIVE CAMERA SCANNER
    * ======================================================================= */
+  let cameraScanTimer = null;
+
   async function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       window.HeylexUI.alert({
         title: 'Cámara No Disponible',
-        message: 'Este navegador o terminal no cuenta con soporte WebRTC para cámara.',
+        message: 'El navegador requiere conexión segura HTTPS (o localhost) y permisos de cámara WebRTC para escanear desde el celular.',
         type: 'warning'
       });
       return;
@@ -521,43 +523,77 @@
 
     try {
       cameraStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
       });
       el.cameraVideo.srcObject = cameraStream;
+      el.cameraVideo.setAttribute('playsinline', 'true');
       await el.cameraVideo.play();
       el.cameraModal.classList.remove('hidden');
 
-      // Si existe BarcodeDetector en el navegador, intentar escaneo continuo
-      if ('BarcodeDetector' in window) {
-        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-        const interval = setInterval(async () => {
-          if (!cameraStream) {
-            clearInterval(interval);
+      const canvas = document.getElementById('camera-canvas');
+      const ctx = canvas ? canvas.getContext('2d', { willReadFrequently: true }) : null;
+      const detector = ('BarcodeDetector' in window)
+        ? new window.BarcodeDetector({ formats: ['qr_code'] })
+        : null;
+
+      if (cameraScanTimer) clearInterval(cameraScanTimer);
+      cameraScanTimer = setInterval(async () => {
+        if (!cameraStream) {
+          clearInterval(cameraScanTimer);
+          cameraScanTimer = null;
+          return;
+        }
+        if (el.cameraVideo.readyState < 2 || el.cameraVideo.videoWidth === 0) return;
+
+        // 1. Decodificación universal con jsQR (iOS Safari, Android Chrome, Desktop)
+        if (typeof window.jsQR === 'function' && canvas && ctx) {
+          canvas.width = el.cameraVideo.videoWidth;
+          canvas.height = el.cameraVideo.videoHeight;
+          ctx.drawImage(el.cameraVideo, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const decoded = window.jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert'
+          });
+          if (decoded && decoded.data) {
+            stopCamera();
+            handleVerify(decoded.data);
             return;
           }
+        }
+
+        // 2. Respaldo con BarcodeDetector nativo
+        if (detector) {
           try {
             const barcodes = await detector.detect(el.cameraVideo);
-            if (barcodes.length > 0) {
+            if (barcodes.length > 0 && barcodes[0].rawValue) {
               const raw = barcodes[0].rawValue;
               stopCamera();
               handleVerify(raw);
             }
           } catch (e) {}
-        }, 400);
-      }
+        }
+      }, 180);
     } catch (err) {
       window.HeylexUI.alert({
         title: 'Acceso a Cámara Denegado',
-        message: 'Permite el acceso a la cámara en el navegador o utiliza el lector de código de barras USB.',
+        message: 'Permite el acceso a la cámara en el navegador (en móvil requiere HTTPS) o utiliza el lector/ingreso manual.',
         type: 'warning'
       });
     }
   }
 
   function stopCamera() {
+    if (cameraScanTimer) {
+      clearInterval(cameraScanTimer);
+      cameraScanTimer = null;
+    }
     if (cameraStream) {
       cameraStream.getTracks().forEach(track => track.stop());
       cameraStream = null;
+    }
+    if (el.cameraVideo) {
+      el.cameraVideo.srcObject = null;
     }
     el.cameraModal.classList.add('hidden');
   }
@@ -899,6 +935,66 @@
     });
   }
 
+  async function handleQrQueryParam() {
+    const qrParam = new URLSearchParams(window.location.search).get('qr');
+    if (!qrParam) return;
+
+    if (currentSession) {
+      if (el.qrInput) el.qrInput.value = qrParam;
+      await handleVerify(qrParam);
+      return;
+    }
+
+    const modal = document.getElementById('public-qr-modal');
+    if (!modal) return;
+    if (el.loginModal) el.loginModal.classList.add('hidden');
+    modal.classList.remove('hidden');
+
+    const badge = document.getElementById('public-qr-badge');
+    const title = document.getElementById('public-qr-title');
+    const reason = document.getElementById('public-qr-reason');
+    const holder = document.getElementById('public-qr-holder');
+    const icon = document.getElementById('public-qr-icon');
+    const iconWrap = document.getElementById('public-qr-icon-wrap');
+    const loginBtn = document.getElementById('public-qr-login-btn');
+
+    if (loginBtn) {
+      loginBtn.onclick = () => {
+        modal.classList.add('hidden');
+        showLoginModal();
+      };
+    }
+
+    try {
+      const data = await window.HeylexAPI.verifyQrLink(qrParam);
+      if (data.valid) {
+        badge.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        badge.textContent = data.statusLabel || 'PASE VÁLIDO';
+        title.textContent = data.type === 'VISITANTE' ? 'Invitación de Visita Válida' : 'Credencial de Residente Válida';
+        reason.textContent = data.reason || 'Pase autorizado para acceso en caseta.';
+        icon.textContent = 'verified';
+        iconWrap.className = 'w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-emerald-300 mx-auto shadow-md';
+        if (data.holderName) {
+          holder.textContent = `Titular: ${data.holderName}`;
+          holder.classList.remove('hidden');
+        }
+      } else {
+        badge.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        badge.textContent = data.statusLabel || 'PASE INVÁLIDO O EXPIRADO';
+        title.textContent = 'Acceso No Autorizado';
+        reason.textContent = data.reason || 'El código QR es inválido, expiró o el acceso está suspendido.';
+        icon.textContent = 'gpp_bad';
+        iconWrap.className = 'w-16 h-16 rounded-2xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-rose-300 mx-auto shadow-md';
+      }
+    } catch (err) {
+      badge.className = 'inline-block px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-rose-500/20 text-rose-300 border border-rose-500/40';
+      badge.textContent = 'ERROR DE VALIDACIÓN';
+      title.textContent = 'No se pudo verificar el pase';
+      reason.textContent = err.message || 'Verifica la conexión con el servidor.';
+      icon.textContent = 'error';
+    }
+  }
+
   // Inicialización robusta independientemente del ciclo de vida del DOM
   function init() {
     updateSoundUI();
@@ -906,6 +1002,7 @@
     initSession();
     setupEventListeners();
     initDelivery();
+    handleQrQueryParam();
   }
 
   if (document.readyState === 'loading') {

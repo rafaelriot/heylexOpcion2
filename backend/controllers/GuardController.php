@@ -13,6 +13,41 @@ class GuardController extends BaseController {
     }
 
     /**
+     * Endpoint público /verify_qr_link: GET o POST valida un token QR sin exponer datos sensibles
+     */
+    public function verifyQrLink(): void {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if ($method === 'GET') {
+            $payload = trim((string)($_GET['qr'] ?? $_GET['qrPayload'] ?? ''));
+            $id_se = (int)($_GET['communityId'] ?? 0);
+        } elseif ($method === 'POST') {
+            $input = $this->getJsonInput();
+            $payload = trim((string)($input['qr'] ?? $input['qrPayload'] ?? ''));
+            $id_se = (int)($input['communityId'] ?? 0);
+        } else {
+            Response::error('Method Not Allowed', 405);
+        }
+
+        if ($payload === '') {
+            Response::error('Código QR no proporcionado.', 400);
+        }
+
+        $result = $this->guardModel->verifyPass($payload, $id_se);
+        $valid = (bool)($result['permitted'] ?? false);
+        $type = $result['type'] ?? 'DESCONOCIDO';
+        $reason = $result['reason'] ?? ($valid ? 'Pase autorizado.' : 'Pase inválido o expirado.');
+
+        Response::success([
+            'valid' => $valid,
+            'type' => $type,
+            'statusLabel' => $valid ? 'PASE VÁLIDO' : 'PASE INVÁLIDO O EXPIRADO',
+            'reason' => $reason,
+            'holderName' => $valid ? ($result['visit']['visitorName'] ?? ($result['resident']['name'] ?? null)) : null,
+            'validUntil' => $result['visit']['validUntil'] ?? null
+        ]);
+    }
+
+    /**
      * Endpoint /verify_pass: POST valida credencial QR o código de pase en caseta
      */
     public function verifyPass(): void {

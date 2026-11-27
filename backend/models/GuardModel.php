@@ -13,6 +13,17 @@ class GuardModel extends BaseModel {
         $this->requireConnection();
         $payload = trim($payload);
 
+        // Extraer parámetro ?qr=... si el payload es una URL de validación
+        if (str_contains($payload, 'qr=')) {
+            $parsedUrl = parse_url($payload);
+            if (!empty($parsedUrl['query'])) {
+                parse_str($parsedUrl['query'], $qs);
+                if (!empty($qs['qr'])) {
+                    $payload = trim((string)$qs['qr']);
+                }
+            }
+        }
+
         // 1. Evaluar si es pase de Residente (HLX-RES|...) o token en usuarios
         if (str_starts_with($payload, 'HLX-RES|') || str_starts_with($payload, 'HLX-RES-')) {
             return $this->verifyResidentPass($payload, $id_se);

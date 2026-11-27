@@ -106,36 +106,42 @@
       });
     });
 
-    // Configuración Dropdown Controller
+    // Configuración Dropdown Controller (delegado para máxima resiliencia)
     const configWrapper = document.getElementById('config-menu-wrapper');
-    const configBtn = document.getElementById('config-menu-btn');
-    const configDropdown = document.getElementById('config-menu-dropdown');
-
-    if (configBtn && configDropdown) {
-      configBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        configDropdown.classList.toggle('hidden');
-      });
-
-      document.querySelectorAll('.config-menu-item').forEach((item) => {
-        item.addEventListener('click', () => {
-          configDropdown.classList.add('hidden');
+    if (configWrapper) {
+      configWrapper.addEventListener('click', (e) => {
+        const btn = e.target.closest('#config-menu-btn');
+        const dropdown = document.getElementById('config-menu-dropdown');
+        if (btn && dropdown) {
+          e.stopPropagation();
+          dropdown.classList.toggle('hidden');
+          return;
+        }
+        const item = e.target.closest('.config-menu-item');
+        if (item && dropdown) {
+          dropdown.classList.add('hidden');
           activateTab(item.getAttribute('data-config-tab'), item.getAttribute('data-config-label'));
-        });
+        }
       });
 
       document.addEventListener('click', (e) => {
-        if (configWrapper && !configWrapper.contains(e.target)) {
-          configDropdown.classList.add('hidden');
+        const dropdown = document.getElementById('config-menu-dropdown');
+        if (dropdown && !configWrapper.contains(e.target)) {
+          dropdown.classList.add('hidden');
         }
       });
 
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-          configDropdown.classList.add('hidden');
+        const dropdown = document.getElementById('config-menu-dropdown');
+        if (dropdown && e.key === 'Escape') {
+          dropdown.classList.add('hidden');
         }
       });
     }
+
+    window.addEventListener('heylex:session-expired', () => {
+      showLoginView();
+    });
 
     // Refresh buttons
     const refLogs = document.getElementById('refresh-logs-btn');
@@ -442,25 +448,103 @@
     return communities;
   }
 
+  function applyLicenseLockState(locked, licenseInfo = null) {
+    const dash = document.getElementById('admin-dashboard-view');
+    const banner = document.getElementById('license-inactive-banner');
+    const msg = document.getElementById('license-inactive-msg');
+    if (!dash) return;
+
+    if (banner) {
+      banner.classList.toggle('hidden', !locked);
+    }
+    if (msg && locked) {
+      const statusText = licenseInfo?.status === 'expirado'
+        ? `Tu licencia venció el ${licenseInfo.validUntil || ''}.`
+        : 'Tu fraccionamiento no tiene una licencia activa/pagada.';
+      msg.textContent = `${statusText} Todas las herramientas del panel están inhabilitadas. Ingresa el código de licencia asignado por el Administrador General para activarlas.`;
+    }
+
+    const buttons = dash.querySelectorAll('button');
+    buttons.forEach(btn => {
+      if (btn.id === 'admin-logout-btn' || btn.id === 'activate-license-submit-btn') return;
+      btn.disabled = locked;
+      btn.classList.toggle('opacity-45', locked);
+      btn.classList.toggle('cursor-not-allowed', locked);
+    });
+  }
+
   async function showDashboardView(adminUser) {
     document.getElementById('admin-login-view').classList.add('hidden');
     document.getElementById('admin-dashboard-view').classList.remove('hidden');
     document.getElementById('current-admin-name').textContent = adminUser.name;
 
+    const isGeneral = adminUser.role === 'ADMINISTRADOR_GENERAL';
+    const configEnrollItem = document.getElementById('config-item-enrollment');
+    if (configEnrollItem) {
+      configEnrollItem.classList.toggle('hidden', !isGeneral);
+    }
     const configCommItem = document.getElementById('config-item-communities');
     if (configCommItem) {
-      configCommItem.classList.toggle('hidden', adminUser.role !== 'ADMINISTRADOR_GENERAL');
+      configCommItem.classList.toggle('hidden', !isGeneral);
     }
     const configLicItem = document.getElementById('config-item-licenses');
     if (configLicItem) {
-      configLicItem.classList.toggle('hidden', adminUser.role !== 'ADMINISTRADOR_GENERAL');
+      configLicItem.classList.toggle('hidden', !isGeneral);
+    }
+
+    const isLicenseLocked = adminUser.role === 'ADMINISTRADOR' && (!adminUser.communityLicense || !adminUser.communityLicense.isActive);
+    applyLicenseLockState(isLicenseLocked, adminUser.communityLicense);
+
+    if (isLicenseLocked) {
+      window.HeylexUI.alert({
+        title: 'Licencia Pendiente de Pago / Activación',
+        message: 'Necesitas pagar y activar tu licencia para poder utilizar las herramientas del dashboard. Al aceptar podrás ver el panel con los botones inhabilitados e ingresar tu código de activación.',
+        type: 'warning',
+        confirmText: 'Aceptar'
+      });
+    }
+
+    const activateForm = document.getElementById('activate-license-form');
+    if (activateForm && !activateForm.dataset.wired) {
+      activateForm.dataset.wired = '1';
+      activateForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const codeInput = document.getElementById('activate-license-code-input');
+        const submitBtn = document.getElementById('activate-license-submit-btn');
+        const code = (codeInput?.value || '').trim();
+        if (!code) return;
+
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          const licStatus = await window.HeylexAPI.activateLicense(code, currentCommunityId);
+          applyLicenseLockState(!licStatus.isActive, licStatus);
+          if (codeInput) codeInput.value = '';
+          window.HeylexUI.alert({
+            title: 'Licencia Activada',
+            message: `La licencia (${licStatus.plan || 'Activa'}) fue vinculada correctamente. Todas las herramientas del panel están habilitadas.`,
+            type: 'success'
+          });
+          loadDashboardData();
+        } catch (err) {
+          window.HeylexUI.alert({
+            title: 'No se pudo activar la licencia',
+            message: err.message || 'Verifica que el código sea correcto y esté pagado/activo.',
+            type: 'error'
+          });
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
     }
 
     // Load assigned communities for multitenancy
     try {
       const communities = await refreshCommunitySelector();
       if (communities.length > 0) {
-        loadDashboardData();
+        await loadDashboardData();
+        if (isLicenseLocked) {
+          applyLicenseLockState(true, adminUser.communityLicense);
+        }
       }
     } catch (err) {
       showToast(err.message || 'Error al cargar comunidades');
@@ -1623,7 +1707,7 @@
 
     const today = new Date().toISOString().split('T')[0];
     const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
-    const selStatus = existing?.status || 'activo';
+    const selStatus = existing?.status || 'inactivo';
 
     const formHtml = `
       <div class="space-y-4 text-left">
@@ -1849,9 +1933,9 @@
           <div>
             <label class="${labelCls}">Rol en Plataforma *</label>
             <select id="modal-user-role" class="${selectCls}">
-              <option value="RESIDENTE" ${selRole === 'RESIDENTE' ? 'selected' : ''}>Residente</option>
-              <option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>
-              <option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>
+              <option value="RESIDENTE" ${selRole === 'RESIDENTE' || !canAssignGeneral ? 'selected' : ''}>Residente</option>
+              ${canAssignGeneral ? `<option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>` : ''}
+              ${canAssignGeneral ? `<option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>` : ''}
               ${canAssignGeneral ? `<option value="ADMINISTRADOR_GENERAL" ${selRole === 'ADMINISTRADOR_GENERAL' ? 'selected' : ''}>Administrador General</option>` : ''}
             </select>
           </div>

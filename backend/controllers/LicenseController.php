@@ -67,4 +67,28 @@ class LicenseController extends BaseController {
             Response::error('Method Not Allowed', 405);
         }
     }
+
+    /**
+     * Endpoint /activate_license: Permite al Administrador del fraccionamiento ingresar el código de licencia
+     */
+    public function activate(): void {
+        $this->requireMethod('POST');
+        $input = $this->getJsonInput();
+        $code = trim((string)($input['code'] ?? ''));
+        $communityId = $this->resolveCommunityId((int)($input['communityId'] ?? 0));
+
+        try {
+            $status = $this->licenseModel->activateForCommunity($code, $communityId, $this->authUserId());
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            $codeStatus = $e->getCode() === 404 ? 404 : 400;
+            Response::error($e->getMessage(), $codeStatus);
+        }
+
+        Response::success(
+            ['communityLicense' => $status],
+            'Licencia activada correctamente. Todas las herramientas del panel han sido habilitadas.'
+        );
+    }
 }

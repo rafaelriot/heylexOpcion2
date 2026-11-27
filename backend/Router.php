@@ -54,7 +54,7 @@ class Router {
             'invitations'            => [VisitController::class, 'invitations', [...$admin, $guard, $resident]],
             'all_visits'             => [VisitController::class, 'allVisits', [...$admin, $guard]],
 
-            'enrollment_codes'       => [EnrollmentController::class, 'codes', $admin],
+            'enrollment_codes'       => [EnrollmentController::class, 'codes', [BaseController::ROLE_ADMIN_GENERAL]],
 
             // GET: residente (propias) / admin; POST: solo admin (validado en el controlador)
             'cuotas'                 => [FinanceController::class, 'cuotas', [...$admin, $resident]],
@@ -66,11 +66,14 @@ class Router {
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],
             'communities'            => [CommunityController::class, 'communities', $admin],
             'licenses'               => [LicenseController::class, 'licenses', [BaseController::ROLE_ADMIN_GENERAL]],
+            'activate_license'       => [LicenseController::class, 'activate', $admin],
+            'generate_resident_pass' => [AuthController::class, 'generateResidentPass', self::ANY],
 
             'comunicados'            => [ComunicadoController::class, 'list', self::ANY],
             'amenidades'             => [AmenidadController::class, 'list', self::ANY],
 
             // Caseta y control de acceso operativo (Guardia y Admin)
+            'verify_qr_link'         => [GuardController::class, 'verifyQrLink', self::PUBLIC],
             'verify_pass'            => [GuardController::class, 'verifyPass', [...$admin, $guard]],
             'record_access'          => [GuardController::class, 'recordAccess', [...$admin, $guard]],
             'register_delivery'      => [GuardController::class, 'registerDelivery', [...$admin, $guard]],
@@ -104,6 +107,9 @@ class Router {
         } catch (Throwable $e) {
             // El detalle se registra en el log del servidor, nunca se expone al cliente
             error_log(sprintf('[HEYLEX API] action=%s %s: %s in %s:%d', $action, get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+            if (str_contains($e->getMessage(), 'HEYLEX_JWT_SECRET')) {
+                Response::error('Configuración del servidor incompleta: falta HEYLEX_JWT_SECRET en backend/config/env.local.php.', 500);
+            }
             Response::error('Error interno del servidor.', 500);
         }
     }

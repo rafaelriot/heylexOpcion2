@@ -30,19 +30,19 @@
         }
 
         overlay.innerHTML = `
-          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
+          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
                 <span class="material-symbols-outlined text-2xl">${icon}</span>
               </div>
-              <div>
-                <h3 class="font-bold text-[#002546] text-base font-['Montserrat']">${title}</h3>
+              <div class="min-w-0">
+                <h3 class="font-bold text-[#002546] text-sm sm:text-base font-['Montserrat']">${title}</h3>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Notificación HEYLEX</span>
               </div>
             </div>
             <p class="text-xs text-gray-600 leading-relaxed font-['Montserrat'] whitespace-pre-line">${message}</p>
             <div class="pt-2 flex justify-end">
-              <button id="heylex-alert-ok-btn" class="h-10 px-5 rounded-lg ${btnColor} font-bold text-xs uppercase shadow transition-all font-['Montserrat']">
+              <button id="heylex-alert-ok-btn" class="w-full sm:w-auto min-h-[44px] px-5 rounded-lg ${btnColor} font-bold text-xs uppercase shadow transition-all font-['Montserrat']">
                 ${okText}
               </button>
             </div>
@@ -83,19 +83,19 @@
           : 'bg-[#002546] hover:bg-[#001c38] text-[#d4f034]';
 
         overlay.innerHTML = `
-          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4">
+          <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
+              <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-xl ${iconBg} flex items-center justify-center font-bold shrink-0">
                 <span class="material-symbols-outlined text-2xl">${icon}</span>
               </div>
-              <div>
-                <h3 class="font-bold text-[#002546] text-base font-['Montserrat']">${title}</h3>
+              <div class="min-w-0">
+                <h3 class="font-bold text-[#002546] text-sm sm:text-base font-['Montserrat']">${title}</h3>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Confirmación Requerida</span>
               </div>
             </div>
             <p class="text-xs text-gray-600 leading-relaxed font-['Montserrat'] whitespace-pre-line">${message}</p>
-            <div class="pt-2 flex items-center justify-end gap-2">
-              <button id="heylex-confirm-cancel-btn" class="h-10 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all font-['Montserrat']">
+            <div class="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+              <button id="heylex-confirm-cancel-btn" class="w-full sm:w-auto min-h-[44px] px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all font-['Montserrat']">
                 ${cancelText}
               </button>
               <button id="heylex-confirm-accept-btn" class="h-10 px-5 rounded-lg ${confirmBtnColor} font-bold text-xs uppercase shadow transition-all font-['Montserrat']">
@@ -277,18 +277,18 @@
         }
 
         overlay.innerHTML = `
-          <div class="bg-white text-gray-800 rounded-2xl ${maxWidth} w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] flex flex-col font-['Montserrat']">
-            <div class="flex items-center justify-between pb-3 border-b border-gray-100 shrink-0">
-              <div class="flex items-center gap-3">
+          <div class="bg-white text-gray-800 rounded-2xl ${maxWidth} w-full p-4 sm:p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] flex flex-col font-['Montserrat']">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 shrink-0">
+              <div class="flex items-center gap-3 min-w-0">
                 <div class="w-10 h-10 rounded-xl bg-[#002546] text-[#d4f034] flex items-center justify-center font-bold shadow-sm shrink-0">
                   <span class="material-symbols-outlined text-2xl">${headerIcon}</span>
                 </div>
-                <div>
-                  <h3 class="font-bold text-[#002546] text-base leading-tight">${title}</h3>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-[#002546] text-sm sm:text-base leading-tight truncate">${title}</h3>
                   <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">${badgeText}</span>
                 </div>
               </div>
-              <button id="heylex-generic-modal-close" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors">
+              <button id="heylex-generic-modal-close" class="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors shrink-0">
                 <span class="material-symbols-outlined text-lg">close</span>
               </button>
             </div>
@@ -297,11 +297,11 @@
               ${typeof content === 'string' ? content : ''}
             </div>
 
-            <div class="pt-3 flex items-center justify-end gap-2 border-t border-gray-100 shrink-0">
-              <button id="heylex-generic-modal-cancel" class="h-10 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all font-['Montserrat']">
+            <div class="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 border-t border-gray-100 shrink-0">
+              <button id="heylex-generic-modal-cancel" class="w-full sm:w-auto min-h-[44px] px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all font-['Montserrat']">
                 ${cancelText}
               </button>
-              <button id="heylex-generic-modal-confirm" class="h-10 px-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase shadow transition-all flex items-center gap-1.5 shadow-emerald-600/20 font-['Montserrat']">
+              <button id="heylex-generic-modal-confirm" class="w-full sm:w-auto min-h-[44px] px-5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase shadow transition-all flex items-center justify-center gap-1.5 shadow-emerald-600/20 font-['Montserrat']">
                 <span class="material-symbols-outlined text-base">check_circle</span>
                 <span>${confirmText}</span>
               </button>

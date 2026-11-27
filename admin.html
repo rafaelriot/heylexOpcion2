@@ -54,7 +54,7 @@
     .badge-suspended { background-color: #ffdad6; color: #ba1a1a; border: 1px solid #ffb4ab; }
   </style>
 </head>
-<body class="bg-surface text-[#191c1e] min-h-screen flex flex-col">
+<body class="bg-surface text-[#191c1e] min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- TOP NAVBAR -->
   <header class="bg-primary text-white shadow-lg sticky top-0 z-40">
@@ -79,8 +79,8 @@
       </div>
 
       <!-- User Profile / Session Controls -->
-      <div class="flex items-center gap-3" id="admin-header-actions">
-        <a href="caseta.html" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all" title="Ir al Módulo de Guardia en Caseta">
+      <div class="flex items-center gap-2 sm:gap-3" id="admin-header-actions">
+        <a href="caseta.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all" title="Ir al Módulo de Guardia en Caseta">
           <span class="material-symbols-outlined text-sm font-bold">shield_person</span>
           <span>Caseta Guardia</span>
         </a>
@@ -169,6 +169,28 @@
         </div>
       </div>
 
+      <!-- LICENSE INACTIVE / ACTIVATION BANNER -->
+      <div id="license-inactive-banner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+        <div class="flex items-start gap-3">
+          <span class="material-symbols-outlined text-amber-600 text-2xl shrink-0 mt-0.5">gpp_bad</span>
+          <div>
+            <h3 class="text-sm font-bold text-amber-950">Licencia del Fraccionamiento Inactiva</h3>
+            <p id="license-inactive-msg" class="text-xs text-amber-800 mt-0.5">
+              Todas las herramientas del panel están inhabilitadas hasta activar una licencia pagada. Ingresa el código asignado por el Administrador General para desbloquear el dashboard.
+            </p>
+          </div>
+        </div>
+        <form id="activate-license-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          <input type="text" id="activate-license-code-input" required placeholder="Código ej. HLX-2026-..."
+            class="h-10 px-3.5 rounded-xl border border-amber-300 bg-white text-xs font-mono uppercase text-primary focus:border-primary outline-none min-w-[210px]">
+          <button type="submit" id="activate-license-submit-btn"
+            class="h-10 px-4 rounded-xl bg-primary text-secondary-fixed hover:bg-primary-container text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all">
+            <span class="material-symbols-outlined text-base">vpn_key</span>
+            <span>Activar Licencia</span>
+          </button>
+        </form>
+      </div>
+
       <!-- KPI METRIC CARDS -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
@@ -247,7 +269,7 @@
             <span class="material-symbols-outlined text-base">expand_more</span>
           </button>
 
-          <div id="config-menu-dropdown" class="hidden absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-gray-200 py-2 z-40">
+          <div id="config-menu-dropdown" class="hidden absolute left-0 sm:left-auto right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-gray-200 py-2 z-40">
             <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">Administración del Sistema</div>
             <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="users" data-config-label="Usuarios">
               <span class="material-symbols-outlined text-indigo-600 text-xl mt-0.5 shrink-0">manage_accounts</span>
@@ -256,7 +278,7 @@
                 <div class="text-[11px] text-gray-500 leading-snug">Alta, edición y baja de residentes, guardias y admins.</div>
               </div>
             </button>
-            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Códigos">
+            <button id="config-item-enrollment" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Códigos">
               <span class="material-symbols-outlined text-amber-600 text-xl mt-0.5 shrink-0">key</span>
               <div>
                 <div class="text-xs font-bold text-primary">Códigos de Enrolamiento</div>
@@ -287,13 +309,13 @@
           <!-- Table Header Controls: Search & Status Filters -->
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
             <!-- Filter Tabs -->
-            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase">
-              <button class="filter-tab-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm" data-filter="ALL">Todos</button>
-              <button class="filter-tab-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary" data-filter="ACTIVE">Al Corriente</button>
-              <button class="filter-tab-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-error" data-filter="SUSPENDED">Morosos / Suspendidos</button>
+            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto max-w-full">
+              <button class="filter-tab-btn active min-h-[40px] px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="ALL">Todos</button>
+              <button class="filter-tab-btn min-h-[40px] px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="ACTIVE">Al Corriente</button>
+              <button class="filter-tab-btn min-h-[40px] px-3 py-1.5 rounded-lg text-gray-600 hover:text-error shrink-0" data-filter="SUSPENDED">Morosos / Suspendidos</button>
             </div>
             <!-- Search Bar -->
-            <div class="relative flex-1 max-w-xs">
+            <div class="relative flex-1 w-full sm:max-w-xs">
               <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
               <input type="text" id="resident-search-input" placeholder="Buscar por nombre, casa, lote..." 
                 class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">

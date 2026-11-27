@@ -131,9 +131,9 @@ class LicenseModel extends BaseModel {
 
         $validFrom = trim((string)($data['validFrom'] ?? '')) ?: date('Y-m-d');
         $validUntil = trim((string)($data['validUntil'] ?? '')) ?: date('Y-m-d', strtotime('+1 year'));
-        $status = in_array(($data['status'] ?? 'activo'), ['activo', 'inactivo', 'expirado'], true)
-            ? $data['status']
-            : 'activo';
+        $status = in_array(($data['status'] ?? 'inactivo'), ['activo', 'inactivo', 'expirado'], true)
+            ? ($data['status'] ?? 'inactivo')
+            : 'inactivo';
         $maxActivations = max(1, (int)($data['maxActivations'] ?? 200));
 
         $stmtIns = $this->pdo->prepare("
@@ -232,5 +232,93 @@ class LicenseModel extends BaseModel {
             UPDATE applicencias SET activo_lic = 'n', estado_lic = 'inactivo', idmodif_lic = ?, fechamodif_lic = NOW()
             WHERE id_lic = ?
         ")->execute([$modifierId, $idLic]);
+    }
+
+    /**
+     * Obtiene el estado de la licencia vinculada a un fraccionamiento
+     */
+    public function getCommunityLicenseStatus(int $idSe): array {
+        $this->requireConnection();
+        $stmt = $this->pdo->prepare("
+            SELECT l.id_lic, l.tipo_lic, l.estado_lic, l.fechavencimiento_lic, l.activo_lic
+            FROM servicios s
+            INNER JOIN applicencias l ON l.id_lic = CASE
+                WHEN s.id_li > 0 THEN s.id_li
+                ELSE (SELECT MAX(l2.id_lic) FROM applicencias l2 WHERE l2.id_se = s.id_se AND l2.activo_lic = 'y')
+            END
+            WHERE s.id_se = ? AND s.activo_se = 'y' AND l.activo_lic = 'y'
+            LIMIT 1
+        ");
+        $stmt->execute([$idSe]);
+        $lic = $stmt->fetch();
+
+        if (!$lic) {
+            return [
+                'id' => 0,
+                'plan' => null,
+                'status' => 'inactivo',
+                'validUntil' => null,
+                'isActive' => false
+            ];
+        }
+
+        $validUntil = (!empty($lic['fechavencimiento_lic']) && $lic['fechavencimiento_lic'] !== '0000-00-00')
+            ? $lic['fechavencimiento_lic']
+            : null;
+        $isExpired = ($validUntil !== null && strtotime($validUntil . ' 23:59:59') < time());
+        $status = $isExpired ? 'expirado' : strtolower((string)$lic['estado_lic']);
+        $isActive = ($status === 'activo' && $lic['activo_lic'] === 'y' && !$isExpired);
+
+        return [
+            'id' => (int)$lic['id_lic'],
+            'plan' => $lic['tipo_lic'],
+            'status' => $status,
+            'validUntil' => $validUntil,
+            'isActive' => $isActive
+        ];
+    }
+
+    /**
+     * Vincula y activa una licencia en un fraccionamiento usando su código (clave_lic)
+     * Solo permite la activación si el Administrador General ya marcó la licencia como pagada/activa.
+     */
+    public function activateForCommunity(string $code, int $idSe, int $adminUserId): array {
+        $this->requireConnection();
+        $code = strtoupper(trim($code));
+        if ($code === '') {
+            throw new InvalidArgumentException('Ingresa el código de licencia asignado.');
+        }
+
+        $stmt = $this->pdo->prepare("
+            SELECT id_lic, tipo_lic, clave_lic, estado_lic, fechavencimiento_lic, activo_lic
+            FROM applicencias
+            WHERE UPPER(clave_lic) = ? AND activo_lic = 'y'
+            LIMIT 1
+        ");
+        $stmt->execute([$code]);
+        $lic = $stmt->fetch();
+
+        if (!$lic) {
+            throw new RuntimeException('El código de licencia no existe o fue dado de baja.', 404);
+        }
+
+        $validUntil = (!empty($lic['fechavencimiento_lic']) && $lic['fechavencimiento_lic'] !== '0000-00-00')
+            ? $lic['fechavencimiento_lic']
+            : null;
+        if ($validUntil !== null && strtotime($validUntil . ' 23:59:59') < time()) {
+            throw new InvalidArgumentException("La licencia ({$lic['tipo_lic']}) venció el {$validUntil}. Solicita una renovación al Administrador General.");
+        }
+
+        if (strtolower((string)$lic['estado_lic']) !== 'activo') {
+            throw new InvalidArgumentException('Esta licencia aún se encuentra inactiva por falta de pago. Solicita al Administrador General que la active.');
+        }
+
+        $idLic = (int)$lic['id_lic'];
+        $this->pdo->prepare("
+            UPDATE servicios SET id_li = ?, idmodif_se = ?, fechamodif_se = NOW()
+            WHERE id_se = ?
+        ")->execute([$idLic, $adminUserId, $idSe]);
+
+        return $this->getCommunityLicenseStatus($idSe);
     }
 }

@@ -1,5 +1,5 @@
 // HEYLEX PWA Service Worker (sw.js)
-const CACHE_NAME = 'heylex-pwa-v6';
+const CACHE_NAME = 'heylex-pwa-v7';
 
 const STATIC_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const STATIC_ASSETS = [
   'caseta.js',
   'ui-dialogs.js',
   'qrcode.min.js',
+  'jsQR.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable.png',

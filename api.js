@@ -731,7 +731,7 @@ const HeylexAPI = (function () {
 
     const resp = await fetch(url, { ...options, headers });
 
-    if (resp.status === 401 && sentToken && !sessionExpiredHandled) {
+    if (resp.status === 401 && session && !sessionExpiredHandled) {
       sessionExpiredHandled = true;
       saveStoredSession(null);
       window.dispatchEvent(new CustomEvent('heylex:session-expired'));
@@ -793,20 +793,23 @@ const HeylexAPI = (function () {
             saveStoredSession(session);
             return session;
           } else if (data && data.error) {
-            throw new Error(data.error);
+            const apiErr = new Error(data.error);
+            apiErr.code = 'SERVER_ERROR';
+            throw apiErr;
           }
         } else if (res.status === 401) {
           const err = await res.json().catch(() => ({}));
           const authErr = new Error(err.error || 'Credenciales inválidas. Verifica tu correo y contraseña.');
           authErr.code = 'INVALID_CREDENTIALS';
           throw authErr;
+        } else {
+          const err = await res.json().catch(() => ({}));
+          const srvErr = new Error(err.error || `Error del servidor (${res.status}) al iniciar sesión.`);
+          srvErr.code = 'SERVER_ERROR';
+          throw srvErr;
         }
       } catch (e) {
-        if (e.message && e.message.includes('Credenciales')) {
-          throw e;
-        }
-        // Sin modo demo, un 401 del servidor es definitivo
-        if (!USE_MOCK && e.code === 'INVALID_CREDENTIALS') {
+        if (e.code === 'INVALID_CREDENTIALS' || e.code === 'SERVER_ERROR' || (e.message && e.message.includes('Credenciales'))) {
           throw e;
         }
         console.warn('Login con backend MySQL falló, evaluando fallback local:', e);
@@ -930,36 +933,40 @@ const HeylexAPI = (function () {
       return session.user;
     },
 
-    // 5. Generar QR de Residente
+    // 5. Generar QR de Residente (validado en MySQL)
     async generateResidentPass() {
       const session = getStoredSession();
       if (!session || !session.token) throw new Error('No has iniciado sesión.');
 
-      // Re-validate against fresh DB
-      const residents = getStoredResidents();
-      const freshUser = residents.find((r) => r.id === session.user.id);
-      const status = freshUser ? freshUser.licenseStatus : (session.user.membership?.status || 'ACTIVE');
+      const resp = await apiFetch('backend/api.php?action=generate_resident_pass', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await resp.json().catch(() => ({}));
 
-      if (status !== 'ACTIVE') {
-        const reason = (freshUser && freshUser.suspensionReason) || 'Tu membresía o licencia no cuenta con privilegios activos de acceso.';
-        const err = new Error(reason);
-        err.code = 'LICENSE_INACTIVE';
+      if (!resp.ok || !data.ok) {
+        const err = new Error(data.error || 'Tu membresía o licencia no cuenta con privilegios activos de acceso.');
+        if (resp.status === 403) err.code = 'LICENSE_INACTIVE';
         throw err;
       }
 
-      const expirySeconds = 180;
-      const validUntil = new Date(Date.now() + expirySeconds * 1000).toISOString();
-      const payloadHash = `HLX-RES|${session.user.id}|${session.user.community?.id || 'com_001'}|${Date.now()}|SEC_${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
-
       return {
         success: true,
-        qrPayload: payloadHash,
-        validUntil,
-        expiresInSeconds: expirySeconds,
+        qrPayload: data.qrPayload,
+        token: data.token,
+        validUntil: data.validUntil,
+        expiresInSeconds: data.expiresInSeconds || 60,
         communityName: session.user.community?.name,
         residenceUnit: session.user.community?.unit,
         holderName: session.user.name
       };
+    },
+
+    buildQrValidationUrl(qrToken) {
+      const base = window.location.href.split('?')[0].split('#')[0];
+      const dir = base.substring(0, base.lastIndexOf('/') + 1);
+      return `${dir}caseta.html?qr=${encodeURIComponent(qrToken)}`;
     },
 
     // 6. Invitaciones
@@ -1130,6 +1137,33 @@ const HeylexAPI = (function () {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) {
         throw new Error(data.error || 'No se pudo eliminar la licencia.');
+      }
+      return data;
+    },
+
+    async activateLicense(code, communityId) {
+      const resp = await apiFetch('backend/api.php?action=activate_license', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, communityId })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.communityLicense) {
+        throw new Error(data.error || 'No se pudo activar la licencia.');
+      }
+      const session = getStoredSession();
+      if (session && session.user) {
+        session.user.communityLicense = data.communityLicense;
+        saveSession(session);
+      }
+      return data.communityLicense;
+    },
+
+    async verifyQrLink(qrPayload) {
+      const resp = await apiFetch(`backend/api.php?action=verify_qr_link&qr=${encodeURIComponent(qrPayload)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo validar el código QR.');
       }
       return data;
     },

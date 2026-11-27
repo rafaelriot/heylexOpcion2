@@ -584,7 +584,16 @@
 
             <!-- TAB 3: DATOS DEL INMUEBLE & LICENCIA DETALLES -->
             <div id="tab-content-details" class="portal-tab-panel hidden space-y-4">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div id="det-general-admin-card" class="hidden p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 space-y-2">
+                <span class="font-label-sm text-[10px] text-secondary font-bold uppercase tracking-wider">Perfil Corporativo</span>
+                <div class="font-headline-sm text-sm font-bold text-primary">Administrador General HEYLEX</div>
+                <p class="text-xs text-on-surface-variant">Tu cuenta administra la plataforma global (fraccionamientos, planes, licencias y códigos de enrolamiento) y no está vinculada a un inmueble ni licencia residencial específica.</p>
+                <a href="admin.html" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-secondary-fixed text-xs font-bold uppercase tracking-wider mt-1">
+                  <span class="material-symbols-outlined text-sm">admin_panel_settings</span>
+                  <span>Ir al Panel Corporativo</span>
+                </a>
+              </div>
+              <div id="det-property-license-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 space-y-2">
                   <span class="font-label-sm text-[10px] text-secondary font-bold uppercase tracking-wider">Ubicación Registrada</span>
                   <div class="font-headline-sm text-sm font-bold text-primary" id="det-community-name">-</div>
@@ -873,9 +882,13 @@
       suspensionReason: null
     };
 
+    const isGeneralAdmin = user.role === 'ADMINISTRADOR_GENERAL';
+
     document.getElementById('profile-name').textContent = user.name || 'Residente HEYLEX';
     document.getElementById('profile-role-badge').textContent = user.role || 'RESIDENTE';
-    document.getElementById('profile-community').textContent = `${communityName} - ${communityUnit}`;
+    document.getElementById('profile-community').textContent = isGeneralAdmin
+      ? 'Corporativo HEYLEX • Acceso Global'
+      : `${communityName} - ${communityUnit}`;
     document.getElementById('profile-phone').textContent = `Tel: ${user.phone || '+52 993 123 4567'} | ${user.email || ''}`;
 
     const avatarImg = document.getElementById('user-avatar-img');
@@ -894,20 +907,29 @@
       }
     };
 
-    // Populate Tab 3 details
-    document.getElementById('det-community-name').textContent = communityName;
-    document.getElementById('det-address').textContent = communityAddress;
-    document.getElementById('det-unit').textContent = communityUnit;
-    document.getElementById('det-zone').textContent = communityZone;
-    document.getElementById('det-plan-name').textContent = membership.licensePlan || 'Plan Residencial Premium';
-    document.getElementById('det-valid-until').textContent = membership.validUntil || 'Indefinida (Suscripción Activa)';
-    document.getElementById('det-can-qr').textContent = membership.canGenerateOwnQr ? 'Habilitado (Activo)' : 'Bloqueado';
-    document.getElementById('det-can-qr').className = membership.canGenerateOwnQr ? 'font-bold text-secondary' : 'font-bold text-error';
-    document.getElementById('det-can-inv').textContent = membership.canInviteVisitors ? 'Habilitado (Activo)' : 'Bloqueado';
-    document.getElementById('det-can-inv').className = membership.canInviteVisitors ? 'font-bold text-secondary' : 'font-bold text-error';
+    // Populate Tab 3 details (hidden for ADMINISTRADOR_GENERAL)
+    const propGrid = document.getElementById('det-property-license-grid');
+    const genAdminCard = document.getElementById('det-general-admin-card');
+    const licBanner = document.getElementById('license-status-banner');
+    if (propGrid) propGrid.classList.toggle('hidden', isGeneralAdmin);
+    if (genAdminCard) genAdminCard.classList.toggle('hidden', !isGeneralAdmin);
+    if (licBanner) licBanner.classList.toggle('hidden', isGeneralAdmin);
 
-    // Render License Status Banner
-    renderLicenseBanner(membership);
+    if (!isGeneralAdmin) {
+      document.getElementById('det-community-name').textContent = communityName;
+      document.getElementById('det-address').textContent = communityAddress;
+      document.getElementById('det-unit').textContent = communityUnit;
+      document.getElementById('det-zone').textContent = communityZone;
+      document.getElementById('det-plan-name').textContent = membership.licensePlan || 'Plan Residencial Premium';
+      document.getElementById('det-valid-until').textContent = membership.validUntil || 'Indefinida (Suscripción Activa)';
+      document.getElementById('det-can-qr').textContent = membership.canGenerateOwnQr ? 'Habilitado (Activo)' : 'Bloqueado';
+      document.getElementById('det-can-qr').className = membership.canGenerateOwnQr ? 'font-bold text-secondary' : 'font-bold text-error';
+      document.getElementById('det-can-inv').textContent = membership.canInviteVisitors ? 'Habilitado (Activo)' : 'Bloqueado';
+      document.getElementById('det-can-inv').className = membership.canInviteVisitors ? 'font-bold text-secondary' : 'font-bold text-error';
+
+      // Render License Status Banner
+      renderLicenseBanner(membership);
+    }
 
     // Update Access QR State
     updateAccessQrState(membership);
@@ -926,7 +948,7 @@
     }, 10);
 
     // Initial QR Pass render if active
-    if (membership.status === 'ACTIVE' && membership.canGenerateOwnQr) {
+    if (!isGeneralAdmin && membership.status === 'ACTIVE' && membership.canGenerateOwnQr) {
       generateResidentQR();
     }
   }
@@ -990,14 +1012,17 @@
       container.innerHTML = '';
       currentResidentPass = res;
 
-      // Generate visual QR using QRCode.js
+      // Generate visual QR using QRCode.js with validation link
+      const qrLink = window.HeylexAPI.buildQrValidationUrl
+        ? window.HeylexAPI.buildQrValidationUrl(res.qrPayload)
+        : res.qrPayload;
       new QRCode(container, {
-        text: res.qrPayload,
+        text: qrLink,
         width: 170,
         height: 170,
         colorDark: '#002546',
         colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.H
+        correctLevel: QRCode.CorrectLevel.M
       });
 
       // Start countdown timer
@@ -1690,11 +1715,14 @@
       : 'Residencial HEYLEX';
     document.getElementById('share-destination').textContent = dest;
 
-    // Render QR
+    // Render QR with validation link
+    const qrLink = window.HeylexAPI.buildQrValidationUrl
+      ? window.HeylexAPI.buildQrValidationUrl(inv.qrCode)
+      : inv.qrCode;
     const qrContainer = document.getElementById('share-qrcode-container');
     qrContainer.innerHTML = '';
     new QRCode(qrContainer, {
-      text: inv.qrCode,
+      text: qrLink,
       width: 170,
       height: 170,
       colorDark: '#002546',
@@ -1706,7 +1734,7 @@
       .replace(/[^a-zA-Z0-9]/g, '-')
       .replace(/-+/g, '-');
     const filename = `Pase-HEYLEX-${cleanVisitor}-${inv.qrCode}.png`;
-    const quickQrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(inv.qrCode)}&size=300&dark=002546&ecLevel=M`;
+    const quickQrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(qrLink)}&size=300&dark=002546&ecLevel=M`;
 
     // Download PNG button
     const downloadBtn = document.getElementById('download-invite-png-btn');

@@ -55,8 +55,9 @@ class UserController extends BaseController {
             Response::success(['users' => $users]);
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
-            if (strtoupper(trim((string)($input['role'] ?? ''))) === 'ADMINISTRADOR_GENERAL' && !$this->isGeneralAdmin()) {
-                Response::error('Solo el Administrador General puede asignar ese rol.', 403);
+            $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
+            if (!$this->isGeneralAdmin() && $requestedRole !== 'RESIDENTE') {
+                Response::error('Solo el Administrador General puede crear usuarios con rol distinto a Residente.', 403);
             }
             $idSe = $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
 
@@ -72,8 +73,9 @@ class UserController extends BaseController {
             Response::success(['user' => $user], 'Usuario registrado exitosamente.');
         } elseif ($method === 'PUT' || $method === 'PATCH') {
             $input = $this->getJsonInput();
-            if (strtoupper(trim((string)($input['role'] ?? ''))) === 'ADMINISTRADOR_GENERAL' && !$this->isGeneralAdmin()) {
-                Response::error('Solo el Administrador General puede asignar ese rol.', 403);
+            $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
+            if (!$this->isGeneralAdmin() && $requestedRole !== 'RESIDENTE') {
+                Response::error('Solo el Administrador General puede asignar roles distintos a Residente.', 403);
             }
             $userId = (int)($input['id'] ?? $this->getQueryInt('id', 0));
             if ($userId <= 0) {

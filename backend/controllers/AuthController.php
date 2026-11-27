@@ -5,15 +5,18 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../models/CommunityModel.php';
+require_once __DIR__ . '/../models/LicenseModel.php';
 require_once __DIR__ . '/../utils/JWT.php';
 
 class AuthController extends BaseController {
     private UserModel $userModel;
     private CommunityModel $communityModel;
+    private LicenseModel $licenseModel;
 
     public function __construct() {
         $this->userModel = new UserModel();
         $this->communityModel = new CommunityModel();
+        $this->licenseModel = new LicenseModel();
     }
 
     /**
@@ -70,22 +73,26 @@ class AuthController extends BaseController {
             'id_se' => $id_se
         ]);
 
+        $isGeneralAdmin = ((int)$user['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
+        $communityLicense = $isGeneralAdmin ? null : $this->licenseModel->getCommunityLicenseStatus($id_se);
+
         $userData = [
             'id' => (int)$user['id_u'],
             'name' => trim("{$user['nombre_u']} {$user['apaterno_u']} {$user['amaterno_u']}"),
             'email' => $user['email_u'],
             'role' => ($user['id_ro'] == 6 ? 'ADMINISTRADOR_GENERAL' : ($user['id_ro'] == 4 ? 'ADMINISTRADOR' : ($user['id_ro'] == 3 ? 'GUARDIA' : 'RESIDENTE'))),
             'gender' => ($user['sexo_u'] === 'm' ? 'female' : 'male'),
-            'unit' => $unitDisplay,
+            'unit' => $isGeneralAdmin ? 'Corporativo' : $unitDisplay,
             'qrCode' => $user['tokenqr_u'],
             'phone' => $user['telefonomovil_u'] ?: ($user['telefonocasa_u'] ?: '+52 993 123 4567'),
-            'community' => [
+            'community' => $isGeneralAdmin ? null : [
                 'id' => $communityData['id'],
                 'name' => $communityData['name'],
                 'address' => $communityData['address'],
                 'zone' => $zoneDisplay,
                 'unit' => $unitDisplay
             ],
+            'communityLicense' => $communityLicense,
             'membership' => [
                 'status' => $membership['status'],
                 'licensePlan' => $membership['licensePlan'],
@@ -102,5 +109,43 @@ class AuthController extends BaseController {
             'expiresIn' => JWT::defaultTtl(),
             'user' => $userData
         ], 'Inicio de sesión exitoso');
+    }
+
+    /**
+     * Genera un pase QR dinámico para el usuario autenticado, validando en BD que no tenga adeudos vencidos
+     * ni licencia inactiva.
+     */
+    public function generateResidentPass(): void {
+        $this->requireMethod('POST');
+        $userId = $this->authUserId();
+        $user = $this->userModel->findById($userId);
+        if (!$user) {
+            Response::error('Usuario no encontrado o inactivo.', 404);
+        }
+
+        $su = $this->userModel->getAssignment($userId);
+        $idSe = (int)($su['id_se'] ?? 2);
+        $membership = $this->userModel->getMembershipDetails($userId, $idSe, $user);
+
+        if ($membership['status'] !== 'ACTIVE' || !$membership['canGenerateOwnQr']) {
+            $reason = $membership['suspensionReason'] ?? 'Tu cuenta o fraccionamiento no tiene permiso para generar pases QR.';
+            Response::error($reason, 403, [
+                'debtAmount' => $membership['debtAmount'],
+                'status' => $membership['status']
+            ]);
+        }
+
+        $token = !empty($user['tokenqr_u'])
+            ? $user['tokenqr_u']
+            : ('HLX-RES-' . str_pad((string)$userId, 5, '0', STR_PAD_LEFT));
+        $expiresAt = time() + 60;
+        $qrPayload = "HLX-RES|{$userId}|{$token}|{$expiresAt}";
+
+        Response::success([
+            'qrPayload' => $qrPayload,
+            'token' => $token,
+            'validUntil' => date('c', $expiresAt),
+            'expiresInSeconds' => 60
+        ]);
     }
 }
