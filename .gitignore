@@ -1,6 +1,7 @@
 cloudflared.exe
 *.log
 backend/config/env.local.php
+backend/config/heylex.env.php
 .env
 seteinc_app_desarrollo.sql
 heylex_database_full.sql

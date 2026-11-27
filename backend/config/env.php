@@ -44,8 +44,9 @@ if (!function_exists('heylex_env')) {
     $GLOBALS['__HEYLEX_ENV_SOURCE'] = 'none';
 
     $candidates = [
-        'local'  => __DIR__ . '/env.local.php',
-        'parent' => dirname(__DIR__, 3) . '/heylex.env.php',
+        'local'        => __DIR__ . '/env.local.php',
+        'local_heylex' => __DIR__ . '/heylex.env.php',
+        'parent'       => dirname(__DIR__, 3) . '/heylex.env.php',
     ];
 
     $file = null;
