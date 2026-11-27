@@ -984,6 +984,30 @@ const HeylexAPI = (function () {
       const session = getStoredSession();
       if (!session) throw new Error('No hay sesión activa.');
 
+      try {
+        const resp = await apiFetch('backend/api.php?action=invitations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const resData = await resp.json().catch(() => ({}));
+        if (!resp.ok || !resData.ok) {
+          const err = new Error(resData.error || 'No cuentas con privilegios para invitar visitantes.');
+          if (resp.status === 403) err.code = 'LICENSE_INACTIVE';
+          throw err;
+        }
+        if (resData.invitation) {
+          const invites = getStoredInvites();
+          invites.unshift(resData.invitation);
+          saveStoredInvites(invites);
+          return { success: true, invitation: resData.invitation };
+        }
+      } catch (e) {
+        if (e.code === 'LICENSE_INACTIVE' || !USE_MOCK || (e.message && !e.message.includes('Failed to fetch'))) {
+          throw e;
+        }
+      }
+
       const residents = getStoredResidents();
       const freshUser = residents.find((r) => r.id === session.user.id);
       const status = freshUser ? freshUser.licenseStatus : (session.user.membership?.status || 'ACTIVE');

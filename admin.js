@@ -2024,8 +2024,8 @@
           <div>
             <label class="${labelCls}">Rol en Plataforma *</label>
             <select id="modal-user-role" class="${selectCls}">
-              <option value="RESIDENTE" ${selRole === 'RESIDENTE' || !canAssignGeneral ? 'selected' : ''}>Residente</option>
-              ${canAssignGeneral ? `<option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>` : ''}
+              <option value="RESIDENTE" ${selRole === 'RESIDENTE' || (!canAssignGeneral && selRole !== 'GUARDIA') ? 'selected' : ''}>Residente</option>
+              <option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>
               ${canAssignGeneral ? `<option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>` : ''}
               ${canAssignGeneral ? `<option value="ADMINISTRADOR_GENERAL" ${selRole === 'ADMINISTRADOR_GENERAL' ? 'selected' : ''}>Administrador General</option>` : ''}
             </select>

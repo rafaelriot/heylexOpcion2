@@ -30,6 +30,12 @@ class UserController extends BaseController {
         if ($services && !array_filter($services, fn(int $id) => $this->canAccessCommunity($id))) {
             Response::error('El usuario no pertenece a una comunidad bajo su administración.', 403);
         }
+        if (!$this->isGeneralAdmin()) {
+            $target = $this->userModel->findById($targetUserId);
+            if ($target && !in_array((int)$target['id_ro'], [self::ROLE_RESIDENT, self::ROLE_GUARD], true)) {
+                Response::error('Solo el Administrador General puede editar o eliminar cuentas de Administrador.', 403);
+            }
+        }
     }
 
     /**
@@ -56,8 +62,8 @@ class UserController extends BaseController {
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
             $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
-            if (!$this->isGeneralAdmin() && $requestedRole !== 'RESIDENTE') {
-                Response::error('Solo el Administrador General puede crear usuarios con rol distinto a Residente.', 403);
+            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'GUARDIA'], true)) {
+                Response::error('Solo puedes registrar usuarios con rol Residente o Guardia.', 403);
             }
             $idSe = $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? null));
 
@@ -74,8 +80,8 @@ class UserController extends BaseController {
         } elseif ($method === 'PUT' || $method === 'PATCH') {
             $input = $this->getJsonInput();
             $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
-            if (!$this->isGeneralAdmin() && $requestedRole !== 'RESIDENTE') {
-                Response::error('Solo el Administrador General puede asignar roles distintos a Residente.', 403);
+            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'GUARDIA'], true)) {
+                Response::error('Solo puedes asignar rol de Residente o Guardia.', 403);
             }
             $userId = (int)($input['id'] ?? $this->getQueryInt('id', 0));
             if ($userId <= 0) {

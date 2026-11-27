@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/VisitModel.php';
+require_once __DIR__ . '/../models/UserModel.php';
 
 class VisitController extends BaseController {
     private VisitModel $visitModel;
@@ -30,9 +31,21 @@ class VisitController extends BaseController {
             }
             $input = $this->getJsonInput();
             if ($this->isResident()) {
-                // El residente siempre invita a su nombre y en su comunidad
-                $input['residentId'] = $this->authUserId();
-                $input['communityId'] = $this->resolveCommunityId();
+                // El residente siempre invita a su nombre y en su comunidad, validando cuotas/licencia en BD
+                $residentId = $this->authUserId();
+                $communityId = $this->resolveCommunityId();
+                $userModel = new UserModel();
+                $userRow = $userModel->findById($residentId);
+                if (!$userRow) {
+                    Response::error('Usuario no encontrado o inactivo.', 404);
+                }
+                $membership = $userModel->getMembershipDetails($residentId, $communityId, $userRow);
+                if ($membership['status'] !== 'ACTIVE' || !$membership['canInviteVisitors']) {
+                    $reason = $membership['suspensionReason'] ?? 'Tu cuenta está suspendida o vencida y no puede generar invitaciones QR.';
+                    Response::error($reason, 403);
+                }
+                $input['residentId'] = $residentId;
+                $input['communityId'] = $communityId;
             } else {
                 $input['communityId'] = $this->resolveCommunityId(isset($input['communityId']) ? (int)$input['communityId'] : null);
                 $input['residentId'] = (int)($input['residentId'] ?? 0) ?: $this->authUserId();

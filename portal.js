@@ -666,7 +666,7 @@
               </div>
 
               <!-- ESTADO DE CUENTA Y CUOTAS DE MANTENIMIENTO DEL RESIDENTE -->
-              <div class="p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 space-y-3">
+              <div id="det-finance-card" class="p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 space-y-3">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-emerald-600 text-lg">receipt_long</span>
@@ -971,9 +971,11 @@
     const propGrid = document.getElementById('det-property-license-grid');
     const genAdminCard = document.getElementById('det-general-admin-card');
     const licBanner = document.getElementById('license-status-banner');
+    const finCard = document.getElementById('det-finance-card');
     if (propGrid) propGrid.classList.toggle('hidden', isGeneralAdmin);
     if (genAdminCard) genAdminCard.classList.toggle('hidden', !isGeneralAdmin);
     if (licBanner) licBanner.classList.toggle('hidden', isGeneralAdmin);
+    if (finCard) finCard.classList.toggle('hidden', isGeneralAdmin);
 
     if (!isGeneralAdmin) {
       document.getElementById('det-community-name').textContent = communityName;
@@ -997,8 +999,10 @@
     // Refresh Invitations list
     refreshInvitationsList(membership);
 
-    // Cargar Estado de Cuenta y Cuotas del Residente
-    loadResidentFinanceDetails(user);
+    // Cargar Estado de Cuenta y Cuotas del Residente (no aplica para Admin General)
+    if (!isGeneralAdmin) {
+      loadResidentFinanceDetails(user);
+    }
 
     backdrop.classList.remove('hidden');
     setTimeout(() => {
