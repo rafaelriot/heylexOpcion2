@@ -804,7 +804,10 @@ const HeylexAPI = (function () {
           throw authErr;
         } else {
           const err = await res.json().catch(() => ({}));
-          const srvErr = new Error(err.error || `Error del servidor (${res.status}) al iniciar sesión.`);
+          const detail = err.details && (err.details.detail || err.details.location)
+            ? ` (${[err.details.location, err.details.detail].filter(Boolean).join(' — ')})`
+            : '';
+          const srvErr = new Error((err.error || `Error del servidor (${res.status}) al iniciar sesión.`) + detail);
           srvErr.code = 'SERVER_ERROR';
           throw srvErr;
         }
