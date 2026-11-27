@@ -335,10 +335,19 @@
 
             <!-- Formulario Sencillo de Canje de Código -->
             <form id="heylex-redeem-form" class="space-y-3 hidden">
-              <div>
-                <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Código de Invitación *</label>
-                <input type="text" id="redeem-code" required placeholder="Ej. INV-IB8LL3"
-                  class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm font-mono uppercase outline-none">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Fraccionamiento *</label>
+                  <select id="redeem-community" required
+                    class="w-full h-11 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm font-semibold text-primary outline-none">
+                    <option value="">Cargando fraccionamientos...</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Código de Invitación *</label>
+                  <input type="text" id="redeem-code" required placeholder="Ej. INV-IB8LL3"
+                    class="w-full h-11 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm font-mono uppercase outline-none">
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -774,10 +783,20 @@
     const errAlert = document.getElementById('login-error-alert');
 
     if (showRedeemBtn && redeemForm) {
-      showRedeemBtn.addEventListener('click', () => {
+      showRedeemBtn.addEventListener('click', async () => {
         errAlert?.classList.add('hidden');
         loginForm.classList.add('hidden');
         redeemForm.classList.remove('hidden');
+        const sel = document.getElementById('redeem-community');
+        if (sel && sel.options.length <= 1) {
+          try {
+            const list = await window.HeylexAPI.getPublicCommunities();
+            sel.innerHTML = '<option value="">Selecciona tu fraccionamiento...</option>' +
+              list.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+          } catch (e) {
+            sel.innerHTML = '<option value="">No se pudieron cargar los fraccionamientos</option>';
+          }
+        }
       });
     }
     if (showLoginBtn && redeemForm) {
@@ -1837,6 +1856,7 @@
     const submitBtn = document.getElementById('redeem-submit-btn');
 
     const payload = {
+      communityId: Number(document.getElementById('redeem-community')?.value || 0),
       code: (document.getElementById('redeem-code')?.value || '').trim().toUpperCase(),
       firstName: (document.getElementById('redeem-first-name')?.value || '').trim(),
       lastName: (document.getElementById('redeem-last-name')?.value || '').trim(),

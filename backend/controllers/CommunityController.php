@@ -13,6 +13,23 @@ class CommunityController extends BaseController {
     }
 
     /**
+     * Endpoint público /public_communities: GET catálogo básico (id y nombre) de fraccionamientos activos
+     */
+    public function publicList(): void {
+        $this->requireMethod('GET');
+        $pdo = Database::getConnection();
+        if (!$pdo) {
+            Response::error('Base de datos no disponible.', 503);
+        }
+        $stmt = $pdo->query("SELECT id_se AS id, nombre_se AS name FROM servicios WHERE activo_se = 'y' ORDER BY nombre_se ASC");
+        $rows = array_map(fn(array $r) => [
+            'id' => (int)$r['id'],
+            'name' => $r['name']
+        ], $stmt->fetchAll());
+        Response::success(['communities' => $rows]);
+    }
+
+    /**
      * Endpoint /community_info: GET datos generales de la comunidad
      */
     public function info(): void {

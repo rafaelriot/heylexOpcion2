@@ -113,7 +113,15 @@ class EnrollmentCodeModel extends BaseModel {
                 throw new RuntimeException('Ya existe una cuenta registrada con ese correo electrónico.', 409);
             }
 
-            $idSe = (int)$inv['id_se'];
+            $invIdSe = (int)$inv['id_se'];
+            $requestedIdSe = (int)($data['communityId'] ?? 0);
+            if ($requestedIdSe > 0 && $invIdSe > 0 && $invIdSe !== $requestedIdSe) {
+                throw new InvalidArgumentException('El código de invitación no pertenece al fraccionamiento seleccionado.');
+            }
+            $idSe = $invIdSe > 0 ? $invIdSe : $requestedIdSe;
+            if ($idSe <= 0) {
+                throw new InvalidArgumentException('Selecciona el fraccionamiento al que perteneces.');
+            }
             LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe);
             $isAdminCode = strtolower((string)$inv['tipo_inv']) === 'administrador';
             $roleId = $isAdminCode ? 4 : 5;

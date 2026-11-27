@@ -1027,6 +1027,22 @@ const HeylexAPI = (function () {
      * SERVICIOS DE ADMINISTRACIÓN MULTITENANT & CONTROL DE MOROSIDAD
      * ======================================================================= */
 
+    async getPublicCommunities() {
+      try {
+        const resp = await fetch('backend/api.php?action=public_communities');
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.ok && Array.isArray(data.communities)) {
+            return data.communities;
+          }
+        }
+      } catch (e) {}
+      if (USE_MOCK) {
+        return getStoredCommunities().map(c => ({ id: resolveServiceId(c.id), name: c.name }));
+      }
+      return [];
+    },
+
     // 7. Fraccionamientos asignados al Administrador (GET backend/api.php?action=communities)
     async getAdminCommunities() {
       const session = getStoredSession();

@@ -42,6 +42,7 @@ class Router {
         $this->routes = [
             'status'                 => [AuthController::class, 'status', self::PUBLIC],
             'login'                  => [AuthController::class, 'login', self::PUBLIC],
+            'public_communities'     => [CommunityController::class, 'publicList', self::PUBLIC],
             'redeem_code'            => [EnrollmentController::class, 'redeem', self::PUBLIC],
 
             'residents'              => [ResidentController::class, 'list', $admin],
