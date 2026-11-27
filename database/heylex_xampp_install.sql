@@ -83,19 +83,37 @@ CREATE TABLE `appcomunidades` (
   KEY `idx_com_licencia` (`id_li`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Datos de comunidad y cuenta bancaria SPEI';
 
+CREATE TABLE `appplanes` (
+  `id_plan` int(10) UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Plan SaaS',
+  `codigo_plan` varchar(40) NOT NULL,
+  `nombre_plan` varchar(100) NOT NULL,
+  `descripcion_plan` varchar(255) NOT NULL DEFAULT '',
+  `max_activaciones_plan` int(10) UNSIGNED NOT NULL DEFAULT 50 COMMENT 'Límite fijo de residentes activos por licencia',
+  `duracion_meses_plan` int(10) UNSIGNED NOT NULL DEFAULT 12,
+  `precio_plan` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `activo_plan` enum('y','n') NOT NULL DEFAULT 'y',
+  `idalta_plan` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `fechaalta_plan` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `idmodif_plan` int(10) UNSIGNED DEFAULT NULL,
+  `fechamodif_plan` datetime DEFAULT NULL,
+  PRIMARY KEY (`id_plan`),
+  UNIQUE KEY `uk_plan_codigo` (`codigo_plan`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Catálogo maestro de planes SaaS HEYLEX';
+
 CREATE TABLE `applicencias` (
   `id_lic` double UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Licencia',
   `id_cl` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Cliente',
-  `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio',
-  `tipo_lic` varchar(100) NOT NULL DEFAULT 'trial' COMMENT 'Nombre del plan mostrado al residente',
+  `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Servicio asignado (1:1)',
+  `id_plan` int(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'ID Plan del catálogo (appplanes)',
+  `tipo_lic` varchar(100) NOT NULL DEFAULT 'Plan Residencial Pro' COMMENT 'Nombre del plan heredado de appplanes',
   `clave_lic` varchar(255) NOT NULL,
   `validarchecksum_lic` enum('y','n') NOT NULL DEFAULT 'y',
   `fechacreacion_lic` date DEFAULT NULL,
   `fechaactivacion_lic` date DEFAULT NULL,
   `fechavencimiento_lic` date DEFAULT NULL,
-  `estado_lic` enum('activo','inactivo','expirado') NOT NULL DEFAULT 'activo',
-  `maximasactivaciones_lic` int(10) UNSIGNED NOT NULL DEFAULT 0,
-  `activacionesactuales_lic` int(10) UNSIGNED NOT NULL DEFAULT 0,
+  `estado_lic` enum('activo','inactivo','expirado') NOT NULL DEFAULT 'inactivo',
+  `maximasactivaciones_lic` int(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Cupo fijo de residentes heredado del plan',
+  `activacionesactuales_lic` int(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Residentes activos sincronizados',
   `activo_lic` enum('y','n') NOT NULL DEFAULT 'y',
   `idalta_lic` double UNSIGNED NOT NULL DEFAULT 0,
   `fechaalta_lic` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -103,8 +121,9 @@ CREATE TABLE `applicencias` (
   `fechamodif_lic` datetime DEFAULT NULL,
   PRIMARY KEY (`id_lic`),
   UNIQUE KEY `uk_licencia_clave` (`clave_lic`),
-  KEY `idx_lic_servicio` (`id_se`, `activo_lic`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Licencias de la plataforma por comunidad';
+  KEY `idx_lic_servicio` (`id_se`, `activo_lic`),
+  KEY `idx_lic_plan` (`id_plan`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Licencias de la plataforma ligadas a un Plan y exclusivas 1:1 por comunidad';
 
 -- ==============================================================================
 -- 2. USUARIOS Y ASIGNACIÓN A COMUNIDADES
@@ -367,8 +386,14 @@ INSERT INTO `appcomunidades` (`id_com`, `id_li`, `codigo_li`, `nombre_com`, `des
 (1, 0, '',                             'Torre Altavista Condominios',   'Torre de condominios residenciales', 'Paseo Tabasco 1203, Villahermosa, Tabasco',  'condominio',      'Santander México', 'Condominio Altavista A.C.',     '014 790 00987654321 2', '529931234567'),
 (2, 1, 'KD7XM-4Z8PQ-TN6KY-R3V2A-9F4C', 'Residencial Cumbres Del Ángel', 'Fraccionamiento Residencial Privado', 'Av. Universidad 402, Villahermosa, Tabasco', 'fraccionamiento', 'BBVA México',      'Fraccionamiento Cumbres A.C.', '012 790 00123456789 4', '529933784115');
 
-INSERT INTO `applicencias` (`id_lic`, `id_cl`, `id_se`, `tipo_lic`, `clave_lic`, `fechacreacion_lic`, `fechaactivacion_lic`, `fechavencimiento_lic`, `estado_lic`, `maximasactivaciones_lic`, `activacionesactuales_lic`, `activo_lic`) VALUES
-(1, 2, 2, 'Plan Premium Residencial 2026', 'KD7XM-4Z8PQ-TN6KY-R3V2A-9F4C', '2026-04-20', '2026-04-20', '2026-12-31', 'activo', 200, 92, 'y');
+INSERT INTO `appplanes` (`id_plan`, `codigo_plan`, `nombre_plan`, `descripcion_plan`, `max_activaciones_plan`, `duracion_meses_plan`, `precio_plan`, `activo_plan`) VALUES
+(1, 'PILOTO',     'Plan Piloto / Evaluación', 'Ideal para pruebas operativas de caseta y portal hasta 15 residentes.', 15,  1,    0.00, 'y'),
+(2, 'BASICO',     'Plan Residencial Básico',  'Fraccionamientos y privadas pequeñas hasta 50 residentes activos.',     50, 12, 1990.00, 'y'),
+(3, 'PRO',        'Plan Residencial Pro',     'Residenciales y condominios medianos hasta 200 residentes activos.',   200, 12, 3990.00, 'y'),
+(4, 'ENTERPRISE', 'Plan Enterprise / Macro',  'Desarrollos grandes y corporativos hasta 500 residentes activos.',     500, 12, 7490.00, 'y');
+
+INSERT INTO `applicencias` (`id_lic`, `id_cl`, `id_se`, `id_plan`, `tipo_lic`, `clave_lic`, `fechacreacion_lic`, `fechaactivacion_lic`, `fechavencimiento_lic`, `estado_lic`, `maximasactivaciones_lic`, `activacionesactuales_lic`, `activo_lic`) VALUES
+(1, 2, 2, 3, 'Plan Residencial Pro', 'KD7XM-4Z8PQ-TN6KY-R3V2A-9F4C', '2026-04-20', '2026-04-20', '2026-12-31', 'activo', 200, 4, 'y');
 
 -- Usuarios: admin (1652), guardia (721) y 4 residentes (1665-1668)
 INSERT INTO `usuarios` (`id_u`, `id_ro`, `id_eu`, `email_u`, `pasword_u`, `tokenqr_u`, `qractivo_u`, `nombre_u`, `apaterno_u`, `amaterno_u`, `sexo_u`, `telefonomovil_u`, `colonia_u`, `calle_u`, `numero_u`, `numerointerior_u`, `activo_u`) VALUES

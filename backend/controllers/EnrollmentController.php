@@ -6,39 +6,78 @@ require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/EnrollmentCodeModel.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../models/CommunityModel.php';
+require_once __DIR__ . '/../models/LicenseModel.php';
 require_once __DIR__ . '/../utils/JWT.php';
 
 class EnrollmentController extends BaseController {
     private EnrollmentCodeModel $enrollmentModel;
+    private LicenseModel $licenseModel;
 
     public function __construct() {
         $this->enrollmentModel = new EnrollmentCodeModel();
+        $this->licenseModel = new LicenseModel();
+    }
+
+    private function parseRequestedSe(mixed $rawComm): ?int {
+        if ($rawComm === 'com_001') {
+            return 2;
+        }
+        if ($rawComm === 'com_002') {
+            return 1;
+        }
+        if (is_numeric($rawComm) && (int)$rawComm > 0) {
+            return (int)$rawComm;
+        }
+        return null;
     }
 
     /**
-     * Endpoint /enrollment_codes: GET lista códigos, POST genera nuevo código
+     * Endpoint /enrollment_codes:
+     * - GET lista códigos del fraccionamiento + resumen de cupo del Plan.
+     * - POST genera nuevo código:
+     *     * Admin General: puede crear INV- (residente) o ADM- (administrador) en cualquier fraccionamiento.
+     *     * Admin Local: solo puede crear INV- (residente) en su fraccionamiento con licencia activa y dentro del cupo.
      */
     public function codes(): void {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
         if ($method === 'GET') {
-            $id_se = $this->resolveCommunityId($this->requestedCommunityId());
+            $rawSe = $_GET['id_se'] ?? $_GET['communityId'] ?? null;
+            $id_se = $this->resolveCommunityId($this->parseRequestedSe($rawSe));
             $codes = $this->enrollmentModel->getCodes(50, $id_se);
-            Response::success(['codes' => $codes]);
+            $licenseSummary = $this->licenseModel->getCommunityLicenseStatus($id_se);
+            Response::success([
+                'codes' => $codes,
+                'licenseSummary' => $licenseSummary
+            ]);
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
-            $id_se = $this->resolveCommunityId(isset($input['communityId']) ? (int)$input['communityId'] : null);
-            // El creador es siempre el administrador autenticado
+            $id_se = $this->resolveCommunityId($this->parseRequestedSe($input['communityId'] ?? $input['id_se'] ?? null));
             $id_uc = $this->authUserId();
-            $type = (string)($input['type'] ?? 'residente');
+            $type = strtolower(trim((string)($input['type'] ?? 'residente')));
+
             if (!in_array($type, ['residente', 'administrador'], true)) {
                 Response::error('Tipo de código inválido.', 400);
             }
+
+            if (!$this->isGeneralAdmin() && $type !== 'residente') {
+                Response::error('Solo el Administrador General puede generar códigos de invitación para Administradores (ADM-).', 403);
+            }
+
             $maxUses = max(1, min(500, (int)($input['maxUses'] ?? 10)));
             $days = max(1, min(365, (int)($input['days'] ?? 30)));
 
-            $res = $this->enrollmentModel->createCode($id_se, $id_uc, $type, $maxUses, $days);
-            Response::success($res, 'Código de enrolamiento generado');
+            try {
+                $res = $this->enrollmentModel->createCode($id_se, $id_uc, $type, $maxUses, $days);
+            } catch (InvalidArgumentException $e) {
+                Response::error($e->getMessage(), 400);
+            } catch (RuntimeException $e) {
+                $code = $e->getCode() === 409 ? 409 : 400;
+                Response::error($e->getMessage(), $code);
+            }
+
+            $res['licenseSummary'] = $this->licenseModel->getCommunityLicenseStatus($id_se);
+            Response::success($res, 'Código de invitación generado correctamente.');
         } else {
             Response::error('Method Not Allowed', 405);
         }
@@ -67,6 +106,7 @@ class EnrollmentController extends BaseController {
         $communityModel = new CommunityModel();
         $communityData = $communityModel->getCommunity($idSe);
         $membership = $userModel->getMembershipDetails((int)$user['id_u'], $idSe, $user);
+        $communityLicense = $this->licenseModel->getCommunityLicenseStatus($idSe);
 
         $unitDisplay = trim("{$user['calle_u']} {$user['numero_u']}") ?: 'Sin unidad';
         $roleLabel = ((int)$user['id_ro'] === self::ROLE_ADMIN) ? 'ADMINISTRADOR' : 'RESIDENTE';
@@ -97,6 +137,7 @@ class EnrollmentController extends BaseController {
                     'zone' => $user['colonia_u'] ?: 'General',
                     'unit' => $unitDisplay
                 ],
+                'communityLicense' => $communityLicense,
                 'membership' => $membership
             ]
         ], '¡Cuenta creada exitosamente! Bienvenido a HEYLEX.');

@@ -18,9 +18,37 @@ class EnrollmentCodeModel extends BaseModel {
     }
 
     /**
-     * Genera un nuevo código de enrolamiento
+     * Genera un nuevo código de invitación/enrolamiento validando licencia y cupo del Plan.
+     * - Para `residente` (INV-): exige licencia activa/vigente y que maxUses no supere los cupos libres del Plan.
+     * - Para `administrador` (ADM-): permitido incluso antes de activar la licencia (para que el Admin entre a activarla).
      */
     public function createCode(int $id_se, int $id_uc, string $type = 'residente', int $maxUses = 10, int $days = 30): array {
+        $this->requireConnection();
+        $type = strtolower(trim($type));
+
+        if ($type === 'residente') {
+            $licenseModel = new LicenseModel();
+            $licStatus = $licenseModel->getCommunityLicenseStatus($id_se);
+            if (!$licStatus['isActive']) {
+                throw new InvalidArgumentException(
+                    'El fraccionamiento no tiene una licencia activa/vigente. Activa la licencia primero para generar códigos de invitación para residentes.'
+                );
+            }
+            $available = (int)$licStatus['availableActivations'];
+            $maxCap = (int)$licStatus['maxActivations'];
+            $used = (int)$licStatus['currentActivations'];
+            if ($available <= 0) {
+                throw new InvalidArgumentException(
+                    "El plan \"{$licStatus['plan']}\" alcanzó su límite fijo de {$maxCap} residentes ({$used}/{$maxCap}). Actualiza el plan para emitir nuevos códigos."
+                );
+            }
+            if ($maxUses > $available) {
+                throw new InvalidArgumentException(
+                    "Los usos solicitados ({$maxUses}) exceden el cupo disponible en el plan \"{$licStatus['plan']}\" ({$available} disponibles de {$maxCap}). Reduce el número de usos a {$available} o menos."
+                );
+            }
+        }
+
         $prefix = ($type === 'administrador') ? 'ADM-' : 'INV-';
         $codeStr = $prefix . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
         $expiresAt = date('Y-m-d H:i:s', strtotime("+{$days} days"));
@@ -73,6 +101,7 @@ class EnrollmentCodeModel extends BaseModel {
         $phone = trim((string)($data['phone'] ?? ''));
         $addressLine = trim((string)($data['address'] ?? ''));
 
+        PlanModel::ensureSchema($this->pdo);
         $this->pdo->beginTransaction();
         try {
             $stmtInv = $this->pdo->prepare("
@@ -122,9 +151,9 @@ class EnrollmentCodeModel extends BaseModel {
             if ($idSe <= 0) {
                 throw new InvalidArgumentException('Selecciona el fraccionamiento al que perteneces.');
             }
-            LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe);
             $isAdminCode = strtolower((string)$inv['tipo_inv']) === 'administrador';
             $roleId = $isAdminCode ? 4 : 5;
+            LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, $roleId);
             $qrPrefix = $isAdminCode ? 'HLX-ADM-' : 'HLX-RES-';
             $tokenQr = $qrPrefix . strtoupper(bin2hex(random_bytes(4)));
             $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
@@ -159,6 +188,8 @@ class EnrollmentCodeModel extends BaseModel {
             $newStatus = ($maxUses > 0 && $newUsed >= $maxUses) ? 'inactivo' : 'activo';
             $this->pdo->prepare("UPDATE appinvitaciones SET usosactuales_inv = ?, estado_inv = ? WHERE id_inv = ?")
                 ->execute([$newUsed, $newStatus, (int)$inv['id_inv']]);
+
+            LicenseModel::syncCommunityActivations($this->pdo, $idSe);
 
             $this->pdo->commit();
 

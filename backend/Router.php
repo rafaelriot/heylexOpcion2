@@ -17,6 +17,7 @@ require_once __DIR__ . '/controllers/AmenidadController.php';
 require_once __DIR__ . '/controllers/GuardController.php';
 require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/LicenseController.php';
+require_once __DIR__ . '/controllers/PlanController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -55,7 +56,7 @@ class Router {
             'invitations'            => [VisitController::class, 'invitations', [...$admin, $guard, $resident]],
             'all_visits'             => [VisitController::class, 'allVisits', [...$admin, $guard]],
 
-            'enrollment_codes'       => [EnrollmentController::class, 'codes', [BaseController::ROLE_ADMIN_GENERAL]],
+            'enrollment_codes'       => [EnrollmentController::class, 'codes', $admin],
 
             // GET: residente (propias) / admin; POST: solo admin (validado en el controlador)
             'cuotas'                 => [FinanceController::class, 'cuotas', [...$admin, $resident]],
@@ -66,6 +67,7 @@ class Router {
             'community_info'         => [CommunityController::class, 'info', self::ANY],
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],
             'communities'            => [CommunityController::class, 'communities', $admin],
+            'plans'                  => [PlanController::class, 'plans', [BaseController::ROLE_ADMIN_GENERAL]],
             'licenses'               => [LicenseController::class, 'licenses', [BaseController::ROLE_ADMIN_GENERAL]],
             'activate_license'       => [LicenseController::class, 'activate', $admin],
             'generate_resident_pass' => [AuthController::class, 'generateResidentPass', self::ANY],

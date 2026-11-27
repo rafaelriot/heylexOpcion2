@@ -125,13 +125,17 @@ if ($admRole === 'ADMINISTRADOR') {
     $otherSe = $ownSe === 2 ? 1 : 2;
     testAssert(apiCall('GET', 'residents', null, $admToken, "&id_se={$ownSe}")['code'] === 200, "Admin local accede a su fraccionamiento (id_se={$ownSe}) -> 200");
     testAssert(apiCall('GET', 'residents', null, $admToken, "&id_se={$otherSe}")['code'] === 403, "Admin local bloqueado en otro fraccionamiento (id_se={$otherSe}) -> 403");
-    testAssert(apiCall('GET', 'licenses', null, $admToken)['code'] === 403, 'Admin local bloqueado en Planes y Licencias -> 403');
-    testAssert(apiCall('GET', 'enrollment_codes', null, $admToken)['code'] === 403, 'Admin local bloqueado en Codigos de Enrolamiento -> 403');
+    testAssert(apiCall('GET', 'licenses', null, $admToken)['code'] === 403, 'Admin local bloqueado en Licencias -> 403');
+    testAssert(apiCall('GET', 'plans', null, $admToken)['code'] === 403, 'Admin local bloqueado en Catalogo de Planes -> 403');
+    testAssert(apiCall('GET', 'enrollment_codes', null, $admToken, "&id_se={$ownSe}")['code'] === 200, "Admin local accede a Codigos de Invitacion de su fraccionamiento -> 200");
+    testAssert(apiCall('GET', 'enrollment_codes', null, $admToken, "&id_se={$otherSe}")['code'] === 403, "Admin local bloqueado en Codigos de otro fraccionamiento -> 403");
 }
 
+testAssert(apiCall('GET', 'plans', null, $genToken)['code'] === 200 && count(apiCall('GET', 'plans', null, $genToken)['data']['plans'] ?? []) >= 1, 'Admin General accede al Catalogo de Planes -> 200');
 testAssert(apiCall('GET', 'licenses', null, $genToken)['code'] === 200, 'Admin General accede a Planes y Licencias -> 200');
-testAssert(apiCall('GET', 'enrollment_codes', null, $genToken, '&id_se=2')['code'] === 200, 'Admin General accede a Codigos de Enrolamiento -> 200');
+testAssert(apiCall('GET', 'enrollment_codes', null, $genToken, '&id_se=2')['code'] === 200, 'Admin General accede a Codigos de Invitacion -> 200');
 testAssert(apiCall('GET', 'guard_visits', null, $grdToken)['code'] === 200, 'Guardia consulta visitas del dia -> 200');
+testAssert(apiCall('GET', 'plans', null, $grdToken)['code'] === 403, 'Guardia bloqueado en Catalogo de Planes -> 403');
 testAssert(apiCall('GET', 'licenses', null, $grdToken)['code'] === 403, 'Guardia bloqueado en Licencias -> 403');
 
 // -----------------------------------------------------------------------------
@@ -162,47 +166,64 @@ if (!empty($resQr['data']['qrPayload'])) {
 }
 
 // -----------------------------------------------------------------------------
-// 5. PRUEBAS CRUD COMPLETAS (SOLO EN MODO LOCAL, CON LIMPIEZA EN FINALLY)
+// 5. PRUEBAS CRUD COMPLETAS (PLANES, LICENCIAS 1:1, CUPO RESIDENTES, INV/ADM)
 // -----------------------------------------------------------------------------
 if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
-    echo "\n5) Pruebas CRUD completas (Licencias, Usuarios, Enrolamiento) con limpieza automatica\n";
+    echo "\n5) Pruebas CRUD completas (Planes, Licencias 1:1, Cupo Fijo Residentes, INV-/ADM-)\n";
     $origLicId = 0;
+    $baseResidentsInComm2 = 0;
     foreach ($genComms['data']['communities'] ?? [] as $c) {
-        if ((int)($c['serviceId'] ?? 0) === 2) {
+        if ((int)($c['serviceId'] ?? $c['communityId'] ?? 0) === 2) {
             $origLicId = (int)($c['licenseId'] ?? 0);
+            $baseResidentsInComm2 = (int)($c['currentActivations'] ?? 0);
             break;
         }
     }
 
+    $newPlanId = 0;
     $newLicId = 0;
     $createdIds = [];
     try {
-        // 5a. Licencias: nace inactivo -> activate_license 400 -> Admin General marca activo -> activate_license 200
+        // 5a. Catalogo de Planes + Licencia con cupo FIJO heredado del Plan (+1 residente libre)
+        $planCap = $baseResidentsInComm2 + 1;
+        $planCode = 'QA_CAP_' . strtoupper(bin2hex(random_bytes(2)));
+        $planRes = apiCall('POST', 'plans', [
+            'name' => 'Plan QA Cupo Exacto',
+            'code' => $planCode,
+            'maxActivations' => $planCap,
+            'durationMonths' => 6,
+            'price' => 999.00
+        ], $genToken);
+        $newPlanId = (int)($planRes['data']['plan']['id'] ?? 0);
+        testAssert($planRes['code'] === 200 && $newPlanId > 0 && (int)($planRes['data']['plan']['maxActivations'] ?? 0) === $planCap, "Admin General crea Plan QA con cupo fijo ({$planCap} residentes) -> 200");
+
+        // Crear licencia sin planId falla -> 400
+        testAssert(apiCall('POST', 'licenses', ['key' => 'HLX-NOPLAN-01'], $genToken)['code'] === 400, 'Crear licencia sin Plan obligatorio devuelve 400');
+
+        // Crear licencia ligada al Plan (intento de override manual maxActivations=999 debe ignorarse)
         $licKey = 'HLX-QA-' . strtoupper(bin2hex(random_bytes(3)));
-        $licRes = apiCall('POST', 'licenses', ['plan' => 'Plan QA Auto', 'key' => $licKey, 'maxActivations' => 50], $genToken);
+        $licRes = apiCall('POST', 'licenses', ['planId' => $newPlanId, 'key' => $licKey, 'maxActivations' => 999], $genToken);
         $newLicId = (int)($licRes['data']['license']['id'] ?? 0);
-        testAssert($licRes['code'] === 200 && ($licRes['data']['license']['status'] ?? '') === 'inactivo', 'Nueva licencia creada por Admin General nace inactivo');
+        testAssert($licRes['code'] === 200 && ($licRes['data']['license']['status'] ?? '') === 'inactivo', 'Nueva licencia ligada al Plan nace inactivo');
+        testAssert((int)($licRes['data']['license']['maxActivations'] ?? 0) === $planCap, "Licencia hereda cupo FIJO del Plan ({$planCap}) ignorando override manual");
         testAssert(apiCall('POST', 'activate_license', ['code' => $licKey, 'communityId' => 2], $admToken)['code'] === 400, 'activate_license rechaza licencia inactiva (400)');
 
-        $licAct = apiCall('PUT', 'licenses', ['id' => $newLicId, 'plan' => 'Plan QA Auto', 'key' => $licKey, 'status' => 'activo', 'maxActivations' => 50], $genToken);
+        // Activar tras pago -> activar en comunidad 2 -> 200; intentar activar la misma clave en comunidad 1 -> 409
+        $licAct = apiCall('PUT', 'licenses', ['id' => $newLicId, 'planId' => $newPlanId, 'key' => $licKey, 'status' => 'activo'], $genToken);
         testAssert($licAct['code'] === 200, 'Admin General activa licencia tras pago (activo)');
         $actOk = apiCall('POST', 'activate_license', ['code' => $licKey, 'communityId' => 2], $admToken);
         testAssert($actOk['code'] === 200 && ($actOk['data']['communityLicense']['isActive'] ?? false) === true, 'Admin local activa licencia pagada con codigo -> 200');
 
-        // 5b. Usuarios: Admin local CRUD de Residente y Guardia, bloqueado en Administrador
-        $ts = time();
-        $cRes = apiCall('POST', 'users', [
-            'role' => 'RESIDENTE', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'Residente',
-            'email' => "qa_res_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-        ], $admToken);
-        testAssert($cRes['code'] === 200, 'Admin local crea RESIDENTE -> 200');
-        if (!empty($cRes['data']['user']['id'])) $createdIds[] = (int)$cRes['data']['user']['id'];
+        $actDup = apiCall('POST', 'activate_license', ['code' => $licKey, 'communityId' => 1], $genToken);
+        testAssert($actDup['code'] === 409, 'Exclusividad 1:1 bloquea activar misma clave en otro fraccionamiento -> 409');
 
+        // 5b. Solo Residentes consumen cupo: Guardia NO consume, Residente SI consume y topa en planCap
+        $ts = time();
         $cGrd = apiCall('POST', 'users', [
             'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'Guardia',
             'email' => "qa_grd_{$ts}@heylex.mx", 'password' => 'Pass1234!'
         ], $admToken);
-        testAssert($cGrd['code'] === 200, 'Admin local crea GUARDIA -> 200');
+        testAssert($cGrd['code'] === 200, 'Admin local crea GUARDIA (no consume cupo de residentes) -> 200');
         $grdId = (int)($cGrd['data']['user']['id'] ?? 0);
         if ($grdId > 0) $createdIds[] = $grdId;
 
@@ -212,16 +233,51 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         ], $admToken);
         testAssert($eGrd['code'] === 200, 'Admin local edita GUARDIA -> 200');
 
+        // Crear el 1 residente que llena el cupo exacto (planCap / planCap)
+        $cRes1 = apiCall('POST', 'users', [
+            'role' => 'RESIDENTE', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'ResidenteUno',
+            'email' => "qa_res1_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken);
+        testAssert($cRes1['code'] === 200, 'Admin local crea RESIDENTE ocupando ultimo cupo del Plan -> 200');
+        $res1Id = (int)($cRes1['data']['user']['id'] ?? 0);
+        if ($res1Id > 0) $createdIds[] = $res1Id;
+
+        // Intentar crear 2do residente con cupo lleno -> 400
+        $cResFull = apiCall('POST', 'users', [
+            'role' => 'RESIDENTE', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'Excedente',
+            'email' => "qa_res2_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken);
+        testAssert($cResFull['code'] === 400, 'Plan al 100% bloquea alta de nuevo RESIDENTE -> 400');
+
+        // Guardia adicional con cupo de residentes al 100% SI pasa (solo residentes consumen cupo)
+        $cGrd2 = apiCall('POST', 'users', [
+            'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'GuardiaDos',
+            'email' => "qa_grd2_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken);
+        testAssert($cGrd2['code'] === 200, 'GUARDIA adicional permitido aun con cupo de residentes lleno -> 200');
+        if (!empty($cGrd2['data']['user']['id'])) $createdIds[] = (int)$cGrd2['data']['user']['id'];
+
+        // Admin local no puede crear/eliminar Administradores
         testAssert(apiCall('POST', 'users', [
             'role' => 'ADMINISTRADOR', 'communityId' => 2, 'firstName' => 'No', 'lastName' => 'Permitido',
             'email' => "qa_no_{$ts}@heylex.mx", 'password' => 'Pass1234!'
         ], $admToken)['code'] === 403, 'Admin local bloqueado al crear ADMINISTRADOR -> 403');
         testAssert(apiCall('DELETE', 'users', ['id' => 1652], $admToken, '&id=1652')['code'] === 403, 'Admin local bloqueado al eliminar ADMINISTRADOR -> 403');
 
-        // 5c. Codigo de enrolamiento con validacion de fraccionamiento
-        $enr = apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 1, 'days' => 7], $genToken);
+        // Con cupo lleno (0 disponibles), generar codigo INV- debe fallar -> 400
+        testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 1, 'days' => 7], $admToken)['code'] === 400, 'Generar codigo INV- con 0 cupos libres devuelve 400');
+
+        // Eliminar res1Id libera 1 cupo inmediatamente
+        $delRes1 = apiCall('DELETE', 'users', ['id' => $res1Id], $admToken, "&id={$res1Id}");
+        testAssert($delRes1['code'] === 200, 'Eliminar RESIDENTE libera 1 cupo en la licencia -> 200');
+
+        // 5c. Codigos de Invitacion (Admin Local crea INV- dentro de cupo, bloqueado en ADM- y exceso)
+        testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'administrador', 'maxUses' => 1, 'days' => 7], $admToken)['code'] === 403, 'Admin local bloqueado al generar codigo ADM- -> 403');
+        testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 5, 'days' => 7], $admToken)['code'] === 400, 'Codigo INV- que excede cupo libre (5 > 1) devuelve 400');
+
+        $enr = apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 1, 'days' => 7], $admToken);
         $enrCode = (string)($enr['data']['code'] ?? '');
-        testAssert($enr['code'] === 200 && $enrCode !== '', 'Admin General genera codigo de enrolamiento -> 200');
+        testAssert($enr['code'] === 200 && str_starts_with($enrCode, 'INV-'), 'Admin local genera codigo INV- dentro del cupo libre -> 200');
         if ($enrCode !== '') {
             $badRedeem = apiCall('POST', 'redeem_code', [
                 'communityId' => 1, 'code' => $enrCode, 'firstName' => 'QA', 'lastName' => 'WrongComm',
@@ -236,15 +292,34 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
             testAssert($okRedeem['code'] === 200 && !empty($okRedeem['data']['token']), 'redeem_code exitoso con fraccionamiento correcto -> 200');
             if (!empty($okRedeem['data']['user']['id'])) $createdIds[] = (int)$okRedeem['data']['user']['id'];
         }
-    } finally {
-        if ($origLicId > 0) {
-            apiCall('PUT', 'communities', ['id' => 2, 'licenseId' => $origLicId], $genToken);
+
+        // Admin General crea codigo ADM- (no consume cupo de residentes, funciona aun al 100% de residentes)
+        $admEnr = apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'administrador', 'maxUses' => 1, 'days' => 7], $genToken);
+        $admCode = (string)($admEnr['data']['code'] ?? '');
+        testAssert($admEnr['code'] === 200 && str_starts_with($admCode, 'ADM-'), 'Admin General genera codigo ADM- -> 200');
+        if ($admCode !== '') {
+            $admRedeem = apiCall('POST', 'redeem_code', [
+                'communityId' => 2, 'code' => $admCode, 'firstName' => 'QA', 'lastName' => 'AdminNuevo',
+                'email' => "qa_adm_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+            ]);
+            testAssert(
+                $admRedeem['code'] === 200 && ($admRedeem['data']['user']['role'] ?? '') === 'ADMINISTRADOR' && isset($admRedeem['data']['user']['communityLicense']),
+                'Canje de ADM- crea ADMINISTRADOR sin consumir cupo de residentes y devuelve communityLicense -> 200'
+            );
+            if (!empty($admRedeem['data']['user']['id'])) $createdIds[] = (int)$admRedeem['data']['user']['id'];
         }
+    } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);
         }
+        if ($origLicId > 0) {
+            apiCall('PUT', 'communities', ['communityId' => 2, 'licenseId' => $origLicId], $genToken);
+        }
         if ($newLicId > 0) {
             apiCall('DELETE', 'licenses', ['id' => $newLicId], $genToken, '&id=' . $newLicId);
+        }
+        if ($newPlanId > 0) {
+            apiCall('DELETE', 'plans', ['id' => $newPlanId], $genToken, '&id=' . $newPlanId);
         }
     }
 }

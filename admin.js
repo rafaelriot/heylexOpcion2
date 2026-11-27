@@ -27,6 +27,11 @@
   let cuotasSearch = '';
   let pagosSearch = '';
 
+  // Estado de Planes, Licencias y Cupo de Residentes
+  let cachedCommunities = [];
+  let licensesSubView = 'licenses'; // 'licenses' | 'plans'
+  let lastEnrollmentSummary = null;
+
   function isDemoEnvironment() {
     const h = window.location.hostname;
     return h === 'localhost' || h === '127.0.0.1' || new URLSearchParams(window.location.search).get('demo') === '1';
@@ -152,7 +157,8 @@
     const ids = [
       'resident-search-input', 'users-search-input', 'logs-search-input',
       'visits-search-input', 'codes-search-input', 'cuotas-search-input',
-      'pagos-search-input', 'communities-search-input', 'licenses-search-input'
+      'pagos-search-input', 'communities-search-input', 'licenses-search-input',
+      'plans-search-input'
     ];
     ids.forEach((id) => {
       const input = document.getElementById(id);
@@ -256,7 +262,10 @@
 
     if (currentTab === 'users') loadUsersTable();
     else if (currentTab === 'communities') loadCommunitiesTable();
-    else if (currentTab === 'licenses') loadLicensesTable();
+    else if (currentTab === 'licenses') {
+      if (licensesSubView === 'plans') loadPlansTable();
+      else loadLicensesTable();
+    }
     else if (currentTab === 'access_logs') loadAccessLogsTable();
     else if (currentTab === 'visits') loadAllVisitsTable();
     else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
@@ -411,11 +420,31 @@
     const createCodeBtn = document.getElementById('create-enrollment-btn');
     if (createCodeBtn) {
       createCodeBtn.addEventListener('click', async () => {
-        const modalData = await window.HeylexUI.promptEnrollmentCode();
+        const session = window.HeylexAPI.getCurrentSession();
+        const isGeneral = session?.user?.role === 'ADMINISTRADOR_GENERAL';
+        const comm = cachedCommunities.find(c => String(c.id) === String(currentCommunityId)) || null;
+        const summary = lastEnrollmentSummary || (comm ? {
+          plan: comm.licensePlan,
+          maxActivations: comm.maxActivations,
+          currentActivations: comm.currentActivations,
+          availableActivations: comm.availableActivations ?? Math.max(0, (comm.maxActivations || 0) - (comm.currentActivations || 0)),
+          isActive: comm.licenseIsActive ?? (comm.licenseStatus === 'activo')
+        } : null);
+
+        const modalData = await window.HeylexUI.promptEnrollmentCode({
+          allowAdmin: isGeneral,
+          availableSlots: summary ? summary.availableActivations : null,
+          maxActivations: summary ? summary.maxActivations : null,
+          usedActivations: summary ? summary.currentActivations : null,
+          planName: summary?.plan || 'Sin plan asignado',
+          communityName: comm?.name || '',
+          isLicenseActive: summary ? Boolean(summary.isActive) : true
+        });
         if (!modalData) return; // Usuario canceló el modal
 
         try {
           const res = await window.HeylexAPI.createEnrollmentCode({
+            communityId: currentCommunityId,
             type: modalData.type,
             maxUses: modalData.maxUses,
             days: modalData.days
@@ -424,8 +453,8 @@
           await loadEnrollmentCodesTable();
         } catch (e) {
           window.HeylexUI.alert({
-            title: 'Error al Generar Código',
-            message: e.message || 'No se pudo crear la clave de enrolamiento.',
+            title: 'No se pudo Generar el Código',
+            message: e.message || 'No se pudo crear la clave de invitación.',
             type: 'error'
           });
         }
@@ -571,7 +600,30 @@
       btnCreateCommunity.addEventListener('click', () => openCommunityFormModal(null));
     }
 
-    // Planes y Licencias
+    // Planes y Licencias: Switcher entre Licencias Emitidas y Catálogo de Planes
+    const viewLicBtn = document.getElementById('licenses-view-licenses-btn');
+    const viewPlansBtn = document.getElementById('licenses-view-plans-btn');
+    const licSection = document.getElementById('licenses-section-licenses');
+    const plansSection = document.getElementById('licenses-section-plans');
+    if (viewLicBtn && viewPlansBtn) {
+      viewLicBtn.addEventListener('click', () => {
+        licensesSubView = 'licenses';
+        viewLicBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all';
+        viewPlansBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
+        if (licSection) licSection.classList.remove('hidden');
+        if (plansSection) plansSection.classList.add('hidden');
+        loadLicensesTable();
+      });
+      viewPlansBtn.addEventListener('click', () => {
+        licensesSubView = 'plans';
+        viewPlansBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all';
+        viewLicBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
+        if (licSection) licSection.classList.add('hidden');
+        if (plansSection) plansSection.classList.remove('hidden');
+        loadPlansTable();
+      });
+    }
+
     const licSearchEl = document.getElementById('licenses-search-input');
     if (licSearchEl) {
       licSearchEl.addEventListener('input', () => loadLicensesTable());
@@ -579,6 +631,27 @@
     const btnCreateLicense = document.getElementById('btn-open-create-license-modal');
     if (btnCreateLicense) {
       btnCreateLicense.addEventListener('click', () => openLicenseFormModal(null));
+    }
+
+    const plansSearchEl = document.getElementById('plans-search-input');
+    if (plansSearchEl) {
+      plansSearchEl.addEventListener('input', () => loadPlansTable());
+    }
+    const btnCreatePlan = document.getElementById('btn-open-create-plan-modal');
+    if (btnCreatePlan) {
+      btnCreatePlan.addEventListener('click', () => openPlanFormModal(null));
+    }
+
+    const copyKeyBtn = document.getElementById('btn-copy-license-key');
+    if (copyKeyBtn) {
+      copyKeyBtn.addEventListener('click', () => {
+        const keyText = (document.getElementById('banner-plan-key')?.textContent || '').trim();
+        if (!keyText || keyText === '—' || keyText === 'Sin asignar') return;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(keyText);
+          showToast(`Clave de licencia copiada: ${keyText}`);
+        }
+      });
     }
 
     // Logout
@@ -657,12 +730,14 @@
     if (!isGeneral && communities.length > 1) {
       communities = [communities[0]];
     }
+    cachedCommunities = communities;
     const selector = document.getElementById('community-selector');
     selector.innerHTML = '';
 
     if (communities.length === 0) {
       selector.innerHTML = `<option value="">Sin fraccionamientos asignados</option>`;
       selector.disabled = true;
+      renderCommunityPlanBanner();
       return communities;
     }
 
@@ -686,7 +761,66 @@
     selector.classList.toggle('cursor-pointer', !disableSelector);
     selector.title = isGeneral ? 'Cambiar de fraccionamiento' : 'Fraccionamiento asignado a tu cuenta';
 
+    renderCommunityPlanBanner();
     return communities;
+  }
+
+  function renderCommunityPlanBanner() {
+    const banner = document.getElementById('community-plan-banner');
+    if (!banner) return;
+    const comm = cachedCommunities.find(c => String(c.id) === String(currentCommunityId));
+    if (!comm) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+
+    const nameEl = document.getElementById('banner-plan-name');
+    const statusEl = document.getElementById('banner-plan-status');
+    const keyEl = document.getElementById('banner-plan-key');
+    const validEl = document.getElementById('banner-plan-valid-until');
+    const usageEl = document.getElementById('banner-plan-usage-text');
+    const availEl = document.getElementById('banner-plan-available-text');
+    const barEl = document.getElementById('banner-plan-progress-bar');
+
+    const hasLic = Number(comm.licenseId || 0) > 0;
+    const status = (comm.licenseStatus || (hasLic ? 'activo' : 'inactivo')).toLowerCase();
+    const maxAct = Number(comm.maxActivations || 0);
+    const curAct = Number(comm.currentActivations || 0);
+    const avail = Math.max(0, maxAct - curAct);
+    const pct = maxAct > 0 ? Math.min(100, Math.round((curAct / maxAct) * 100)) : 0;
+
+    if (nameEl) nameEl.textContent = hasLic ? (comm.licensePlan || 'Plan Contratado') : 'Sin Licencia Asignada';
+    if (keyEl) keyEl.textContent = hasLic ? (comm.licenseKey || '—') : 'Sin asignar';
+    if (validEl) validEl.textContent = hasLic && comm.licenseValidUntil ? `Vigencia: ${comm.licenseValidUntil}` : 'Vigencia: Pendiente';
+
+    if (statusEl) {
+      if (hasLic && status === 'activo') {
+        statusEl.className = 'px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-lime-100 text-[#3f4a00]';
+        statusEl.textContent = 'Activa';
+      } else if (status === 'expirado') {
+        statusEl.className = 'px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-red-100 text-red-700';
+        statusEl.textContent = 'Expirada';
+      } else {
+        statusEl.className = 'px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-100 text-amber-800';
+        statusEl.textContent = 'Inactiva';
+      }
+    }
+
+    if (usageEl) usageEl.textContent = hasLic ? `${curAct} / ${maxAct} residentes` : `${curAct} residentes`;
+    if (availEl) {
+      availEl.textContent = hasLic
+        ? `${avail} disponibles · Guardias y Admins no consumen cupo`
+        : 'Asigna o activa una licencia de Plan para habilitar cupos';
+    }
+    if (barEl) {
+      barEl.style.width = `${pct}%`;
+      barEl.className = pct >= 100
+        ? 'h-full bg-rose-600 rounded-full transition-all duration-300'
+        : pct >= 85
+          ? 'h-full bg-amber-500 rounded-full transition-all duration-300'
+          : 'h-full bg-emerald-600 rounded-full transition-all duration-300';
+    }
   }
 
   function setNavLinkDisabled(el, disabled) {
@@ -753,9 +887,14 @@
     updateAdminHeaderUser(adminUser);
 
     const isGeneral = adminUser.role === 'ADMINISTRADOR_GENERAL';
+    // Códigos de Invitación: visible para Admin General (INV- y ADM-) y Admin Local (solo INV-)
     const configEnrollItem = document.getElementById('config-item-enrollment');
     if (configEnrollItem) {
-      configEnrollItem.classList.toggle('hidden', !isGeneral);
+      configEnrollItem.classList.remove('hidden');
+    }
+    const adminFilterBtn = document.getElementById('enrollment-filter-admin-btn');
+    if (adminFilterBtn) {
+      adminFilterBtn.classList.toggle('hidden', !isGeneral);
     }
     const configCommItem = document.getElementById('config-item-communities');
     if (configCommItem) {
@@ -827,13 +966,25 @@
 
   async function loadDashboardData() {
     if (!currentCommunityId) return;
+    try {
+      const freshComms = await window.HeylexAPI.getAdminCommunities();
+      const session = window.HeylexAPI.getCurrentSession();
+      const isGeneral = session?.user?.role === 'ADMINISTRADOR_GENERAL';
+      cachedCommunities = (!isGeneral && freshComms.length > 1) ? [freshComms[0]] : freshComms;
+      renderCommunityPlanBanner();
+    } catch (e) {}
+
     const tasks = [loadMetrics(), loadResidentsTable()];
     if (currentTab === 'users') {
       tasks.push(loadUsersTable());
     } else if (currentTab === 'communities') {
       tasks.push(loadCommunitiesTable());
     } else if (currentTab === 'licenses') {
-      tasks.push(loadLicensesTable());
+      tasks.push(licensesSubView === 'plans' ? loadPlansTable() : loadLicensesTable());
+    } else if (currentTab === 'enrollment') {
+      tasks.push(loadEnrollmentCodesTable());
+    } else if (currentTab === 'finance') {
+      tasks.push(loadFinanceModule());
     }
     await Promise.all(tasks);
     if (isDashboardLicenseLocked) {
@@ -1129,20 +1280,48 @@
     }
   }
 
-  // ================= TABLA 4: CÓDIGOS DE ENROLAMIENTO =================
+  // ================= TABLA 4: CÓDIGOS DE INVITACIÓN (ENROLAMIENTO) =================
   async function loadEnrollmentCodesTable() {
     const tbody = document.getElementById('enrollment-table-body');
     const badge = document.getElementById('codes-count-badge');
+    const quotaBanner = document.getElementById('enrollment-quota-banner');
+    const quotaText = document.getElementById('enrollment-quota-text');
+    const quotaPill = document.getElementById('enrollment-quota-pill');
     if (!tbody) return;
     renderTableSkeleton(tbody, 7, 4);
 
     try {
-      const codes = await window.HeylexAPI.getEnrollmentCodes(codesFilter, codesSearch);
+      const resp = await window.HeylexAPI.getEnrollmentCodes(currentCommunityId, codesFilter, codesSearch);
+      const codes = Array.isArray(resp) ? resp : (resp.codes || []);
+      const licSummary = Array.isArray(resp) ? null : (resp.licenseSummary || null);
+      lastEnrollmentSummary = licSummary;
+
+      if (quotaBanner && quotaText && quotaPill) {
+        if (licSummary) {
+          quotaBanner.classList.remove('hidden');
+          if (licSummary.isActive) {
+            quotaBanner.className = 'p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+            quotaText.innerHTML = `<strong>${licSummary.plan || 'Plan Activo'}</strong> · Residentes registrados: <strong>${licSummary.currentActivations} / ${licSummary.maxActivations}</strong> (solo residentes consumen cupo).`;
+            quotaPill.textContent = `${licSummary.availableActivations} disponibles`;
+            quotaPill.className = licSummary.availableActivations > 0
+              ? 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white text-emerald-700 border border-emerald-200 self-start sm:self-auto shrink-0'
+              : 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-rose-100 text-rose-700 border border-rose-200 self-start sm:self-auto shrink-0';
+          } else {
+            quotaBanner.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+            quotaText.innerHTML = `<strong>Licencia inactiva o sin asignar.</strong> Solo el Administrador General puede emitir códigos <strong>ADM-</strong> hasta activar una licencia pagada.`;
+            quotaPill.textContent = 'Sin cupo activo';
+            quotaPill.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 self-start sm:self-auto shrink-0';
+          }
+        } else {
+          quotaBanner.classList.add('hidden');
+        }
+      }
+
       tbody.innerHTML = '';
       if (badge) badge.textContent = `${codes.length} ${codes.length === 1 ? 'código' : 'códigos'}`;
 
       if (codes.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-400">No se encontraron códigos de enrolamiento con ese criterio.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-400">No hay códigos de invitación generados para este fraccionamiento.</td></tr>`;
         return;
       }
 
@@ -1764,13 +1943,19 @@
 
     const selType = existing?.type || 'fraccionamiento';
     const selLicId = Number(existing?.licenseId || 0);
+    const curCommId = Number(existing?.communityId || existing?.serviceId || 0);
     const licenseOptions = [
       `<option value="0">-- Sin licencia asignada --</option>`,
-      ...licenses.map(l => `
-        <option value="${l.id}" ${Number(l.id) === selLicId ? 'selected' : ''}>
-          ${esc(l.plan)} (${esc(l.key)}) · Vence ${esc(l.validUntil || 'N/A')}
-        </option>
-      `)
+      ...licenses.map(l => {
+        const ownedByOther = Number(l.assignedCommunityId || 0) > 0 && Number(l.assignedCommunityId) !== curCommId;
+        const ownerTag = ownedByOther
+          ? ` [En uso por: ${l.assignedCommunityName || 'otro fracc.'}]`
+          : (Number(l.id) === selLicId ? ' [Asignada aquí]' : ' [Disponible]');
+        return `
+        <option value="${l.id}" ${Number(l.id) === selLicId ? 'selected' : ''} ${ownedByOther ? 'disabled' : ''}>
+          ${esc(l.plan)} · ${l.maxActivations} res. (${esc(l.key)}) · Vence ${esc(l.validUntil || 'N/A')}${esc(ownerTag)}
+        </option>`;
+      })
     ].join('');
 
     const formHtml = `
@@ -1889,14 +2074,14 @@
     }
   }
 
-  // Tabla de Planes y Licencias SaaS (Catálogo independiente)
+  // Tabla de Licencias Emitidas (vinculadas 1:1 a fraccionamiento y ligadas a Plan)
   async function loadLicensesTable() {
     const tbody = document.getElementById('licenses-table-body');
     const emptyState = document.getElementById('licenses-empty-state');
     if (!tbody) return;
 
     const searchVal = document.getElementById('licenses-search-input')?.value || '';
-    renderTableSkeleton(tbody, 5, 3);
+    renderTableSkeleton(tbody, 6, 3);
 
     try {
       const licenses = await window.HeylexAPI.getLicenses(searchVal);
@@ -1910,36 +2095,39 @@
 
       const statusBadgeMap = {
         activo: '<span class="px-2 py-0.5 rounded-full bg-lime-100 text-[#3f4a00] text-[10px] font-black uppercase">Activa</span>',
-        inactivo: '<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Inactiva</span>',
+        inactivo: '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black uppercase">Pendiente Pago</span>',
         expirado: '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-black uppercase">Expirada</span>'
       };
 
       licenses.forEach((lic) => {
         const tr = document.createElement('tr');
         tr.className = 'hover:bg-gray-50/80 transition-colors';
-        const maxAct = lic.maxActivations || 100;
+        const maxAct = lic.maxActivations || 0;
         const curAct = lic.currentActivations || 0;
-        const pct = Math.min(100, Math.round((curAct / maxAct) * 100));
-        const assignedText = lic.assignedCount > 0 ? `${lic.assignedCount} fracc.` : 'Disponible';
+        const pct = maxAct > 0 ? Math.min(100, Math.round((curAct / maxAct) * 100)) : 0;
+        const barColor = pct >= 100 ? 'bg-rose-600' : (pct >= 85 ? 'bg-amber-500' : 'bg-primary');
+        const ownerHtml = lic.assignedCommunityName
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 text-primary border border-blue-200 font-bold text-[11px]"><span class="material-symbols-outlined text-xs">location_city</span><span>${lic.assignedCommunityName}</span></span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold uppercase">Disponible</span>`;
 
         tr.innerHTML = `
           <td class="py-3.5 px-4">
             <div class="font-bold text-primary">${lic.plan}</div>
             <div class="text-[11px] font-mono text-gray-500">${lic.key}</div>
           </td>
+          <td class="py-3.5 px-4">${ownerHtml}</td>
           <td class="py-3.5 px-4">
             <div class="font-semibold text-gray-800">${lic.validUntil || 'Sin límite'}</div>
             <div class="text-[10px] text-gray-500">Desde: ${lic.validFrom || '—'}</div>
           </td>
           <td class="py-3.5 px-4">
-            <div class="font-bold text-gray-800">${curAct} / ${maxAct}</div>
+            <div class="font-bold text-gray-800">${curAct} / ${maxAct} <span class="text-[10px] font-normal text-gray-500">res.</span></div>
             <div class="w-24 h-1.5 bg-gray-100 rounded-full overflow-hidden mt-1">
-              <div class="h-full bg-primary rounded-full" style="width:${pct}%"></div>
+              <div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div>
             </div>
           </td>
           <td class="py-3.5 px-4">
             <div class="flex items-center gap-2">${statusBadgeMap[lic.status] || lic.status}</div>
-            <div class="text-[10px] text-gray-500 mt-1">${assignedText}</div>
           </td>
           <td class="py-3.5 px-4 text-center">
             <div class="flex items-center justify-center gap-1.5">
@@ -1961,7 +2149,182 @@
       });
       hydrateMobileTableLabels(tbody);
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar licencias.'}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar licencias.'}</td></tr>`;
+    }
+  }
+
+  // Tabla de Catálogo Maestro de Planes SaaS
+  async function loadPlansTable() {
+    const tbody = document.getElementById('plans-table-body');
+    const emptyState = document.getElementById('plans-empty-state');
+    if (!tbody) return;
+
+    const searchVal = document.getElementById('plans-search-input')?.value || '';
+    renderTableSkeleton(tbody, 6, 3);
+
+    try {
+      const plans = await window.HeylexAPI.getPlans(searchVal);
+      tbody.innerHTML = '';
+
+      if (plans.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      plans.forEach((p) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const priceFmt = p.price > 0
+          ? `$${Number(p.price).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`
+          : 'Cortesía / $0';
+
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="font-bold text-primary">${p.name}</div>
+            <div class="text-[11px] text-gray-500"><span class="font-mono font-bold text-secondary">${p.code}</span>${p.description ? ` · ${p.description}` : ''}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary font-black text-xs">
+              <span class="material-symbols-outlined text-sm">group</span>
+              <span>${p.maxActivations} residentes</span>
+            </span>
+          </td>
+          <td class="py-3.5 px-4 font-semibold text-gray-800">${p.durationMonths} ${p.durationMonths === 1 ? 'mes' : 'meses'}</td>
+          <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">${priceFmt}</td>
+          <td class="py-3.5 px-4 font-bold text-gray-700">${p.licensesCount || 0} emitida(s)</td>
+          <td class="py-3.5 px-4 text-center">
+            <div class="flex items-center justify-center gap-1.5">
+              <button class="edit-plan-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">edit</span>
+                <span>Editar</span>
+              </button>
+              <button class="delete-plan-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">delete</span>
+                <span>Eliminar</span>
+              </button>
+            </div>
+          </td>
+        `;
+
+        tr.querySelector('.edit-plan-btn').addEventListener('click', () => openPlanFormModal(p));
+        tr.querySelector('.delete-plan-btn').addEventListener('click', () => handleDeletePlan(p));
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar planes.'}</td></tr>`;
+    }
+  }
+
+  async function handleDeletePlan(plan) {
+    const confirmed = await window.HeylexUI.confirm({
+      title: 'Eliminar Plan del Catálogo',
+      message: `¿Deseas eliminar "${plan.name}" (${plan.code})? Solo es posible si no tiene licencias activas vinculadas.`,
+      confirmText: 'Sí, Eliminar',
+      cancelText: 'Cancelar',
+      isDestructive: true
+    });
+    if (!confirmed) return;
+
+    try {
+      await window.HeylexAPI.deletePlan(plan.id);
+      await loadPlansTable();
+      showToast(`Plan eliminado: ${plan.name}`);
+    } catch (err) {
+      window.HeylexUI.alert({
+        title: 'No se pudo eliminar el Plan',
+        message: err.message || 'Este plan tiene licencias activas vinculadas.',
+        type: 'error'
+      });
+    }
+  }
+
+  async function openPlanFormModal(existing = null) {
+    const isEdit = Boolean(existing && existing.id);
+    const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
+    const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
+
+    const formHtml = `
+      <div class="space-y-4 text-left">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="${labelCls}">Nombre del Plan *</label>
+            <input type="text" id="modal-plan-name" value="${esc(existing?.name)}" placeholder="Ej. Plan Residencial Plus" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Código Único</label>
+            <input type="text" id="modal-plan-code" value="${esc(existing?.code)}" placeholder="Ej. PLUS_100" class="${inputCls} font-mono uppercase">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="${labelCls}">Cupo Fijo Residentes *</label>
+            <input type="number" min="1" id="modal-plan-max" value="${esc(existing?.maxActivations || 100)}" class="${inputCls} font-bold text-primary">
+          </div>
+          <div>
+            <label class="${labelCls}">Duración Base (Meses)</label>
+            <input type="number" min="1" max="60" id="modal-plan-months" value="${esc(existing?.durationMonths || 12)}" class="${inputCls}">
+          </div>
+          <div>
+            <label class="${labelCls}">Precio Referencia (MXN)</label>
+            <input type="number" min="0" step="0.01" id="modal-plan-price" value="${esc(existing?.price ?? 0)}" class="${inputCls}">
+          </div>
+        </div>
+
+        <div>
+          <label class="${labelCls}">Descripción del Plan</label>
+          <input type="text" id="modal-plan-desc" value="${esc(existing?.description)}" placeholder="Ej. Hasta 100 residentes con QR dinámico y pases de visitas/paquetería" class="${inputCls}">
+        </div>
+
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-[11px] text-primary">
+          <strong>Regla fija de cupo:</strong> Todas las licencias emitidas con este plan heredan automáticamente este límite de residentes (Guardias y Administradores no consumen cupo).
+        </div>
+      </div>
+    `;
+
+    const confirmed = await window.HeylexUI.modal({
+      title: isEdit ? `Editar Plan: ${existing.name}` : 'Nuevo Plan del Catálogo SaaS',
+      content: formHtml,
+      confirmText: isEdit ? 'Guardar Cambios' : 'Crear Plan',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-2xl'
+    });
+    if (!confirmed) return;
+
+    const payload = {
+      name: (document.getElementById('modal-plan-name')?.value || '').trim(),
+      code: (document.getElementById('modal-plan-code')?.value || '').trim().toUpperCase(),
+      maxActivations: parseInt(document.getElementById('modal-plan-max')?.value || '0', 10),
+      durationMonths: parseInt(document.getElementById('modal-plan-months')?.value || '12', 10),
+      price: parseFloat(document.getElementById('modal-plan-price')?.value || '0'),
+      description: (document.getElementById('modal-plan-desc')?.value || '').trim()
+    };
+
+    if (!payload.name || !Number.isInteger(payload.maxActivations) || payload.maxActivations < 1) {
+      window.HeylexUI.alert({
+        title: 'Datos Incompletos',
+        message: 'Ingresa el nombre del plan y un cupo fijo de al menos 1 residente.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    try {
+      const saved = isEdit
+        ? await window.HeylexAPI.updatePlan(existing.id, payload)
+        : await window.HeylexAPI.createPlan(payload);
+      await loadPlansTable();
+      showToast(isEdit ? `Plan actualizado: ${saved.name}` : `Plan creado: ${saved.name}`);
+    } catch (e) {
+      window.HeylexUI.alert({
+        title: isEdit ? 'Error al Actualizar Plan' : 'Error al Crear Plan',
+        message: e.message || 'No se pudo guardar el plan.',
+        type: 'error'
+      });
     }
   }
 
@@ -1988,35 +2351,64 @@
     }
   }
 
-  // Modal Corporativo: Alta / Edición de Plan o Licencia (catálogo independiente)
+  // Modal Corporativo: Alta / Edición de Licencia (ligada obligatoriamente a un Plan con cupo fijo)
   async function openLicenseFormModal(existing = null) {
     const isEdit = Boolean(existing && existing.id);
     const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    let plans = [];
+    try {
+      plans = await window.HeylexAPI.getPlans('');
+    } catch (e) {
+      plans = [];
+    }
+
+    if (plans.length === 0) {
+      window.HeylexUI.alert({
+        title: 'Sin Planes en el Catálogo',
+        message: 'Primero crea al menos un Plan en "Catálogo de Planes" antes de emitir una licencia.',
+        type: 'warning'
+      });
+      return;
+    }
 
     const labelCls = 'block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none';
     const inputCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs text-gray-800 focus:border-primary focus:outline-none bg-white box-border';
     const selectCls = 'w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-primary focus:border-primary focus:outline-none bg-gray-50 box-border';
 
+    const addMonthsIso = (dateStr, months) => {
+      const base = new Date(`${dateStr}T12:00:00`);
+      if (isNaN(base.getTime())) return dateStr;
+      base.setMonth(base.getMonth() + Number(months || 12));
+      return base.toISOString().split('T')[0];
+    };
+
     const today = new Date().toISOString().split('T')[0];
-    const nextYear = new Date(Date.now() + 365 * 86400000).toISOString().split('T')[0];
+    const selPlanId = Number(existing?.planId || plans[0].id);
+    const activePlan = plans.find(p => Number(p.id) === selPlanId) || plans[0];
+    const defaultUntil = existing?.validUntil || addMonthsIso(existing?.validFrom || today, activePlan.durationMonths || 12);
     const selStatus = existing?.status || 'inactivo';
+
+    const planOptions = plans.map(p => `
+      <option value="${p.id}" data-max="${p.maxActivations}" data-months="${p.durationMonths}" ${Number(p.id) === Number(activePlan.id) ? 'selected' : ''}>
+        ${esc(p.name)} (${esc(p.code)}) · ${p.maxActivations} residentes · ${p.durationMonths} mes(es)
+      </option>
+    `).join('');
 
     const formHtml = `
       <div class="space-y-4 text-left">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div>
-            <label class="${labelCls}">Nombre del Plan *</label>
-            <input type="text" id="modal-lic-plan" value="${esc(existing?.plan || 'Plan Premium Residencial 2026')}" placeholder="Ej. Plan Pro 2026" class="${inputCls}">
+          <div class="sm:col-span-2">
+            <label class="${labelCls}">Plan del Catálogo *</label>
+            <select id="modal-lic-plan-id" class="${selectCls}">
+              ${planOptions}
+            </select>
           </div>
           <div>
-            <label class="${labelCls}">Clave (vacío = auto)</label>
-            <input type="text" id="modal-lic-key" value="${esc(existing?.key)}" placeholder="Ej. HLX-2026-PRO" class="${inputCls} font-mono uppercase">
-          </div>
-          <div>
-            <label class="${labelCls}">Estado</label>
+            <label class="${labelCls}">Estado de Pago</label>
             <select id="modal-lic-status" class="${selectCls}">
-              <option value="activo" ${selStatus === 'activo' ? 'selected' : ''}>Activa</option>
-              <option value="inactivo" ${selStatus === 'inactivo' ? 'selected' : ''}>Inactiva</option>
+              <option value="inactivo" ${selStatus === 'inactivo' ? 'selected' : ''}>Pendiente Pago</option>
+              <option value="activo" ${selStatus === 'activo' ? 'selected' : ''}>Activa (Pagada)</option>
               <option value="expirado" ${selStatus === 'expirado' ? 'selected' : ''}>Expirada</option>
             </select>
           </div>
@@ -2024,44 +2416,69 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label class="${labelCls}">Activación</label>
+            <label class="${labelCls}">Clave (vacío = auto)</label>
+            <input type="text" id="modal-lic-key" value="${esc(existing?.key)}" placeholder="Ej. HLX-PRO-2026" class="${inputCls} font-mono uppercase">
+          </div>
+          <div>
+            <label class="${labelCls}">Fecha Activación</label>
             <input type="date" id="modal-lic-from" value="${esc(existing?.validFrom || today)}" class="${inputCls}">
           </div>
           <div>
             <label class="${labelCls}">Vigencia Hasta</label>
-            <input type="date" id="modal-lic-until" value="${esc(existing?.validUntil || nextYear)}" class="${inputCls}">
+            <input type="date" id="modal-lic-until" value="${esc(defaultUntil)}" class="${inputCls}">
           </div>
-          <div>
-            <label class="${labelCls}">Máx. Activaciones</label>
-            <input type="number" min="1" id="modal-lic-max" value="${esc(existing?.maxActivations || 200)}" class="${inputCls}">
+        </div>
+
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 text-xs text-emerald-900">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-base text-emerald-700 shrink-0">lock</span>
+            <span><strong>Cupo fijo heredado del Plan:</strong> solo los residentes consumen activaciones.</span>
           </div>
+          <span id="modal-lic-fixed-cap-display" class="px-2.5 py-1 rounded-full bg-white border border-emerald-300 font-black text-primary whitespace-nowrap">${activePlan.maxActivations} residentes</span>
         </div>
       </div>
     `;
 
     const confirmed = await window.HeylexUI.modal({
-      title: isEdit ? `Editar Licencia: ${existing.plan}` : 'Nueva Licencia / Plan SaaS',
+      title: isEdit ? `Editar Licencia: ${existing.key}` : 'Emitir Nueva Licencia SaaS',
       content: formHtml,
-      confirmText: isEdit ? 'Guardar Cambios' : 'Registrar Licencia',
+      confirmText: isEdit ? 'Guardar Cambios' : 'Emitir Licencia',
       cancelText: 'Cancelar',
-      maxWidth: 'max-w-2xl'
+      maxWidth: 'max-w-2xl',
+      onOpen: (modalEl) => {
+        const planSel = modalEl.querySelector('#modal-lic-plan-id');
+        const capBadge = modalEl.querySelector('#modal-lic-fixed-cap-display');
+        const fromEl = modalEl.querySelector('#modal-lic-from');
+        const untilEl = modalEl.querySelector('#modal-lic-until');
+        const syncPlanCap = (updateDate) => {
+          const opt = planSel.options[planSel.selectedIndex];
+          if (!opt) return;
+          const max = opt.getAttribute('data-max') || '0';
+          const months = parseInt(opt.getAttribute('data-months') || '12', 10);
+          if (capBadge) capBadge.textContent = `${max} residentes`;
+          if (updateDate && !isEdit && fromEl && untilEl && fromEl.value) {
+            untilEl.value = addMonthsIso(fromEl.value, months);
+          }
+        };
+        if (planSel) planSel.addEventListener('change', () => syncPlanCap(true));
+        if (fromEl) fromEl.addEventListener('change', () => syncPlanCap(true));
+      }
     });
 
     if (!confirmed) return;
 
     const payload = {
-      plan: (document.getElementById('modal-lic-plan')?.value || '').trim(),
+      planId: parseInt(document.getElementById('modal-lic-plan-id')?.value || '0', 10),
       key: (document.getElementById('modal-lic-key')?.value || '').trim(),
-      status: document.getElementById('modal-lic-status')?.value || 'activo',
+      status: document.getElementById('modal-lic-status')?.value || 'inactivo',
       validFrom: document.getElementById('modal-lic-from')?.value || today,
-      validUntil: document.getElementById('modal-lic-until')?.value || nextYear,
-      maxActivations: parseInt(document.getElementById('modal-lic-max')?.value || '200', 10)
+      validUntil: document.getElementById('modal-lic-until')?.value || defaultUntil
     };
 
-    if (!payload.plan) {
+    if (!payload.planId) {
       window.HeylexUI.alert({
-        title: 'Datos Incompletos',
-        message: 'Ingresa el nombre del plan.',
+        title: 'Plan Requerido',
+        message: 'Selecciona un Plan del catálogo.',
         type: 'warning'
       });
       return;
@@ -2073,8 +2490,8 @@
         : await window.HeylexAPI.createLicense(payload);
       await loadDashboardData();
       window.HeylexUI.alert({
-        title: isEdit ? 'Licencia Actualizada' : 'Licencia Registrada',
-        message: `${saved.plan} (${saved.key}) guardada en el catálogo.`,
+        title: isEdit ? 'Licencia Actualizada' : 'Licencia Emitida',
+        message: `${saved.plan} (${saved.key})\nCupo fijo: ${saved.maxActivations} residentes.`,
         type: 'success'
       });
       showToast(isEdit ? `Licencia actualizada: ${saved.key}` : `Licencia creada: ${saved.key}`);

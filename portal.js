@@ -495,7 +495,7 @@
             </button>
             <button id="tab-btn-invites" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary">
               <span class="material-symbols-outlined text-lg">group_add</span>
-              <span>Invitaciones a Visitas</span>
+              <span>Invitados y Paquetería</span>
             </button>
             <button id="tab-btn-details" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary">
               <span class="material-symbols-outlined text-lg">badge</span>
@@ -582,7 +582,7 @@
                 <div class="p-4 bg-surface-container flex items-center justify-between">
                   <div class="flex items-center gap-2">
                     <span class="material-symbols-outlined text-secondary text-xl">person_add</span>
-                    <span class="font-headline-sm text-sm font-bold text-primary">Generar Nueva Invitación para Visitante</span>
+                    <span class="font-headline-sm text-sm font-bold text-primary">Generar Pase QR para Invitado o Paquetería</span>
                   </div>
                   <button id="toggle-invite-form-btn" class="text-xs font-bold text-primary flex items-center gap-1">
                     <span id="invite-form-toggle-text">Abrir Formulario</span>
@@ -594,11 +594,11 @@
                   <form id="create-invite-form" class="space-y-3">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Nombre Completo del Visitante *</label>
-                        <input type="text" id="inv-visitor-name" required placeholder="Ej. Roberto Sánchez" class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-xs outline-none focus:border-secondary-fixed">
+                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Visitante o Empresa de Paquetería *</label>
+                        <input type="text" id="inv-visitor-name" required placeholder="Ej. Roberto Sánchez, Amazon, Uber Eats..." class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-xs outline-none focus:border-secondary-fixed">
                       </div>
                       <div>
-                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Placas de Vehículo (Opcional)</label>
+                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Placas de Vehículo / Moto (Opcional)</label>
                         <input type="text" id="inv-vehicle-plate" placeholder="Ej. WTL-894-A" class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-xs outline-none focus:border-secondary-fixed uppercase">
                       </div>
                     </div>
@@ -620,8 +620,8 @@
                         </select>
                       </div>
                       <div>
-                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Notas / Motivo</label>
-                        <input type="text" id="inv-notes" placeholder="Ej. Reunión familiar" class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-xs outline-none focus:border-secondary-fixed">
+                        <label class="block font-label-sm text-[11px] font-bold uppercase text-on-surface mb-1">Motivo / Paquetería</label>
+                        <input type="text" id="inv-notes" placeholder="Ej. Visita familiar, entrega paquete..." class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-xs outline-none focus:border-secondary-fixed">
                       </div>
                     </div>
 

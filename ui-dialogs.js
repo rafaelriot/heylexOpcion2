@@ -123,69 +123,95 @@
       });
     },
 
-    // Modal interactivo de creación de códigos de enrolamiento
-    promptEnrollmentCode() {
+    // Modal interactivo de creación de códigos de invitación (respetando cupo fijo del Plan)
+    promptEnrollmentCode(options = {}) {
+      const {
+        allowAdmin = false,
+        availableSlots = null,
+        maxActivations = null,
+        usedActivations = null,
+        planName = '',
+        communityName = '',
+        isLicenseActive = true
+      } = options || {};
+
       return new Promise((resolve) => {
         const overlay = document.createElement('div');
         overlay.className = 'fixed inset-0 z-[100] bg-[#002546]/80 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-200';
 
+        const defaultRole = (!isLicenseActive && allowAdmin) ? 'administrador' : 'residente';
+        const availNum = typeof availableSlots === 'number' ? Math.max(0, availableSlots) : null;
+        const defaultUses = availNum !== null ? Math.max(1, Math.min(10, availNum)) : 10;
+
+        const quotaBannerHtml = planName
+          ? `<div class="p-3 rounded-xl ${isLicenseActive && (availNum === null || availNum > 0) ? 'bg-blue-50 border border-blue-200 text-[#002546]' : 'bg-amber-50 border border-amber-200 text-amber-900'} text-xs flex items-start gap-2.5">
+               <span class="material-symbols-outlined text-base shrink-0 mt-0.5">${isLicenseActive ? 'workspace_premium' : 'warning'}</span>
+               <div class="min-w-0 leading-snug">
+                 <div class="font-bold">${communityName ? `${communityName} · ` : ''}${planName}</div>
+                 <div class="text-[11px] opacity-85 mt-0.5">
+                   ${isLicenseActive
+                     ? `Cupo de residentes: <strong>${usedActivations ?? 0} / ${maxActivations ?? 0}</strong> usados · <strong>${availNum ?? 0} disponibles</strong>.`
+                     : 'Licencia pendiente de activación: solo puedes emitir códigos ADM- para el Administrador del fraccionamiento.'}
+                 </div>
+               </div>
+             </div>`
+          : '';
+
         overlay.innerHTML = `
-          <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-5">
-            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
-              <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-xl bg-primary text-secondary-fixed flex items-center justify-center font-bold shadow-sm">
+          <div class="bg-white rounded-2xl max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-gray-200 transform transition-all duration-200 scale-95 space-y-4 max-h-[90vh] overflow-y-auto font-['Montserrat']">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-primary text-secondary-fixed flex items-center justify-center font-bold shadow-sm shrink-0">
                   <span class="material-symbols-outlined text-2xl">vpn_key</span>
                 </div>
-                <div>
-                  <h3 class="font-bold text-primary text-base font-['Montserrat']">Generar Código de Enrolamiento</h3>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Alta de Nuevos Colonos o Administradores</span>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-primary text-sm sm:text-base truncate">Generar Código de Invitación</h3>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Auto-registro ligado al cupo del Plan</span>
                 </div>
               </div>
-              <button id="close-enroll-modal-btn" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors">
+              <button id="close-enroll-modal-btn" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center transition-colors shrink-0">
                 <span class="material-symbols-outlined text-lg">close</span>
               </button>
             </div>
 
-            <div class="space-y-4 font-['Montserrat']">
+            <div class="space-y-4">
+              ${quotaBannerHtml}
+
               <div>
-                <label class="block text-xs font-bold uppercase text-gray-700 mb-2">Selecciona el Tipo de Integrante</label>
-                <div class="grid grid-cols-2 gap-3">
-                  <label class="cursor-pointer border-2 border-primary bg-primary/5 rounded-xl p-3 flex flex-col gap-1 transition-all" id="label-role-resident">
+                <label class="block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-2 leading-none">Tipo de Cuenta a Invitar</label>
+                <div class="grid grid-cols-1 ${allowAdmin ? 'sm:grid-cols-2' : ''} gap-3">
+                  <label class="cursor-pointer border-2 ${defaultRole === 'residente' ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'} rounded-xl p-3 flex flex-col gap-1 transition-all" id="label-role-resident">
                     <div class="flex items-center justify-between">
                       <span class="font-bold text-xs text-primary flex items-center gap-1.5">
-                        <span class="material-symbols-outlined text-sm">home</span> Residente
+                        <span class="material-symbols-outlined text-sm">home</span> Residente (INV-)
                       </span>
-                      <input type="radio" name="enroll-role" value="residente" checked class="accent-primary">
+                      <input type="radio" name="enroll-role" value="residente" ${defaultRole === 'residente' ? 'checked' : ''} class="accent-primary">
                     </div>
-                    <span class="text-[10px] text-gray-500 leading-tight">Para nuevos vecinos. Habilita pases QR e invitaciones de visitas.</span>
+                    <span class="text-[11px] text-gray-500 leading-tight">Consume 1 cupo de tu Plan por cuenta creada. Permite generar QR propio y pases para invitados o paquetería.</span>
                   </label>
 
-                  <label class="cursor-pointer border-2 border-gray-200 hover:border-gray-300 rounded-xl p-3 flex flex-col gap-1 transition-all" id="label-role-admin">
+                  ${allowAdmin ? `
+                  <label class="cursor-pointer border-2 ${defaultRole === 'administrador' ? 'border-primary bg-primary/5' : 'border-gray-200 hover:border-gray-300'} rounded-xl p-3 flex flex-col gap-1 transition-all" id="label-role-admin">
                     <div class="flex items-center justify-between">
-                      <span class="font-bold text-xs text-gray-700 flex items-center gap-1.5">
-                        <span class="material-symbols-outlined text-sm">admin_panel_settings</span> Administrador
+                      <span class="font-bold text-xs text-gray-800 flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-sm">admin_panel_settings</span> Administrador (ADM-)
                       </span>
-                      <input type="radio" name="enroll-role" value="administrador" class="accent-primary">
+                      <input type="radio" name="enroll-role" value="administrador" ${defaultRole === 'administrador' ? 'checked' : ''} class="accent-primary">
                     </div>
-                    <span class="text-[10px] text-gray-500 leading-tight">Para comité o mesa directiva. Acceso total a este panel.</span>
-                  </label>
+                    <span class="text-[11px] text-gray-500 leading-tight">No consume cupo de residentes. Permite al comité ingresar y activar la clave de licencia del fraccionamiento.</span>
+                  </label>` : ''}
                 </div>
               </div>
 
-              <div class="grid grid-cols-2 gap-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                 <div>
-                  <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Usos Máximos</label>
-                  <select id="enroll-max-uses" class="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 outline-none focus:border-primary bg-white">
-                    <option value="1">1 uso (Personal / Único)</option>
-                    <option value="5">5 usos</option>
-                    <option value="10" selected>10 usos (Recomendado)</option>
-                    <option value="25">25 usos</option>
-                    <option value="50">50 usos (Masivo)</option>
-                  </select>
+                  <label id="enroll-max-uses-label" class="block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none">Usos Máximos</label>
+                  <input type="number" id="enroll-max-uses" min="1" max="${availNum !== null && defaultRole === 'residente' ? Math.max(1, availNum) : 500}" value="${defaultUses}"
+                    class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-bold text-gray-800 outline-none focus:border-primary bg-white box-border">
                 </div>
                 <div>
-                  <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Vigencia del Código</label>
-                  <select id="enroll-days-valid" class="w-full h-10 px-3 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 outline-none focus:border-primary bg-white">
+                  <label class="block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5 leading-none">Vigencia del Código</label>
+                  <select id="enroll-days-valid" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-semibold text-gray-800 outline-none focus:border-primary bg-white box-border">
                     <option value="7">7 días</option>
                     <option value="15">15 días</option>
                     <option value="30" selected>30 días (1 mes)</option>
@@ -194,13 +220,15 @@
                   </select>
                 </div>
               </div>
+
+              <div id="enroll-validation-error" class="hidden p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
             </div>
 
-            <div class="pt-3 flex items-center justify-end gap-2 border-t border-gray-100">
-              <button id="cancel-enroll-modal-btn" class="h-10 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all font-['Montserrat']">
+            <div class="pt-3 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 border-t border-gray-100">
+              <button id="cancel-enroll-modal-btn" class="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-10 px-4 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs uppercase transition-all">
                 Cancelar
               </button>
-              <button id="submit-enroll-modal-btn" class="h-10 px-5 rounded-lg bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold text-xs uppercase shadow transition-all flex items-center gap-1.5 font-['Montserrat']">
+              <button id="submit-enroll-modal-btn" class="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:h-10 px-5 rounded-lg bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold text-xs uppercase shadow transition-all flex items-center justify-center gap-1.5">
                 <span class="material-symbols-outlined text-base">vpn_key</span>
                 <span>Crear Código</span>
               </button>
@@ -214,21 +242,38 @@
           overlay.querySelector('.transform').classList.add('scale-100');
         }, 10);
 
-        // Radio button styling toggle
         const rRes = overlay.querySelector('#label-role-resident');
         const rAdm = overlay.querySelector('#label-role-admin');
+        const usesInput = overlay.querySelector('#enroll-max-uses');
+        const usesLabel = overlay.querySelector('#enroll-max-uses-label');
+        const errBox = overlay.querySelector('#enroll-validation-error');
         const radios = overlay.querySelectorAll('input[name="enroll-role"]');
-        radios.forEach(r => {
-          r.onchange = () => {
-            if (r.value === 'residente') {
+
+        const syncRoleConstraints = () => {
+          const role = overlay.querySelector('input[name="enroll-role"]:checked')?.value || 'residente';
+          errBox.classList.add('hidden');
+          if (rRes && rAdm) {
+            if (role === 'residente') {
               rRes.className = 'cursor-pointer border-2 border-primary bg-primary/5 rounded-xl p-3 flex flex-col gap-1 transition-all';
               rAdm.className = 'cursor-pointer border-2 border-gray-200 hover:border-gray-300 rounded-xl p-3 flex flex-col gap-1 transition-all';
             } else {
               rAdm.className = 'cursor-pointer border-2 border-primary bg-primary/5 rounded-xl p-3 flex flex-col gap-1 transition-all';
               rRes.className = 'cursor-pointer border-2 border-gray-200 hover:border-gray-300 rounded-xl p-3 flex flex-col gap-1 transition-all';
             }
-          };
-        });
+          }
+          if (role === 'residente' && availNum !== null) {
+            usesLabel.textContent = `Usos Máximos (máx. ${availNum} libres)`;
+            usesInput.max = String(Math.max(1, availNum));
+            if (parseInt(usesInput.value, 10) > availNum && availNum > 0) {
+              usesInput.value = String(availNum);
+            }
+          } else {
+            usesLabel.textContent = 'Usos Máximos';
+            usesInput.max = '500';
+          }
+        };
+        syncRoleConstraints();
+        radios.forEach(r => { r.onchange = syncRoleConstraints; });
 
         const closeModal = (data = null) => {
           overlay.remove();
@@ -239,9 +284,27 @@
         overlay.querySelector('#cancel-enroll-modal-btn').onclick = () => closeModal(null);
 
         overlay.querySelector('#submit-enroll-modal-btn').onclick = () => {
-          const selectedRole = overlay.querySelector('input[name="enroll-role"]:checked').value;
-          const maxUses = parseInt(overlay.querySelector('#enroll-max-uses').value, 10);
+          const selectedRole = overlay.querySelector('input[name="enroll-role"]:checked')?.value || 'residente';
+          const maxUses = parseInt(usesInput.value, 10);
           const days = parseInt(overlay.querySelector('#enroll-days-valid').value, 10);
+
+          if (!Number.isInteger(maxUses) || maxUses < 1) {
+            errBox.textContent = 'Indica al menos 1 uso máximo.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          if (selectedRole === 'residente' && !isLicenseActive) {
+            errBox.textContent = 'La licencia del fraccionamiento debe estar activa para emitir códigos INV- de residentes.';
+            errBox.classList.remove('hidden');
+            return;
+          }
+          if (selectedRole === 'residente' && availNum !== null && maxUses > availNum) {
+            errBox.textContent = availNum <= 0
+              ? 'Tu Plan alcanzó el límite fijo de residentes (0 cupos disponibles).'
+              : `No puedes superar el cupo libre de tu Plan (${availNum} residentes disponibles).`;
+            errBox.classList.remove('hidden');
+            return;
+          }
           closeModal({ type: selectedRole, maxUses, days });
         };
       });

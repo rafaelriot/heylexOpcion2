@@ -23,7 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
   
   <!-- Compiled Tailwind CSS -->
-  <link rel="stylesheet" href="dist/app.min.css?v=20261127j">
+  <link rel="stylesheet" href="dist/app.min.css?v=20261127k">
   <style>
     body { font-family: 'Montserrat', sans-serif; }
     .badge-active { background-color: rgba(212, 240, 52, 0.25); color: #002546; border: 1px solid #b9d307; }
@@ -225,6 +225,42 @@
         </form>
       </div>
 
+      <!-- PLAN & RESIDENT ACTIVATION QUOTA BANNER -->
+      <div id="community-plan-banner" class="hidden bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-xl">workspace_premium</span>
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span id="banner-plan-name" class="text-xs sm:text-sm font-extrabold text-primary truncate">Plan Residencial</span>
+              <span id="banner-plan-status" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-lime-100 text-[#3f4a00]">Activa</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-gray-500 mt-0.5">
+              <span class="inline-flex items-center gap-1 font-mono">
+                <span class="text-gray-400">Clave:</span>
+                <strong id="banner-plan-key" class="text-primary select-all">—</strong>
+                <button type="button" id="btn-copy-license-key" class="text-gray-400 hover:text-primary p-0.5" title="Copiar clave de licencia">
+                  <span class="material-symbols-outlined text-xs">content_copy</span>
+                </button>
+              </span>
+              <span id="banner-plan-valid-until" class="text-[11px] text-gray-500">Vigencia: —</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full md:w-72 shrink-0 space-y-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-gray-600 uppercase tracking-wide">Cupo de Residentes</span>
+            <span id="banner-plan-usage-text" class="font-extrabold text-primary">0 / 0</span>
+          </div>
+          <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+            <div id="banner-plan-progress-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div id="banner-plan-available-text" class="text-[10px] text-gray-500 text-right font-semibold">0 lugares disponibles · Guardias y Admins no consumen cupo</div>
+        </div>
+      </div>
+
       <!-- KPI METRIC CARDS (2x2 en móvil, 4 cols en escritorio) -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         
@@ -338,11 +374,11 @@
                 <div class="text-[11px] text-gray-500 leading-snug">Alta, edición y baja de residentes, guardias y admins.</div>
               </div>
             </button>
-            <button id="config-item-enrollment" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Códigos">
+            <button id="config-item-enrollment" type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Invitaciones">
               <span class="material-symbols-outlined text-amber-600 text-xl mt-0.5 shrink-0">key</span>
               <div>
-                <div class="text-xs font-bold text-primary">Códigos de Enrolamiento</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Generar claves de invitación para auto-registro.</div>
+                <div class="text-xs font-bold text-primary">Códigos de Invitación</div>
+                <div class="text-[11px] text-gray-500 leading-snug">Claves INV- para residentes según el cupo de tu plan.</div>
               </div>
             </button>
             <button id="config-item-communities" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors border-t border-gray-100 mt-1 pt-2.5" data-config-tab="communities" data-config-label="Fraccionamientos">
@@ -404,7 +440,7 @@
                 <tr>
                   <th class="py-3 px-4">Residente / Titular</th>
                   <th class="py-3 px-4">Ubicación / Unidad</th>
-                  <th class="py-3 px-4">Estatus Licencia</th>
+                  <th class="py-3 px-4">Estatus de Acceso</th>
                   <th class="py-3 px-4">Adeudo Acumulado</th>
                   <th class="py-3 px-4">Último Pago</th>
                   <th class="py-3 px-4 text-center">Acciones de Control</th>
@@ -597,7 +633,7 @@
         </div>
       </div>
 
-      <!-- ================= PANE 4: CÓDIGOS DE ENROLAMIENTO ================= -->
+      <!-- ================= PANE 4: CÓDIGOS DE INVITACIÓN ================= -->
       <div id="tab-pane-enrollment" class="dash-pane hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
@@ -606,8 +642,8 @@
                 <span class="material-symbols-outlined text-lg">vpn_key</span>
               </div>
               <div>
-                <h3 class="font-bold text-primary text-sm">Códigos de Enrolamiento (appinvitaciones)</h3>
-                <p class="text-[11px] text-gray-500">Claves para que nuevos residentes y administradores se den de alta.</p>
+                <h3 class="font-bold text-primary text-sm">Códigos de Invitación (Auto-registro)</h3>
+                <p class="text-[11px] text-gray-500">Claves temporales para que nuevos residentes se den de alta dentro del cupo de tu Plan.</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
@@ -619,12 +655,21 @@
             </div>
           </div>
 
-          <!-- Filtros Inteligentes para Códigos de Enrolamiento -->
+          <!-- Banner de Cupo Disponible del Plan para Códigos de Invitación -->
+          <div id="enrollment-quota-banner" class="hidden p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-base text-primary shrink-0">workspace_premium</span>
+              <span id="enrollment-quota-text">Cargando cupo del plan...</span>
+            </div>
+            <span id="enrollment-quota-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white text-primary border border-blue-200 self-start sm:self-auto shrink-0">0 disponibles</span>
+          </div>
+
+          <!-- Filtros Inteligentes para Códigos de Invitación -->
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
             <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
               <button class="codes-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="ALL">Todos</button>
               <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="RESIDENT">Residentes (INV)</button>
-              <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-amber-700 shrink-0" data-filter="ADMIN">Administradores (ADM)</button>
+              <button id="enrollment-filter-admin-btn" class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-amber-700 shrink-0" data-filter="ADMIN">Administradores (ADM)</button>
               <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0" data-filter="ACTIVE">Vigentes</button>
             </div>
             <div class="relative flex-1 max-w-xs">
@@ -879,18 +924,34 @@
       <!-- ================= PANE 7: PLANES Y LICENCIAS (ADMIN GENERAL) ================= -->
       <div id="tab-pane-licenses" class="dash-pane hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shrink-0">
                 <span class="material-symbols-outlined text-lg">workspace_premium</span>
               </div>
               <div>
-                <h3 class="font-bold text-primary text-sm">Catálogo de Planes y Licencias</h3>
-                <p class="text-[11px] text-gray-500">Asigna, renueva o suspende licencias SaaS por fraccionamiento.</p>
+                <h3 class="font-bold text-primary text-sm">Planes y Licencias SaaS</h3>
+                <p class="text-[11px] text-gray-500">Cada código de licencia hereda su límite fijo de residentes del Plan elegido y es exclusivo para 1 fraccionamiento.</p>
               </div>
             </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div class="relative flex-1 sm:w-64">
+
+            <!-- Sub-view switcher: Licencias Emitidas | Catálogo de Planes -->
+            <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-semibold self-start lg:self-auto">
+              <button type="button" id="licenses-view-licenses-btn" class="px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-sm">key</span>
+                <span>Licencias Emitidas</span>
+              </button>
+              <button type="button" id="licenses-view-plans-btn" class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
+                <span class="material-symbols-outlined text-sm">inventory_2</span>
+                <span>Catálogo de Planes</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- SUB-VISTA A: LICENCIAS EMITIDAS -->
+          <div id="licenses-section-licenses" class="space-y-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+              <div class="relative flex-1 sm:max-w-xs">
                 <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
                 <input type="text" id="licenses-search-input" placeholder="Buscar plan o clave..." 
                   class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
@@ -900,25 +961,61 @@
                 <span>Nueva Licencia</span>
               </button>
             </div>
+
+            <div class="overflow-x-auto">
+              <table id="licenses-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                  <tr>
+                    <th class="py-3 px-4">Plan y Clave</th>
+                    <th class="py-3 px-4">Fraccionamiento (1:1)</th>
+                    <th class="py-3 px-4">Vigencia</th>
+                    <th class="py-3 px-4">Cupo Residentes</th>
+                    <th class="py-3 px-4">Estatus</th>
+                    <th class="py-3 px-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="licenses-table-body" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+
+            <div id="licenses-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+              No se encontraron licencias con los filtros seleccionados.
+            </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table id="licenses-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Plan y Clave</th>
-                  <th class="py-3 px-4">Vigencia</th>
-                  <th class="py-3 px-4">Activaciones</th>
-                  <th class="py-3 px-4">Uso / Estatus</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="licenses-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
+          <!-- SUB-VISTA B: CATÁLOGO DE PLANES -->
+          <div id="licenses-section-plans" class="hidden space-y-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+              <div class="relative flex-1 sm:max-w-xs">
+                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                <input type="text" id="plans-search-input" placeholder="Buscar plan o código..." 
+                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              </div>
+              <button id="btn-open-create-plan-modal" class="h-9 px-4 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                <span class="material-symbols-outlined text-base">add_box</span>
+                <span>Nuevo Plan</span>
+              </button>
+            </div>
 
-          <div id="licenses-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No se encontraron licencias con los filtros seleccionados.
+            <div class="overflow-x-auto">
+              <table id="plans-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                  <tr>
+                    <th class="py-3 px-4">Plan / Código</th>
+                    <th class="py-3 px-4">Límite Fijo Residentes</th>
+                    <th class="py-3 px-4">Duración Base</th>
+                    <th class="py-3 px-4">Precio Ref.</th>
+                    <th class="py-3 px-4">Licencias</th>
+                    <th class="py-3 px-4 text-center">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="plans-table-body" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+
+            <div id="plans-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+              No hay planes registrados con ese criterio.
+            </div>
           </div>
         </div>
       </div>
@@ -966,8 +1063,8 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261127j"></script>
-  <script src="api.js?v=20261127j"></script>
-  <script src="admin.js?v=20261127j"></script>
+  <script src="ui-dialogs.js?v=20261127k"></script>
+  <script src="api.js?v=20261127k"></script>
+  <script src="admin.js?v=20261127k"></script>
 </body>
 </html>

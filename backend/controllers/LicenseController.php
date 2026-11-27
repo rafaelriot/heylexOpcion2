@@ -82,7 +82,7 @@ class LicenseController extends BaseController {
         } catch (InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400);
         } catch (RuntimeException $e) {
-            $codeStatus = $e->getCode() === 404 ? 404 : 400;
+            $codeStatus = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
             Response::error($e->getMessage(), $codeStatus);
         }
 

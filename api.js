@@ -1135,7 +1135,56 @@ const HeylexAPI = (function () {
       return data;
     },
 
-    // 7e. Planes y Licencias SaaS (GET/POST/PUT/DELETE backend/api.php?action=licenses)
+    // 7e. Catálogo Maestro de Planes SaaS (GET/POST/PUT/DELETE backend/api.php?action=plans)
+    async getPlans(search = '') {
+      const params = new URLSearchParams({ action: 'plans' });
+      if (search) params.append('search', search);
+      const resp = await apiFetch(`backend/api.php?${params.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudieron consultar los planes.');
+      }
+      return Array.isArray(data.plans) ? data.plans : [];
+    },
+
+    async createPlan(payload) {
+      const resp = await apiFetch('backend/api.php?action=plans', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.plan) {
+        throw new Error(data.error || 'No se pudo registrar el plan.');
+      }
+      return data.plan;
+    },
+
+    async updatePlan(idPlan, payload) {
+      const resp = await apiFetch('backend/api.php?action=plans', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payload, id: idPlan })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.plan) {
+        throw new Error(data.error || 'No se pudo actualizar el plan.');
+      }
+      return data.plan;
+    },
+
+    async deletePlan(idPlan) {
+      const resp = await apiFetch(`backend/api.php?action=plans&id=${encodeURIComponent(idPlan)}`, {
+        method: 'DELETE'
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo eliminar el plan.');
+      }
+      return data;
+    },
+
+    // 7f. Planes y Licencias SaaS (GET/POST/PUT/DELETE backend/api.php?action=licenses)
     async getLicenses(search = '') {
       const params = new URLSearchParams({ action: 'licenses' });
       if (search) params.append('search', search);
@@ -1188,7 +1237,7 @@ const HeylexAPI = (function () {
       const resp = await apiFetch('backend/api.php?action=activate_license', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, communityId })
+        body: JSON.stringify({ code, communityId: resolveServiceId(communityId) })
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok || !data.communityLicense) {
@@ -1197,7 +1246,7 @@ const HeylexAPI = (function () {
       const session = getStoredSession();
       if (session && session.user) {
         session.user.communityLicense = data.communityLicense;
-        saveSession(session);
+        saveStoredSession(session);
       }
       return data.communityLicense;
     },
@@ -1539,31 +1588,40 @@ const HeylexAPI = (function () {
       return visits;
     },
 
-    // 14. Códigos de Enrolamiento (GET/POST /backend/api.php?action=enrollment_codes)
-    async getEnrollmentCodes(filter = 'ALL', search = '') {
-      let codes = [];
+    // 14. Códigos de Invitación / Enrolamiento ligados al Fraccionamiento y Cupo del Plan
+    async getEnrollmentCodes(communityId = null, filter = 'ALL', search = '') {
+      let codes = null;
+      let licenseSummary = null;
+      const idSe = communityId ? resolveServiceId(communityId) : null;
+      const qs = idSe ? `&id_se=${encodeURIComponent(idSe)}` : '';
+
       try {
-        const resp = await apiFetch('backend/api.php?action=enrollment_codes');
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data.ok && Array.isArray(data.codes)) {
-            codes = data.codes.map(c => ({
-              id: c.id_inv,
-              code: c.invitacion_inv,
-              type: c.tipo_inv,
-              used: parseInt(c.usosactuales_inv || 0, 10),
-              maxUses: parseInt(c.usosmaximos_inv || 10, 10),
-              createdAt: c.fechacreacion_inv,
-              expiresAt: c.fechavencimiento_inv,
-              status: c.estado_inv
-            }));
-          }
+        const resp = await apiFetch(`backend/api.php?action=enrollment_codes${qs}`);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          throw new Error(data.error || 'No se pudieron consultar los códigos de invitación.');
+        }
+        if (data.ok && Array.isArray(data.codes)) {
+          codes = data.codes.map(c => ({
+            id: c.id_inv,
+            code: c.invitacion_inv,
+            type: c.tipo_inv,
+            used: parseInt(c.usosactuales_inv || 0, 10),
+            maxUses: parseInt(c.usosmaximos_inv || 10, 10),
+            createdAt: c.fechacreacion_inv,
+            expiresAt: c.fechavencimiento_inv,
+            status: c.estado_inv
+          }));
+          licenseSummary = data.licenseSummary || null;
         }
       } catch (e) {
+        if (!USE_MOCK || (e.message && !e.message.includes('Failed to fetch'))) {
+          throw e;
+        }
         console.warn('API getEnrollmentCodes fallback a demo local:', e);
       }
 
-      if (!codes || codes.length === 0) {
+      if (codes === null) {
         codes = getStoredEnrollmentCodes();
       }
 
@@ -1578,64 +1636,37 @@ const HeylexAPI = (function () {
       // Buscador
       if (search && search.trim()) {
         const q = search.toLowerCase().trim();
-        codes = codes.filter(c => 
+        codes = codes.filter(c =>
           (c.code && c.code.toLowerCase().includes(q)) ||
           (c.type && c.type.toLowerCase().includes(q))
         );
       }
 
-      return codes;
+      return { codes, licenseSummary };
     },
 
     async createEnrollmentCode(payload = {}) {
-      let createdCode = null;
-      try {
-        const resp = await apiFetch('backend/api.php?action=enrollment_codes', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          if (data.ok) {
-            createdCode = data;
-          }
-        }
-      } catch (e) {
-        console.warn('API createEnrollmentCode fallback a demo local:', e);
-      }
-
-      const prefix = payload.type === 'administrador' ? 'ADM-' : 'INV-';
-      const codeStr = (createdCode && createdCode.code) 
-        ? createdCode.code 
-        : prefix + Math.random().toString(36).substring(2, 10).toUpperCase();
-
-      const days = parseInt(payload.days || 30, 10);
-      const now = new Date();
-      const expDate = new Date();
-      expDate.setDate(now.getDate() + days);
-
-      const newRecord = {
-        id: (createdCode && createdCode.id) ? createdCode.id : Date.now(),
-        code: codeStr,
-        type: payload.type || 'residente',
-        used: 0,
-        maxUses: parseInt(payload.maxUses || 10, 10),
-        createdAt: now.toISOString().replace('T', ' ').substring(0, 19),
-        expiresAt: expDate.toISOString().replace('T', ' ').substring(0, 19),
-        status: 'activo'
+      const reqBody = {
+        ...payload,
+        communityId: payload.communityId ? resolveServiceId(payload.communityId) : undefined
       };
-
-      // Siempre persistir en localStorage para garantizar disponibilidad en UI
-      const currentList = getStoredEnrollmentCodes();
-      currentList.unshift(newRecord);
-      saveStoredEnrollmentCodes(currentList);
+      const resp = await apiFetch('backend/api.php?action=enrollment_codes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqBody)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) {
+        throw new Error(data.error || 'No se pudo generar el código de invitación.');
+      }
 
       return {
         ok: true,
-        code: codeStr,
-        record: newRecord,
-        message: 'Código de enrolamiento generado y persistido'
+        id: data.id,
+        code: data.code,
+        expiresAt: data.expiresAt,
+        licenseSummary: data.licenseSummary || null,
+        message: data.message || 'Código de invitación generado.'
       };
     },
 

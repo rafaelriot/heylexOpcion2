@@ -79,15 +79,14 @@ class UserModel extends BaseModel {
 
     public function getMembershipDetails(int $userId, int $idSe, array $user): array {
         $this->requireConnection();
-        // Buscar licencia vinculada al fraccionamiento (por servicios.id_li o por id_se)
+        PlanModel::ensureSchema($this->pdo);
+        // Buscar licencia vinculada al fraccionamiento (exclusivamente vía servicios.id_li)
         $stmtLic = $this->pdo->prepare("
-            SELECT l.*
+            SELECT l.*, COALESCE(p.nombre_plan, l.tipo_lic) AS plan_name
             FROM servicios s
-            INNER JOIN applicencias l ON l.id_lic = CASE
-                WHEN s.id_li > 0 THEN s.id_li
-                ELSE (SELECT MAX(l2.id_lic) FROM applicencias l2 WHERE l2.id_se = s.id_se AND l2.activo_lic = 'y')
-            END
-            WHERE s.id_se = ? AND l.activo_lic = 'y'
+            INNER JOIN applicencias l ON l.id_lic = s.id_li
+            LEFT JOIN appplanes p ON p.id_plan = l.id_plan
+            WHERE s.id_se = ? AND s.activo_se = 'y' AND l.activo_lic = 'y'
             LIMIT 1
         ");
         $stmtLic->execute([$idSe]);
@@ -117,8 +116,8 @@ class UserModel extends BaseModel {
 
         return [
             'status' => $isSuspended ? 'SUSPENDED' : 'ACTIVE',
-            'licensePlan' => $lic['tipo_lic'] ?? 'Plan Premium Residencial 2026',
-            'validUntil' => (!empty($lic['fechavencimiento_lic']) && $lic['fechavencimiento_lic'] !== '0000-00-00') ? $lic['fechavencimiento_lic'] : '2026-12-31',
+            'licensePlan' => $lic['plan_name'] ?? $lic['tipo_lic'] ?? 'Sin plan activo',
+            'validUntil' => (!empty($lic['fechavencimiento_lic']) && $lic['fechavencimiento_lic'] !== '0000-00-00') ? $lic['fechavencimiento_lic'] : 'Sin vigencia',
             'canGenerateOwnQr' => ($user['qractivo_u'] === 'y' && !$isSuspended),
             'canInviteVisitors' => ($user['activo_u'] === 'y' && !$isSuspended),
             'suspensionReason' => $suspensionReason,
@@ -257,15 +256,14 @@ class UserModel extends BaseModel {
             throw new RuntimeException('Ya existe un usuario registrado con ese correo electrónico.', 409);
         }
 
-        if ($roleKey !== 'ADMINISTRADOR_GENERAL') {
-            LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe);
-        }
-
+        PlanModel::ensureSchema($this->pdo);
         $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
         $tokenQr = $qrPrefix . strtoupper(bin2hex(random_bytes(4)));
 
         $this->pdo->beginTransaction();
         try {
+            LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, $roleId);
+
             $stmtIns = $this->pdo->prepare("
                 INSERT INTO usuarios (
                     id_ro, id_eu, email_u, pasword_u, tokenqr_u, qractivo_u,
@@ -296,6 +294,8 @@ class UserModel extends BaseModel {
 
             $stmtLink = $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)");
             $stmtLink->execute([$idSe, $newUserId, $creatorId]);
+
+            LicenseModel::syncCommunityActivations($this->pdo, $idSe);
 
             $this->pdo->commit();
         } catch (Throwable $e) {
@@ -386,8 +386,19 @@ class UserModel extends BaseModel {
             throw new RuntimeException('Ya existe otro usuario registrado con ese correo electrónico.', 409);
         }
 
+        PlanModel::ensureSchema($this->pdo);
+        $oldRoleId = (int)$existing['id_ro'];
+        $oldServiceIds = $this->getServiceIds($userId);
+
         $this->pdo->beginTransaction();
         try {
+            $alreadyResidentInTarget = ($oldRoleId === 5 && in_array($idSe, $oldServiceIds, true));
+            if ($roleId === 5 && !$alreadyResidentInTarget) {
+                LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, 5);
+            } elseif ($roleId === 3 && !in_array($idSe, $oldServiceIds, true)) {
+                LicenseModel::assertCommunityHasActivationSlot($this->pdo, $idSe, 3);
+            }
+
             $sql = "
                 UPDATE usuarios SET
                     id_ro = ?, email_u = ?, nombre_u = ?, apaterno_u = ?, amaterno_u = ?,
@@ -415,6 +426,11 @@ class UserModel extends BaseModel {
                 $this->pdo->prepare("INSERT INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)")->execute([$idSe, $userId, $modifierId]);
             } else {
                 $this->pdo->prepare("INSERT IGNORE INTO serviciosusuarios (id_se, id_u, idalta_us) VALUES (?, ?, ?)")->execute([$idSe, $userId, $modifierId]);
+            }
+
+            $affectedServices = array_unique(array_merge($oldServiceIds, [$idSe]));
+            foreach ($affectedServices as $seId) {
+                LicenseModel::syncCommunityActivations($this->pdo, (int)$seId);
             }
 
             $this->pdo->commit();
@@ -463,8 +479,12 @@ class UserModel extends BaseModel {
             throw new RuntimeException('Usuario no encontrado.', 404);
         }
 
+        $serviceIds = $this->getServiceIds($userId);
         $stmt = $this->pdo->prepare("UPDATE usuarios SET activo_u = 'n', qractivo_u = 'n' WHERE id_u = ?");
         $stmt->execute([$userId]);
+        foreach ($serviceIds as $seId) {
+            LicenseModel::syncCommunityActivations($this->pdo, (int)$seId);
+        }
     }
 }
 

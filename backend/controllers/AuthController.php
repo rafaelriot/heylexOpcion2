@@ -53,7 +53,7 @@ class AuthController extends BaseController {
             'jwt_secret_configured' => is_string($envSecret) && strlen($envSecret) >= 32,
             'tables_ok' => $tablesOk,
             'php_version' => PHP_VERSION,
-            'api_version_build' => '2026-11-27-v14',
+            'api_version_build' => '2026-11-27-v15',
             'server_time' => date('Y-m-d H:i:s'),
             'app' => 'HEYLEX Security Platform API',
             'version' => '2.0.0-OOP',
