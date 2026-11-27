@@ -1,7 +1,8 @@
 <?php
 // backend/config/env.example.php
-// Copia este archivo como env.local.php (no se versiona en Git) y ajusta los valores.
-// En Hostinger: crea backend/config/env.local.php con las credenciales de tu BD (ej. u980038333_heylex)
+// Copia este archivo como env.local.php (desarrollo local) o como ../heylex.env.php
+// (un nivel arriba de public_html en Hostinger para que Git Deploy nunca lo borre).
+// En Hostinger: ajusta DB_HOST ('localhost'), DB_NAME ('u980038333_heylex'), DB_USER, DB_PASS
 // y una clave HEYLEX_JWT_SECRET de al menos 32 caracteres.
 // Las variables de entorno reales del servidor tienen prioridad sobre este archivo.
 return [

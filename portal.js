@@ -305,6 +305,7 @@
                     value="password123"
                     class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
                   <button type="button" id="toggle-portal-password" aria-label="Mostrar u ocultar contraseña"
+                    onclick="var i=document.getElementById('login-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
                     class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
                     <span class="material-symbols-outlined text-lg">visibility</span>
                   </button>
@@ -371,8 +372,15 @@
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold uppercase text-on-surface mb-1">Contraseña * (mín. 6)</label>
-                  <input type="password" id="redeem-password" required minlength="6" placeholder="••••••"
-                    class="w-full h-10 px-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                  <div class="relative">
+                    <input type="password" id="redeem-password" required minlength="6" placeholder="••••••"
+                      class="w-full h-11 pl-3 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed text-sm outline-none">
+                    <button type="button" id="toggle-redeem-password" aria-label="Mostrar u ocultar contraseña"
+                      onclick="var i=document.getElementById('redeem-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
+                      class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+                      <span class="material-symbols-outlined text-lg">visibility</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -764,17 +772,6 @@
     // Login Form Submit
     const loginForm = document.getElementById('heylex-login-form');
     loginForm.addEventListener('submit', handleLoginSubmit);
-
-    const togglePortalPassBtn = document.getElementById('toggle-portal-password');
-    const portalPassInput = document.getElementById('login-password');
-    if (togglePortalPassBtn && portalPassInput) {
-      togglePortalPassBtn.addEventListener('click', () => {
-        const isHidden = portalPassInput.type === 'password';
-        portalPassInput.type = isHidden ? 'text' : 'password';
-        const icon = togglePortalPassBtn.querySelector('.material-symbols-outlined');
-        if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
-      });
-    }
 
     // Toggle Login <-> Canje de Código
     const redeemForm = document.getElementById('heylex-redeem-form');

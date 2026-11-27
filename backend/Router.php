@@ -108,8 +108,22 @@ class Router {
         } catch (Throwable $e) {
             // El detalle se registra en el log del servidor, nunca se expone al cliente
             error_log(sprintf('[HEYLEX API] action=%s %s: %s in %s:%d', $action, get_class($e), $e->getMessage(), $e->getFile(), $e->getLine()));
+            if ($e->getMessage() === 'Base de datos no disponible.') {
+                $dbErr = class_exists('Database') ? Database::getLastError() : null;
+                $envSource = function_exists('heylex_env_source') ? heylex_env_source() : 'unknown';
+                $dbName = class_exists('Database') ? Database::getConfiguredDbName() : '';
+                Response::error(
+                    'Base de datos MySQL no conectada. Revisa backend/config/env.local.php o ../heylex.env.php en el servidor.',
+                    503,
+                    [
+                        'env_source' => $envSource,
+                        'db_name' => $dbName,
+                        'detail' => $dbErr ?: $e->getMessage()
+                    ]
+                );
+            }
             if (str_contains($e->getMessage(), 'HEYLEX_JWT_SECRET')) {
-                Response::error('Configuración del servidor incompleta: falta HEYLEX_JWT_SECRET en backend/config/env.local.php.', 500);
+                Response::error('Configuración del servidor incompleta: falta HEYLEX_JWT_SECRET en backend/config/env.local.php o ../heylex.env.php.', 500);
             }
             Response::error('Error interno del servidor.', 500, [
                 'type' => get_class($e),

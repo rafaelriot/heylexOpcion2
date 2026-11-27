@@ -25,7 +25,7 @@ class AuthController extends BaseController {
     public function status(): void {
         require_once __DIR__ . '/../config/env.php';
         $dbConnected = $this->userModel->isConnected();
-        $envSecret = getenv('HEYLEX_JWT_SECRET');
+        $envSecret = heylex_env('HEYLEX_JWT_SECRET');
         $tablesOk = false;
 
         if ($dbConnected) {
@@ -45,11 +45,15 @@ class AuthController extends BaseController {
 
         Response::success([
             'database_connected' => $dbConnected,
+            'env_source' => heylex_env_source(),
             'env_local_exists' => is_file(__DIR__ . '/../config/env.local.php'),
+            'env_parent_exists' => is_file(dirname(__DIR__, 3) . '/heylex.env.php'),
+            'db_name_configured' => Database::getConfiguredDbName(),
+            'db_error' => $dbConnected ? null : Database::getLastError(),
             'jwt_secret_configured' => is_string($envSecret) && strlen($envSecret) >= 32,
             'tables_ok' => $tablesOk,
             'php_version' => PHP_VERSION,
-            'api_version_build' => '2026-11-27-v11',
+            'api_version_build' => '2026-11-27-v14',
             'server_time' => date('Y-m-d H:i:s'),
             'app' => 'HEYLEX Security Platform API',
             'version' => '2.0.0-OOP',

@@ -9,7 +9,7 @@ class JWT {
     private const DEFAULT_TTL = 2592000;
 
     private static function getSecretKey(): string {
-        $envSecret = getenv('HEYLEX_JWT_SECRET');
+        $envSecret = heylex_env('HEYLEX_JWT_SECRET');
         if (is_string($envSecret) && strlen($envSecret) >= 32) {
             return $envSecret;
         }
@@ -18,7 +18,7 @@ class JWT {
     }
 
     public static function defaultTtl(): int {
-        $ttl = (int)(getenv('HEYLEX_JWT_TTL') ?: 0);
+        $ttl = (int)(heylex_env('HEYLEX_JWT_TTL') ?: 0);
         return $ttl > 0 ? $ttl : self::DEFAULT_TTL;
     }
 

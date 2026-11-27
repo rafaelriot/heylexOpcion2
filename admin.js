@@ -2263,6 +2263,7 @@
         return;
       }
       if (!isAdminRole(session.user.role)) {
+        await window.HeylexAPI.logout();
         throw new Error('Esta cuenta es de residente. Solo administradores pueden ingresar a este panel.');
       }
       showDashboardView(session.user);
