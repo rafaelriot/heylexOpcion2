@@ -238,7 +238,29 @@
     return 'Guardia';
   }
 
+  function updatePanelAdminButton(user) {
+    const btn = document.getElementById('btn-caseta-panel-admin');
+    if (!btn) return;
+    const role = (user?.role || '').toUpperCase();
+    const isAdmin = role === 'ADMINISTRADOR' || role === 'ADMINISTRADOR_GENERAL' || role === 'ROLE_ADMIN';
+    const disabled = !isAdmin;
+
+    btn.classList.toggle('pointer-events-none', disabled);
+    btn.classList.toggle('opacity-40', disabled);
+    btn.classList.toggle('cursor-not-allowed', disabled);
+    if (disabled) {
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('tabindex', '-1');
+      btn.title = 'Acceso exclusivo para Administradores';
+    } else {
+      btn.removeAttribute('aria-disabled');
+      btn.removeAttribute('tabindex');
+      btn.title = 'Ir al Panel de Administración';
+    }
+  }
+
   function updateCasetaHeaderUser(user) {
+    updatePanelAdminButton(user);
     const badge = document.getElementById('caseta-header-user-badge');
     const nameEl = document.getElementById('caseta-header-user-name');
     const roleEl = document.getElementById('caseta-header-user-role');
