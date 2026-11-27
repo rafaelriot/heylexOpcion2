@@ -223,6 +223,7 @@
     const leftBadge = document.getElementById('portal-header-user-badge');
     const leftName = document.getElementById('portal-header-user-name');
     const leftRole = document.getElementById('portal-header-user-role');
+    const topbarPhone = document.getElementById('topbar-phone-wrap');
 
     if (leftBadge && !leftBadge.dataset.wired) {
       leftBadge.dataset.wired = '1';
@@ -239,11 +240,15 @@
         leftBadge.classList.remove('hidden');
         leftBadge.classList.add('inline-flex');
       }
+      if (topbarPhone) {
+        topbarPhone.classList.add('hidden', 'sm:flex');
+        topbarPhone.classList.remove('flex');
+      }
       if (desktopBtn) {
-        desktopBtn.className = 'hidden md:inline-flex items-center justify-center h-11 px-space-md font-label-sm text-label-sm uppercase bg-secondary-fixed text-primary rounded-lg shadow-sm transition-all gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
+        desktopBtn.className = 'hidden md:inline-flex items-center justify-center h-10 px-3.5 font-label-sm text-xs whitespace-nowrap uppercase bg-secondary-fixed text-primary rounded-lg shadow-sm transition-all gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
         desktopBtn.innerHTML = `
           <span class="material-symbols-outlined text-[18px]">verified_user</span>
-          <span class="max-w-[120px] truncate">${session.user.name.split(' ')[0]} (Portal)</span>
+          <span class="max-w-[115px] truncate">${session.user.name.split(' ')[0]} (Portal)</span>
         `;
       }
       if (mobileBtn) {
@@ -259,8 +264,12 @@
         leftBadge.classList.add('hidden');
         leftBadge.classList.remove('inline-flex');
       }
+      if (topbarPhone) {
+        topbarPhone.classList.remove('hidden', 'sm:flex');
+        topbarPhone.classList.add('flex');
+      }
       if (desktopBtn) {
-        desktopBtn.className = 'inline-flex items-center justify-center h-9 sm:h-11 px-2.5 sm:px-space-md font-label-sm text-[11px] sm:text-label-sm uppercase bg-primary-container text-on-primary hover:bg-primary-container/80 rounded-lg shadow-sm transition-all gap-1 sm:gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
+        desktopBtn.className = 'inline-flex items-center justify-center h-9 sm:h-10 px-2.5 sm:px-3.5 font-label-sm text-[11px] sm:text-xs whitespace-nowrap uppercase bg-primary-container text-on-primary hover:bg-primary-container/80 rounded-lg shadow-sm transition-all gap-1 sm:gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
         desktopBtn.innerHTML = `
           <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-secondary-fixed">account_circle</span>
           <span class="sm:hidden">Portal</span>
