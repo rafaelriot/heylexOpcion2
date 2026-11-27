@@ -310,6 +310,12 @@
         btn.classList.add('text-slate-400');
       }
     });
+    document.querySelectorAll('.mobile-caseta-tab-btn').forEach(btn => {
+      const isAct = btn.dataset.tab === tabId;
+      btn.className = isAct
+        ? 'mobile-caseta-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-accent text-brand-navy font-bold'
+        : 'mobile-caseta-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-slate-400 font-semibold';
+    });
 
     el.tabViews.forEach(view => {
       if (view.id === `view-${tabId}`) {
@@ -934,8 +940,11 @@
       }
     };
 
-    // Tabs
+    // Tabs (Desktop + Mobile Bottom Bar)
     el.tabButtons.forEach(btn => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+    document.querySelectorAll('.mobile-caseta-tab-btn').forEach(btn => {
       btn.onclick = () => switchTab(btn.dataset.tab);
     });
 

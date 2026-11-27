@@ -73,6 +73,19 @@
       b.className = (b.getAttribute('data-tab') === tabName && !configLabel) ? activeBtnCls : idleBtnCls;
     });
 
+    document.querySelectorAll('.mobile-dash-tab-btn').forEach((b) => {
+      const isAct = b.getAttribute('data-tab') === tabName && !configLabel;
+      b.className = isAct
+        ? 'mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold'
+        : 'mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold';
+    });
+    const mobCfg = document.getElementById('mobile-config-btn');
+    if (mobCfg) {
+      mobCfg.className = configLabel
+        ? 'min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold'
+        : 'min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold';
+    }
+
     const configBtn = document.getElementById('config-menu-btn');
     const configLabelEl = document.getElementById('config-menu-label');
     if (configBtn && configLabelEl) {
@@ -100,12 +113,23 @@
   }
 
   function bindEventListeners() {
-    // Navigation Tabs Controller
-    document.querySelectorAll('.dash-tab-btn').forEach((btn) => {
+    // Navigation Tabs Controller (Desktop + Mobile Bottom Bar)
+    document.querySelectorAll('.dash-tab-btn, .mobile-dash-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         activateTab(btn.getAttribute('data-tab'), null);
       });
     });
+
+    const mobileConfigBtn = document.getElementById('mobile-config-btn');
+    if (mobileConfigBtn) {
+      mobileConfigBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wrapper = document.getElementById('config-menu-wrapper');
+        const dropdown = document.getElementById('config-menu-dropdown');
+        if (wrapper) wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (dropdown) dropdown.classList.toggle('hidden');
+      });
+    }
 
     // Configuración Dropdown Controller (delegado para máxima resiliencia)
     const configWrapper = document.getElementById('config-menu-wrapper');

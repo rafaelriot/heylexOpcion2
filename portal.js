@@ -322,7 +322,7 @@
                   <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-lg">mail</span>
                   <input type="email" id="login-email" required placeholder="ejemplo@heylex.mx" 
                     value="residente@heylex.mx"
-                    class="w-full h-11 pl-10 pr-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
+                    class="w-full h-11 pl-10 pr-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-base sm:text-sm outline-none transition-all">
                 </div>
               </div>
 
@@ -332,7 +332,7 @@
                   <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-lg">lock</span>
                   <input type="password" id="login-password" required placeholder="••••••••" 
                     value="password123"
-                    class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-sm outline-none transition-all">
+                    class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-base sm:text-sm outline-none transition-all">
                   <button type="button" id="toggle-portal-password" aria-label="Mostrar u ocultar contraseña"
                     onclick="var i=document.getElementById('login-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
                     class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
@@ -444,25 +444,25 @@
         <div id="heylex-profile-card" class="relative w-full max-w-2xl bg-surface-container-lowest text-on-surface rounded-2xl shadow-2xl border border-outline-variant/30 overflow-hidden hidden transform transition-all duration-300 scale-95 my-auto max-h-[92vh] flex flex-col">
           
           <!-- Profile Top Header -->
-          <div class="bg-primary text-on-primary p-5 sm:p-6 shrink-0 relative flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-4">
-              <img id="user-avatar-img" src="" alt="Avatar" class="w-14 h-14 rounded-full border-2 border-secondary-fixed object-cover bg-surface-container">
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 id="profile-name" class="font-headline-md text-lg sm:text-xl font-bold leading-tight">Nombre Usuario</h3>
+          <div class="bg-primary text-on-primary p-4 sm:p-6 shrink-0 relative flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+            <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+              <img id="user-avatar-img" src="" alt="Avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 border-secondary-fixed object-cover bg-surface-container shrink-0">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <h3 id="profile-name" class="font-headline-md text-base sm:text-xl font-bold leading-tight truncate">Nombre Usuario</h3>
                   <span id="profile-role-badge" class="font-label-sm text-[10px] px-2 py-0.5 rounded bg-primary-container text-secondary-fixed font-bold uppercase">Propietario</span>
                 </div>
-                <p id="profile-community" class="font-body-sm text-xs text-primary-fixed mt-0.5">Residencial Cumbres Del Ángel - Casa 42-B</p>
-                <p id="profile-phone" class="font-body-sm text-[11px] text-on-primary/70">Tel: +52 993 123 4567</p>
+                <p id="profile-community" class="font-body-sm text-xs text-primary-fixed mt-0.5 truncate">Residencial Cumbres Del Ángel - Casa 42-B</p>
+                <p id="profile-phone" class="font-body-sm text-[11px] text-on-primary/70 truncate">Tel: +52 993 123 4567</p>
               </div>
             </div>
 
-            <div class="flex items-center gap-2 ml-auto">
-              <button id="logout-btn" title="Cerrar Sesión" class="h-8 w-8 rounded bg-error-container text-error hover:bg-error hover:text-on-error flex items-center justify-center transition-all">
-                <span class="material-symbols-outlined text-base">logout</span>
+            <div class="flex items-center gap-2 ml-auto shrink-0">
+              <button id="logout-btn" title="Cerrar Sesión" class="h-11 w-11 sm:h-9 sm:w-9 rounded-lg bg-error-container text-error hover:bg-error hover:text-on-error flex items-center justify-center transition-all">
+                <span class="material-symbols-outlined text-lg sm:text-base">logout</span>
               </button>
-              <button class="heylex-modal-close-btn h-8 w-8 rounded-full bg-surface-container-lowest/20 hover:bg-surface-container-lowest/30 flex items-center justify-center text-on-primary transition-all">
-                <span class="material-symbols-outlined text-base">close</span>
+              <button class="heylex-modal-close-btn h-11 w-11 sm:h-9 sm:w-9 rounded-full bg-surface-container-lowest/20 hover:bg-surface-container-lowest/30 flex items-center justify-center text-on-primary transition-all">
+                <span class="material-symbols-outlined text-lg sm:text-base">close</span>
               </button>
             </div>
           </div>
