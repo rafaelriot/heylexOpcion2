@@ -308,7 +308,7 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO `appcuotas` (
   `id_cuo`, `id_se`, `id_u`, `concepto_cuo`, `tipo_cuo`, `monto_cuo`, `fechavencimiento_cuo`, `estado_cuo`, `fechageneracion_cuo`
 ) VALUES
-(1, 2, 1665, 'Mantenimiento Mensual Noviembre 2026', 'ordinaria', 1850.00, '2026-11-10', 'pendiente', '2026-11-01 00:00:00'),
+(1, 2, 1665, 'Mantenimiento Mensual Vigente', 'ordinaria', 1850.00, DATE_ADD(CURDATE(), INTERVAL 15 DAY), 'pendiente', NOW()),
 (2, 2, 1665, 'Mantenimiento Mensual Octubre 2026', 'ordinaria', 1850.00, '2026-10-10', 'pagada', '2026-10-01 00:00:00'),
 (3, 2, 1666, 'Mantenimiento Mensual Octubre 2026', 'ordinaria', 1850.00, '2026-10-10', 'vencida', '2026-10-01 00:00:00'),
 (4, 2, 1666, 'Mantenimiento Mensual Septiembre 2026', 'ordinaria', 1850.00, '2026-09-10', 'vencida', '2026-09-01 00:00:00'),
@@ -319,6 +319,7 @@ INSERT INTO `appcuotas` (
 ON DUPLICATE KEY UPDATE
   `concepto_cuo` = VALUES(`concepto_cuo`),
   `monto_cuo` = VALUES(`monto_cuo`),
+  `fechavencimiento_cuo` = VALUES(`fechavencimiento_cuo`),
   `estado_cuo` = VALUES(`estado_cuo`);
 
 

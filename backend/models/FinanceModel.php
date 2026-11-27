@@ -6,9 +6,55 @@ require_once __DIR__ . '/BaseModel.php';
 
 class FinanceModel extends BaseModel {
     /**
+     * Transiciona automáticamente cuotas 'pendiente' cuya fecha límite ya venció (< CURDATE())
+     * a estado 'vencida' y suspende el acceso QR de los residentes afectados (RN-07).
+     */
+    public static function syncOverdueCuotas(PDO $pdo, ?int $idSe = null, ?int $userId = null): int {
+        if ($pdo->inTransaction()) {
+            return 0;
+        }
+        try {
+            $where = "estado_cuo = 'pendiente' AND fechavencimiento_cuo < CURDATE()";
+            $params = [];
+            if ($idSe !== null && $idSe > 0) {
+                $where .= " AND id_se = ?";
+                $params[] = $idSe;
+            }
+            if ($userId !== null && $userId > 0) {
+                $where .= " AND id_u = ?";
+                $params[] = $userId;
+            }
+
+            $stmtFind = $pdo->prepare("SELECT DISTINCT id_u FROM appcuotas WHERE {$where}");
+            $stmtFind->execute($params);
+            $affectedUsers = array_map('intval', $stmtFind->fetchAll(PDO::FETCH_COLUMN));
+            if (!$affectedUsers) {
+                return 0;
+            }
+
+            $stmtUpd = $pdo->prepare("UPDATE appcuotas SET estado_cuo = 'vencida' WHERE {$where}");
+            $stmtUpd->execute($params);
+            $updated = $stmtUpd->rowCount();
+
+            if ($updated > 0) {
+                $placeholders = implode(',', array_fill(0, count($affectedUsers), '?'));
+                $stmtSusp = $pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_ro = 5 AND id_u IN ({$placeholders})");
+                $stmtSusp->execute($affectedUsers);
+            }
+
+            return $updated;
+        } catch (Throwable $e) {
+            error_log('[HEYLEX FinanceModel::syncOverdueCuotas] ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
      * Obtiene cuotas filtradas por comunidad, residente y estatus
      */
     public function getCuotas(int $id_se = 2, ?int $id_u = null, string $status = ''): array {
+        $this->requireConnection();
+        self::syncOverdueCuotas($this->pdo, $id_se, $id_u);
         $sql = "
             SELECT 
                 c.*,
@@ -215,6 +261,8 @@ class FinanceModel extends BaseModel {
      * Calcula métricas financieras consolidadas (ingresos del mes, cartera vencida, tasa cobranza)
      */
     public function getMetrics(int $id_se = 2): array {
+        $this->requireConnection();
+        self::syncOverdueCuotas($this->pdo, $id_se);
         // Total cobrado en el mes
         $stmtRec = $this->pdo->prepare("
             SELECT COALESCE(SUM(p.monto_pag), 0) AS total_mes

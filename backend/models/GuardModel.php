@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/LicenseModel.php';
+require_once __DIR__ . '/FinanceModel.php';
 
 class GuardModel extends BaseModel {
 
@@ -58,23 +60,49 @@ class GuardModel extends BaseModel {
     }
 
     /**
-     * Evalúa credencial QR de un residente
+     * Evalúa credencial QR de un residente (valida vigencia 180s + tolerancia ±15s en QR dinámicos)
      */
     private function verifyResidentPass(string $payload, int $id_se): array {
         $parts = explode('|', $payload);
         $residentId = isset($parts[1]) ? (int)$parts[1] : 0;
+        $tokenPart = isset($parts[2]) ? trim($parts[2]) : '';
+        $expiresPart = isset($parts[3]) ? trim($parts[3]) : '';
+
+        if ($expiresPart !== '' && ctype_digit($expiresPart)) {
+            if ((int)$expiresPart < (time() - 15)) {
+                return [
+                    'ok' => true,
+                    'type' => 'RESIDENTE',
+                    'permitted' => false,
+                    'reason' => 'Código QR dinámico expirado (vigencia 180s). Solicita al residente actualizar su pase.',
+                    'payload' => $payload
+                ];
+            }
+        }
 
         if ($residentId > 0) {
-            $stmt = $this->pdo->prepare("SELECT * FROM usuarios WHERE id_u = ? LIMIT 1");
+            $stmt = $this->pdo->prepare("SELECT * FROM usuarios WHERE id_u = ? AND activo_u = 'y' LIMIT 1");
             $stmt->execute([$residentId]);
             $user = $stmt->fetch();
             if ($user) {
+                $expectedToken = !empty($user['tokenqr_u'])
+                    ? (string)$user['tokenqr_u']
+                    : ('HLX-RES-' . str_pad((string)$residentId, 5, '0', STR_PAD_LEFT));
+                if ($tokenPart !== '' && $tokenPart !== $expectedToken) {
+                    return [
+                        'ok' => true,
+                        'type' => 'RESIDENTE',
+                        'permitted' => false,
+                        'reason' => 'Token de credencial de residente inválido.',
+                        'payload' => $payload
+                    ];
+                }
                 return $this->evaluateResidentAccess($user, $id_se);
             }
         }
 
         // Si no vino por ID directo, buscar por coincidencia en tokenqr_u
-        $stmtToken = $this->pdo->prepare("SELECT * FROM usuarios WHERE tokenqr_u = ? OR ? LIKE CONCAT('%', tokenqr_u, '%') LIMIT 1");
+        $stmtToken = $this->pdo->prepare("SELECT * FROM usuarios WHERE activo_u = 'y' AND (tokenqr_u = ? OR ? LIKE CONCAT('%', tokenqr_u, '%')) LIMIT 1");
         $stmtToken->execute([$payload, $payload]);
         $user = $stmtToken->fetch();
         if ($user) {
@@ -91,15 +119,71 @@ class GuardModel extends BaseModel {
     }
 
     /**
-     * Valida estatus de cuotas y licencias del residente
+     * Valida pertenencia al fraccionamiento, licencia SaaS activa y estatus de cuotas del residente
      */
     private function evaluateResidentAccess(array $user, int $id_se): array {
         $id_u = (int)$user['id_u'];
+        $roleId = (int)($user['id_ro'] ?? 5);
         $fullName = trim("{$user['nombre_u']} {$user['apaterno_u']} {$user['amaterno_u']}");
         $unit = trim("{$user['calle_u']} {$user['numero_u']}") ?: 'General';
         $zone = $user['colonia_u'] ?: 'Residencial';
 
-        // 1. Verificar si tiene cuotas vencidas (mora)
+        if (($user['activo_u'] ?? 'y') !== 'y') {
+            return [
+                'ok' => true,
+                'type' => 'RESIDENTE',
+                'permitted' => false,
+                'residentId' => $id_u,
+                'name' => $fullName,
+                'unit' => $unit,
+                'zone' => $zone,
+                'reason' => 'Cuenta de residente dada de baja o inactiva.'
+            ];
+        }
+
+        // 0. Validar aislamiento estricto por fraccionamiento (RN-08) y licencia SaaS activa (RN-05)
+        $effectiveSe = $id_se;
+        if ($roleId !== 6) {
+            if ($id_se > 0) {
+                $stmtBelongs = $this->pdo->prepare("SELECT 1 FROM serviciosusuarios WHERE id_u = ? AND id_se = ? LIMIT 1");
+                $stmtBelongs->execute([$id_u, $id_se]);
+                if (!$stmtBelongs->fetchColumn()) {
+                    return [
+                        'ok' => true,
+                        'type' => 'RESIDENTE',
+                        'permitted' => false,
+                        'residentId' => $id_u,
+                        'name' => $fullName,
+                        'unit' => $unit,
+                        'zone' => $zone,
+                        'reason' => 'Acceso Denegado: El residente no pertenece a este fraccionamiento.'
+                    ];
+                }
+            } else {
+                $stmtSe = $this->pdo->prepare("SELECT id_se FROM serviciosusuarios WHERE id_u = ? LIMIT 1");
+                $stmtSe->execute([$id_u]);
+                $effectiveSe = (int)($stmtSe->fetchColumn() ?: 0);
+            }
+
+            if ($effectiveSe > 0) {
+                $licStatus = (new LicenseModel())->getCommunityLicenseStatus($effectiveSe);
+                if (!$licStatus['isActive']) {
+                    return [
+                        'ok' => true,
+                        'type' => 'RESIDENTE',
+                        'permitted' => false,
+                        'residentId' => $id_u,
+                        'name' => $fullName,
+                        'unit' => $unit,
+                        'zone' => $zone,
+                        'reason' => 'Acceso Denegado: La licencia SaaS del fraccionamiento se encuentra inactiva o expirada.'
+                    ];
+                }
+            }
+        }
+
+        // 1. Transición automática de cuotas vencidas (RN-07) y verificación de mora
+        FinanceModel::syncOverdueCuotas($this->pdo, $effectiveSe > 0 ? $effectiveSe : null, $id_u);
         $stmtCuotas = $this->pdo->prepare("SELECT COUNT(*) AS total_vencidas, SUM(monto_cuo) AS deuda_total FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
         $stmtCuotas->execute([$id_u]);
         $cuotas = $stmtCuotas->fetch();
@@ -200,14 +284,10 @@ class GuardModel extends BaseModel {
         $now = date('Y-m-d H:i:s');
         $validFrom = $visit['valid_from'];
         $validTo = $visit['valid_to'];
+        $visitSe = (int)($visit['id_se'] ?? 0);
 
-        // 1. Validar si el anfitrión está suspendido
-        $hostId = (int)$visit['id_u'];
-        $stmtCuotas = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
-        $stmtCuotas->execute([$hostId]);
-        $hostOverdue = (int)$stmtCuotas->fetchColumn();
-
-        if ($hostOverdue > 0 || (int)$visit['id_eu'] === 3) {
+        // 0. Validar aislamiento estricto de fraccionamiento (RN-08) y licencia SaaS activa (RN-05)
+        if ($id_se > 0 && $visitSe > 0 && $visitSe !== $id_se) {
             return [
                 'ok' => true,
                 'type' => 'VISITANTE',
@@ -217,7 +297,46 @@ class GuardModel extends BaseModel {
                 'vehiclePlate' => $plate,
                 'hostName' => $hostName,
                 'hostUnit' => $hostUnit,
-                'reason' => "Acceso Denegado: El residente anfitrión ({$hostName}, {$hostUnit}) tiene cuotas vencidas pendientes."
+                'reason' => 'Acceso Denegado: Este pase de visitante pertenece a otro fraccionamiento.'
+            ];
+        }
+        if ($visitSe > 0) {
+            $licStatus = (new LicenseModel())->getCommunityLicenseStatus($visitSe);
+            if (!$licStatus['isActive']) {
+                return [
+                    'ok' => true,
+                    'type' => 'VISITANTE',
+                    'permitted' => false,
+                    'visitId' => $visitId,
+                    'visitorName' => $visitorName,
+                    'vehiclePlate' => $plate,
+                    'hostName' => $hostName,
+                    'hostUnit' => $hostUnit,
+                    'reason' => 'Acceso Denegado: La licencia SaaS del fraccionamiento se encuentra inactiva o expirada.'
+                ];
+            }
+        }
+
+        // 1. Transición automática de cuotas vencidas y validación de anfitrión en mora (RN-07)
+        $hostId = (int)$visit['id_u'];
+        if ($hostId > 0) {
+            FinanceModel::syncOverdueCuotas($this->pdo, $visitSe > 0 ? $visitSe : null, $hostId);
+        }
+        $stmtCuotas = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+        $stmtCuotas->execute([$hostId]);
+        $hostOverdue = (int)$stmtCuotas->fetchColumn();
+
+        if ($hostOverdue > 0 || (int)$visit['id_eu'] === 3 || ($visit['qractivo_u'] ?? 'y') === 'n') {
+            return [
+                'ok' => true,
+                'type' => 'VISITANTE',
+                'permitted' => false,
+                'visitId' => $visitId,
+                'visitorName' => $visitorName,
+                'vehiclePlate' => $plate,
+                'hostName' => $hostName,
+                'hostUnit' => $hostUnit,
+                'reason' => "Acceso Denegado: El residente anfitrión ({$hostName}, {$hostUnit}) tiene cuotas vencidas o acceso suspendido."
             ];
         }
 
@@ -250,7 +369,21 @@ class GuardModel extends BaseModel {
             ];
         }
 
-        // 3. Validar vigencia temporal
+        // 3. Validar vigencia temporal completa [valid_from, valid_to]
+        if ($validFrom && $now < $validFrom) {
+            return [
+                'ok' => true,
+                'type' => 'VISITANTE',
+                'permitted' => false,
+                'visitId' => $visitId,
+                'visitorName' => $visitorName,
+                'vehiclePlate' => $plate,
+                'hostName' => $hostName,
+                'hostUnit' => $hostUnit,
+                'reason' => "Pase Aún No Vigente: Inicia el " . date('d/m/Y H:i', strtotime($validFrom))
+            ];
+        }
+
         if ($validTo && $now > $validTo) {
             return [
                 'ok' => true,
@@ -316,9 +449,9 @@ class GuardModel extends BaseModel {
         ]);
         $id_ha = (int)$this->pdo->lastInsertId();
 
-        // Si fue una visita de uso único y fue permitida, marcar como usada
+        // Si fue una visita de uso único ('unica') y fue permitida, marcar como usada; las de 'periodo' siguen activas (RN-08)
         if ($visitId > 0 && $result === 'permitido') {
-            $stmtUpd = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'usado' WHERE id_vp = ?");
+            $stmtUpd = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'usado' WHERE id_vp = ? AND tipovisita_vp = 'unica'");
             $stmtUpd->execute([$visitId]);
         }
 
@@ -343,9 +476,15 @@ class GuardModel extends BaseModel {
         $unit = trim((string)($data['unit'] ?? 'General'));
         $notes = trim((string)($data['notes'] ?? "Entrega / Servicio para {$unit}"));
 
-        // Buscar residente por lote si existe
-        $stmtUser = $this->pdo->prepare("SELECT id_u FROM usuarios WHERE calle_u LIKE ? OR numero_u LIKE ? LIMIT 1");
-        $stmtUser->execute(["%{$unit}%", "%{$unit}%"]);
+        // Buscar residente por lote estrictamente dentro del mismo fraccionamiento (RN-08)
+        $stmtUser = $this->pdo->prepare("
+            SELECT u.id_u
+            FROM usuarios u
+            INNER JOIN serviciosusuarios su ON su.id_u = u.id_u
+            WHERE su.id_se = ? AND u.activo_u = 'y' AND (u.calle_u LIKE ? OR u.numero_u LIKE ?)
+            LIMIT 1
+        ");
+        $stmtUser->execute([$id_se, "%{$unit}%", "%{$unit}%"]);
         $residentId = (int)($stmtUser->fetchColumn() ?: 0);
 
         // 1. Insertar visita exprés

@@ -959,7 +959,7 @@ const HeylexAPI = (function () {
         qrPayload: data.qrPayload,
         token: data.token,
         validUntil: data.validUntil,
-        expiresInSeconds: data.expiresInSeconds || 60,
+        expiresInSeconds: data.expiresInSeconds || 180,
         communityName: session.user.community?.name,
         residenceUnit: session.user.community?.unit,
         holderName: session.user.name
@@ -972,11 +972,20 @@ const HeylexAPI = (function () {
       return `${dir}caseta.html?qr=${encodeURIComponent(qrToken)}`;
     },
 
-    // 6. Invitaciones
+    // 6. Invitaciones (conectado a MySQL backend/api.php?action=invitations)
     async getInvitations() {
       const session = getStoredSession();
       if (!session) throw new Error('No hay sesión activa.');
-      await delay(200);
+      try {
+        const resp = await apiFetch('backend/api.php?action=invitations');
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data.ok && Array.isArray(data.invitations)) {
+          saveStoredInvites(data.invitations);
+          return data.invitations;
+        }
+      } catch (e) {
+        if (!USE_MOCK) throw e;
+      }
       return getStoredInvites();
     },
 
@@ -996,12 +1005,22 @@ const HeylexAPI = (function () {
           if (resp.status === 403) err.code = 'LICENSE_INACTIVE';
           throw err;
         }
-        if (resData.invitation) {
-          const invites = getStoredInvites();
-          invites.unshift(resData.invitation);
-          saveStoredInvites(invites);
-          return { success: true, invitation: resData.invitation };
-        }
+        const createdInv = resData.invitation || {
+          id: resData.id,
+          visitorName: data.visitorName,
+          vehiclePlate: (data.vehiclePlate || '').toUpperCase().trim(),
+          entryType: data.entryType || 'VEHICULAR',
+          accessType: data.accessType || 'SINGLE_USE',
+          validFrom: data.validFrom || new Date().toISOString(),
+          validTo: data.validTo || new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+          notes: data.notes || '',
+          status: 'ACTIVE',
+          qrCode: resData.qrCode
+        };
+        const invites = getStoredInvites();
+        invites.unshift(createdInv);
+        saveStoredInvites(invites);
+        return { success: true, invitation: createdInv };
       } catch (e) {
         if (e.code === 'LICENSE_INACTIVE' || !USE_MOCK || (e.message && !e.message.includes('Failed to fetch'))) {
           throw e;
@@ -1041,8 +1060,22 @@ const HeylexAPI = (function () {
     },
 
     async revokeInvitation(id) {
-      await delay(150);
-      const invites = getStoredInvites().filter((inv) => inv.id !== id);
+      if (id !== undefined && id !== null && /^\d+$/.test(String(id))) {
+        try {
+          const resp = await apiFetch(`backend/api.php?action=invitations&id=${encodeURIComponent(id)}`, {
+            method: 'DELETE'
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || 'No se pudo cancelar la invitación.');
+          }
+        } catch (e) {
+          if (!USE_MOCK || (e.message && !e.message.includes('Failed to fetch'))) {
+            throw e;
+          }
+        }
+      }
+      const invites = getStoredInvites().filter((inv) => String(inv.id) !== String(id));
       saveStoredInvites(invites);
       return { success: true };
     },

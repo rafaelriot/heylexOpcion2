@@ -24,18 +24,31 @@ class VisitModel extends BaseModel {
         $rows = $stmt->fetchAll();
 
         return array_map(function(array $row) {
+            $visitType = strtolower((string)($row['tipovisita_vp'] ?? 'unica'));
+            $entryType = strtolower((string)($row['tipocruce_vp'] ?? 'vehicular')) === 'peatonal' ? 'PEATONAL' : 'VEHICULAR';
+            $validFrom = "{$row['fechainicial_vp']} {$row['horainicial_vp']}";
+            $validUntil = "{$row['fechafinal_vp']} {$row['horafinal_vp']}";
+            $hoursDiff = (strtotime($validUntil) - strtotime($validFrom)) / 3600;
+            $accessType = $visitType === 'unica' ? 'SINGLE_USE' : ($hoursDiff >= 36 ? 'WEEKEND' : 'TEMPORARY_DAY');
+            $rawStatus = strtolower((string)($row['estado_vp'] ?? 'activo'));
+            $statusUpper = $rawStatus === 'activo' ? 'ACTIVE' : strtoupper($rawStatus);
+
             return [
                 'id' => (int)$row['id_vp'],
                 'qrCode' => $row['tokenqr_vp'],
                 'visitorName' => $row['nombre_vp'],
                 'visitorPhone' => $row['telefono_vp'],
-                'visitType' => $row['tipovisita_vp'],
-                'validFrom' => "{$row['fechainicial_vp']} {$row['horainicial_vp']}",
-                'validUntil' => "{$row['fechafinal_vp']} {$row['horafinal_vp']}",
+                'visitType' => $visitType,
+                'accessType' => $accessType,
+                'entryType' => $entryType,
+                'validFrom' => $validFrom,
+                'validTo' => $validUntil,
+                'validUntil' => $validUntil,
                 'vehiclePlate' => $row['observacionguardia_vp'],
                 'visitorMessage' => $row['observacionvisitante_vp'],
+                'notes' => $row['asunto_vp'],
                 'reason' => $row['asunto_vp'],
-                'status' => $row['estado_vp']
+                'status' => $statusUpper
             ];
         }, $rows);
     }
@@ -85,46 +98,122 @@ class VisitModel extends BaseModel {
     }
 
     /**
-     * Crea una nueva visita programada
+     * Crea una nueva visita programada (invitado o paquetería) y devuelve el objeto completo para el portal
      */
     public function createVisit(array $data): array {
-        $tokenQR = bin2hex(random_bytes(16));
-        $stmt = $this->pdo->prepare("
-            INSERT INTO appvisitasprogramadas (
-                id_se, id_u, origen_vp, nombre_vp, asunto_vp, telefono_vp,
-                tipovisita_vp, fechainicial_vp, horainicial_vp, fechafinal_vp, horafinal_vp,
-                tokenqr_vp, qractivo_vp, observacionguardia_vp, observacionvisitante_vp, estado_vp
-            ) VALUES (
-                ?, ?, 'web', ?, ?, ?,
-                ?, ?, ?, ?, ?,
-                ?, 'y', ?, ?, 'activo'
-            )
-        ");
+        $this->requireConnection();
         $id_se = (int)($data['communityId'] ?? 0);
         $id_u = (int)($data['residentId'] ?? 0);
         if ($id_se <= 0 || $id_u <= 0) {
             throw new InvalidArgumentException('Comunidad o residente inválidos para la invitación.');
         }
+
+        $visitorName = trim((string)($data['visitorName'] ?? ''));
+        if ($visitorName === '') {
+            throw new InvalidArgumentException('El nombre del visitante o empresa de paquetería es obligatorio.');
+        }
+
+        $accessType = strtoupper(trim((string)($data['accessType'] ?? '')));
+        $rawVisitType = strtolower(trim((string)($data['visitType'] ?? '')));
+        if ($rawVisitType === 'periodo' || in_array($accessType, ['TEMPORARY_DAY', 'WEEKEND'], true)) {
+            $visitType = 'periodo';
+        } else {
+            $visitType = 'unica';
+        }
+        if ($accessType === '') {
+            $accessType = $visitType === 'periodo' ? 'TEMPORARY_DAY' : 'SINGLE_USE';
+        }
+
+        $entryRaw = strtolower(trim((string)($data['entryType'] ?? 'vehicular')));
+        $entryTypeDb = ($entryRaw === 'peatonal') ? 'peatonal' : 'vehicular';
+        $entryTypeUi = strtoupper($entryTypeDb);
+
+        $nowTs = time();
+        $defaultHours = ($accessType === 'WEEKEND') ? 48 : 24;
+        $endTs = $nowTs + ($defaultHours * 3600);
+
+        $validFromDate = trim((string)($data['validFromDate'] ?? '')) ?: date('Y-m-d', $nowTs);
+        $validFromTime = trim((string)($data['validFromTime'] ?? '')) ?: date('H:i:s', $nowTs);
+        $validUntilDate = trim((string)($data['validUntilDate'] ?? '')) ?: date('Y-m-d', $endTs);
+        $validUntilTime = trim((string)($data['validUntilTime'] ?? '')) ?: date('H:i:s', $endTs);
+
+        $reason = trim((string)($data['notes'] ?? $data['reason'] ?? '')) ?: 'Visita Residencial';
+        $vehiclePlate = strtoupper(trim((string)($data['vehiclePlate'] ?? '')));
+        $visitorPhone = trim((string)($data['visitorPhone'] ?? ''));
+        $visitorMessage = trim((string)($data['visitorMessage'] ?? ''));
+        $tokenQR = 'HLX-VISIT-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO appvisitasprogramadas (
+                id_se, id_u, origen_vp, nombre_vp, asunto_vp, telefono_vp,
+                tipovisita_vp, tipocruce_vp, fechainicial_vp, horainicial_vp, fechafinal_vp, horafinal_vp,
+                tokenqr_vp, qractivo_vp, observacionguardia_vp, observacionvisitante_vp, estado_vp
+            ) VALUES (
+                ?, ?, 'web', ?, ?, ?,
+                ?, ?, ?, ?, ?, ?,
+                ?, 'y', ?, ?, 'activo'
+            )
+        ");
         $stmt->execute([
             $id_se,
             $id_u,
-            $data['visitorName'] ?? 'Visitante',
-            $data['reason'] ?? 'Visita Residencial',
-            $data['visitorPhone'] ?? '',
-            $data['visitType'] ?? 'unica',
-            $data['validFromDate'] ?? date('Y-m-d'),
-            $data['validFromTime'] ?? '00:00:00',
-            $data['validUntilDate'] ?? date('Y-m-d', strtotime('+1 day')),
-            $data['validUntilTime'] ?? '23:59:59',
+            $visitorName,
+            $reason,
+            $visitorPhone,
+            $visitType,
+            $entryTypeDb,
+            $validFromDate,
+            $validFromTime,
+            $validUntilDate,
+            $validUntilTime,
             $tokenQR,
-            $data['vehiclePlate'] ?? '',
-            $data['visitorMessage'] ?? ''
+            $vehiclePlate,
+            $visitorMessage
         ]);
 
+        $newId = (int)$this->pdo->lastInsertId();
+        $validFromFull = "{$validFromDate} {$validFromTime}";
+        $validUntilFull = "{$validUntilDate} {$validUntilTime}";
+
         return [
-            'id' => (int)$this->pdo->lastInsertId(),
-            'qrCode' => $tokenQR
+            'id' => $newId,
+            'qrCode' => $tokenQR,
+            'invitation' => [
+                'id' => $newId,
+                'visitorName' => $visitorName,
+                'visitorPhone' => $visitorPhone,
+                'vehiclePlate' => $vehiclePlate,
+                'entryType' => $entryTypeUi,
+                'accessType' => $accessType,
+                'visitType' => $visitType,
+                'validFrom' => $validFromFull,
+                'validTo' => $validUntilFull,
+                'validUntil' => $validUntilFull,
+                'notes' => $reason,
+                'reason' => $reason,
+                'status' => 'ACTIVE',
+                'qrCode' => $tokenQR,
+                'createdAt' => date('c')
+            ]
         ];
+    }
+
+    /**
+     * Cancela una visita programada (estado_vp = 'cancelado') validando pertenencia
+     */
+    public function cancelVisit(int $visitId, int $userId, bool $isAdmin, int $idSe): bool {
+        $this->requireConnection();
+        if ($visitId <= 0) {
+            return false;
+        }
+        if ($isAdmin) {
+            $stmt = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'cancelado', qractivo_vp = 'n' WHERE id_vp = ? AND id_se = ?");
+            $stmt->execute([$visitId, $idSe]);
+        } else {
+            $stmt = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'cancelado', qractivo_vp = 'n' WHERE id_vp = ? AND id_u = ?");
+            $stmt->execute([$visitId, $userId]);
+        }
+        return $stmt->rowCount() > 0;
     }
 }
 

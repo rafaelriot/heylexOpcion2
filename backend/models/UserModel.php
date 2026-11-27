@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
 require_once __DIR__ . '/LicenseModel.php';
+require_once __DIR__ . '/FinanceModel.php';
 
 class UserModel extends BaseModel {
     public function findByEmail(string $email): ?array {
@@ -92,7 +93,8 @@ class UserModel extends BaseModel {
         $stmtLic->execute([$idSe]);
         $lic = $stmtLic->fetch();
 
-        // Calcular adeudo vencido
+        // Transición automática de cuotas vencidas (RN-07) y cálculo de adeudo vencido
+        FinanceModel::syncOverdueCuotas($this->pdo, $idSe > 0 ? $idSe : null, $userId);
         $stmtDebt = $this->pdo->prepare("SELECT COALESCE(SUM(monto_cuo), 0) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
         $stmtDebt->execute([$userId]);
         $debt = (float)$stmtDebt->fetchColumn();

@@ -750,22 +750,32 @@
       }
 
       el.visitsTbody.innerHTML = visits.map(v => {
-        const isActive = (v.estatus_vp || '').toLowerCase() === 'activa';
+        const visitId = v.id ?? v.id_vp ?? '';
+        const visitorName = v.visitorName || v.nombre_vp || 'Visitante';
+        const vehiclePlate = v.vehiclePlate || v.placas_vp || 'N/A';
+        const hostName = v.hostName || v.residente_nombre || 'Residente';
+        const hostUnit = v.hostUnit || v.residente_unidad || 'General';
+        const validToRaw = v.validTo || v.fechafin_vp || '';
+        const rawStatus = String(v.status || v.estatus_vp || '').toLowerCase();
+        const isActive = rawStatus === 'activo' || rawStatus === 'activa' || rawStatus === 'active';
         const statusBadge = isActive
           ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-950 text-emerald-400 border border-emerald-500/40">Activa</span>`
-          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-800 text-slate-400">${v.estatus_vp || 'Usada'}</span>`;
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-800 text-slate-400">${v.status || v.estatus_vp || 'Usada'}</span>`;
+        const validToLabel = validToRaw
+          ? new Date(String(validToRaw).replace(' ', 'T')).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+          : 'Hoy';
 
         return `
           <tr class="hover:bg-brand-card/70 transition-colors">
-            <td class="p-3 font-bold text-white">${v.nombre_vp || 'Visitante'}</td>
-            <td class="p-3 font-mono text-amber-300 font-bold">${v.placas_vp || 'N/A'}</td>
-            <td class="p-3 text-slate-300">${v.residente_nombre || 'Residente'}</td>
-            <td class="p-3 text-slate-300">${v.residente_unidad || 'General'}</td>
-            <td class="p-3 text-slate-400 text-[11px]">${v.fechafin_vp ? new Date(v.fechafin_vp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Hoy'}</td>
+            <td class="p-3 font-bold text-white">${visitorName}</td>
+            <td class="p-3 font-mono text-amber-300 font-bold">${vehiclePlate}</td>
+            <td class="p-3 text-slate-300">${hostName}</td>
+            <td class="p-3 text-slate-300">${hostUnit}</td>
+            <td class="p-3 text-slate-400 text-[11px]">${validToLabel}</td>
             <td class="p-3">${statusBadge}</td>
             <td class="p-3 text-right">
               ${isActive ? `
-                <button class="btn-direct-entry px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase shadow transition-all" data-id="${v.id_vp}" data-name="${v.nombre_vp}" data-plate="${v.placas_vp}" data-unit="${v.residente_unidad}">
+                <button class="btn-direct-entry px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase shadow transition-all" data-id="${visitId}" data-name="${visitorName}" data-plate="${vehiclePlate}" data-unit="${hostUnit}">
                   Dar Entrada
                 </button>
               ` : `<span class="text-slate-500 text-xs">—</span>`}

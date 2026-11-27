@@ -167,14 +167,14 @@ class AuthController extends BaseController {
         $token = !empty($user['tokenqr_u'])
             ? $user['tokenqr_u']
             : ('HLX-RES-' . str_pad((string)$userId, 5, '0', STR_PAD_LEFT));
-        $expiresAt = time() + 60;
+        $expiresAt = time() + 180;
         $qrPayload = "HLX-RES|{$userId}|{$token}|{$expiresAt}";
 
         Response::success([
             'qrPayload' => $qrPayload,
             'token' => $token,
             'validUntil' => date('c', $expiresAt),
-            'expiresInSeconds' => 60
+            'expiresInSeconds' => 180
         ]);
     }
 }

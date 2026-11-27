@@ -56,6 +56,21 @@ class VisitController extends BaseController {
                 Response::error($e->getMessage(), 400);
             }
             Response::success($res, 'Invitación creada exitosamente');
+        } elseif ($method === 'DELETE') {
+            if (!$this->isResident() && !$this->isAdmin()) {
+                Response::error('No tiene permisos para cancelar invitaciones.', 403);
+            }
+            $input = $this->getJsonInput();
+            $visitId = (int)($this->getQueryInt('id', 0) ?: ($input['id'] ?? 0));
+            if ($visitId <= 0) {
+                Response::error('ID de invitación inválido.', 400);
+            }
+            $id_se = $this->resolveCommunityId($this->requestedCommunityId());
+            $ok = $this->visitModel->cancelVisit($visitId, $this->authUserId(), $this->isAdmin(), $id_se);
+            if (!$ok) {
+                Response::error('Invitación no encontrada o sin permiso para cancelarla.', 404);
+            }
+            Response::success(['cancelledId' => $visitId], 'Invitación cancelada exitosamente.');
         } else {
             Response::error('Method Not Allowed', 405);
         }

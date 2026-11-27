@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/FinanceModel.php';
 
 class ResidentModel extends BaseModel {
     /**
      * Obtiene el listado de residentes de una comunidad con cálculo de adeudos y meses vencidos
      */
     public function getResidents(int $id_se = 2, string $filter = 'ALL', string $search = ''): array {
+        $this->requireConnection();
+        FinanceModel::syncOverdueCuotas($this->pdo, $id_se);
         $filter = strtoupper(trim($filter));
         $search = trim($search);
 
@@ -60,8 +63,8 @@ class ResidentModel extends BaseModel {
         return array_map(function(array $r) use ($id_se) {
             $fullName = trim("{$r['nombre_u']} {$r['apaterno_u']} {$r['amaterno_u']}");
             $unit = trim("{$r['calle_u']} {$r['numero_u']}" . (!empty($r['numerointerior_u']) ? "-{$r['numerointerior_u']}" : ''));
-            $isAct = ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y');
-            $commId = ($id_se === 2) ? 'com_001' : 'com_002';
+            $isAct = ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y' && (float)$r['debt_amount'] <= 0);
+            $commId = ($id_se === 2) ? 'com_001' : (($id_se === 1) ? 'com_002' : (string)$id_se);
             $lastPay = !empty($r['last_payment_date']) ? substr($r['last_payment_date'], 0, 10) : 'Sin registro';
 
             return [

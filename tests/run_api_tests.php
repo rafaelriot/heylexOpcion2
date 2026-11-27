@@ -161,7 +161,7 @@ testAssert(apiCall('GET', 'finance_metrics', null, $genToken, '&id_se=2')['code'
 testAssert(apiCall('GET', 'cuotas', null, $resToken)['code'] === 200, 'Residente consulta sus cuotas -> 200');
 
 $resQr = apiCall('POST', 'generate_resident_pass', [], $resToken);
-testAssert($resQr['code'] === 200 && !empty($resQr['data']['qrPayload']), 'Residente activo genera QR propio -> 200');
+testAssert($resQr['code'] === 200 && !empty($resQr['data']['qrPayload']) && (int)($resQr['data']['expiresInSeconds'] ?? 0) === 180, 'Residente activo genera QR propio con vigencia 180s -> 200');
 
 $suspQr = apiCall('POST', 'generate_resident_pass', [], $suspToken);
 testAssert($suspQr['code'] === 403, 'Residente vencido bloqueado en QR propio -> 403');
@@ -173,11 +173,20 @@ if (!empty($resQr['data']['qrPayload'])) {
     $qrLink = $baseHost . '/caseta.html?qr=' . urlencode((string)$resQr['data']['qrPayload']);
     $pubVerify = apiCall('GET', 'verify_qr_link', null, null, '&qr=' . urlencode($qrLink));
     testAssert(
-        $pubVerify['code'] === 200 && ($pubVerify['data']['valid'] ?? false) === true && !isset($pubVerify['data']['debtAmount']) && !isset($pubVerify['data']['phone']),
-        'verify_qr_link publico valida URL completa sin exponer telefono ni adeudo'
+        $pubVerify['code'] === 200 && ($pubVerify['data']['valid'] ?? false) === true && !empty($pubVerify['data']['holderName']) && !isset($pubVerify['data']['debtAmount']) && !isset($pubVerify['data']['phone']),
+        'verify_qr_link publico valida URL completa, devuelve holderName y oculta telefono/adeudo'
     );
     $grdVerify = apiCall('POST', 'verify_pass', ['qrPayload' => $qrLink], $grdToken);
     testAssert($grdVerify['code'] === 200 && ($grdVerify['data']['permitted'] ?? false) === true, 'Guardia verify_pass extrae ?qr= de URL y autoriza acceso');
+
+    // QR dinamico expirado (> 180s + 15s tolerancia) debe ser rechazado en caseta (RN-08)
+    $expQr = 'HLX-RES|1665|HLX-RES-MENDOZA-42B|' . (time() - 600);
+    $expVerify = apiCall('POST', 'verify_pass', ['qrPayload' => $expQr], $grdToken);
+    testAssert($expVerify['code'] === 200 && ($expVerify['data']['permitted'] ?? true) === false, 'RN-08: Caseta rechaza QR dinamico de residente expirado');
+
+    // Aislamiento de caseta por fraccionamiento: residente de Cumbres (id_se=2) escaneado en Altavista (id_se=1) -> denegado
+    $crossGate = apiCall('POST', 'verify_pass', ['qrPayload' => (string)$resQr['data']['qrPayload']], $genToken, '&id_se=1');
+    testAssert($crossGate['code'] === 200 && ($crossGate['data']['permitted'] ?? true) === false, 'RN-08: Caseta rechaza QR de residente perteneciente a otro fraccionamiento');
 }
 
 // -----------------------------------------------------------------------------
@@ -353,6 +362,81 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
                     'role' => 'ADMINISTRADOR', 'communityId' => $newCommId, 'firstName' => 'QA', 'lastName' => 'AdminExtra',
                     'email' => "qa_adm_ex_{$ts}@heylex.mx", 'password' => 'Pass1234!'
                 ], $genToken)['code'] === 409, 'RN-01: 2do ADMINISTRADOR en fraccionamiento nuevo bloqueado -> 409');
+            }
+        }
+
+        // 5e. RN-08: Visitas 'periodo' (24h) vs 'unica' (1 uso) y cancelacion en BD
+        $invPer = apiCall('POST', 'invitations', [
+            'visitorName' => 'Paqueteria Periodo QA',
+            'vehiclePlate' => 'QA-PER-24',
+            'entryType' => 'VEHICULAR',
+            'accessType' => 'TEMPORARY_DAY',
+            'notes' => 'Entrega QA 24h'
+        ], $resToken);
+        $perQr = (string)($invPer['data']['qrCode'] ?? '');
+        $perId = (int)($invPer['data']['id'] ?? 0);
+        testAssert(
+            $invPer['code'] === 200 && str_starts_with($perQr, 'HLX-VISIT-') && ($invPer['data']['invitation']['visitType'] ?? '') === 'periodo',
+            'RN-08: Residente crea invitacion periodo (24h) con objeto completo -> 200'
+        );
+        if ($perId > 0 && $perQr !== '') {
+            $v1 = apiCall('POST', 'verify_pass', ['qrPayload' => $perQr], $grdToken);
+            testAssert($v1['code'] === 200 && ($v1['data']['permitted'] ?? false) === true, 'RN-08: Guardia verifica pase periodo (1er cruce) -> permitido');
+            apiCall('POST', 'record_access', ['type' => 'VISITANTE', 'result' => 'PERMITTED', 'direction' => 'entrada', 'visitId' => $perId, 'reason' => 'QA 1er cruce periodo'], $grdToken);
+            $v2 = apiCall('POST', 'verify_pass', ['qrPayload' => $perQr], $grdToken);
+            testAssert($v2['code'] === 200 && ($v2['data']['permitted'] ?? false) === true, 'RN-08: Pase periodo sigue valido tras primer ingreso');
+            $delPer = apiCall('DELETE', 'invitations', ['id' => $perId], $resToken, "&id={$perId}");
+            testAssert($delPer['code'] === 200, 'RN-08: Residente cancela pase de visita en BD -> 200');
+            $v3 = apiCall('POST', 'verify_pass', ['qrPayload' => $perQr], $grdToken);
+            testAssert($v3['code'] === 200 && ($v3['data']['permitted'] ?? true) === false, 'RN-08: Pase cancelado es rechazado en caseta');
+        }
+
+        $invOne = apiCall('POST', 'invitations', [
+            'visitorName' => 'Invitado Unico QA',
+            'entryType' => 'PEATONAL',
+            'accessType' => 'SINGLE_USE',
+            'notes' => 'Visita unica QA'
+        ], $resToken);
+        $oneQr = (string)($invOne['data']['qrCode'] ?? '');
+        $oneId = (int)($invOne['data']['id'] ?? 0);
+        if ($oneId > 0 && $oneQr !== '') {
+            apiCall('POST', 'record_access', ['type' => 'VISITANTE', 'result' => 'PERMITTED', 'direction' => 'entrada', 'visitId' => $oneId, 'reason' => 'QA ingreso unico'], $grdToken);
+            $vOne2 = apiCall('POST', 'verify_pass', ['qrPayload' => $oneQr], $grdToken);
+            testAssert($vOne2['code'] === 200 && ($vOne2['data']['permitted'] ?? true) === false, 'RN-08: Pase de un solo uso queda invalidado tras primer ingreso');
+        }
+
+        // 5f. RN-07: Transicion automatica de cuota pendiente -> vencida, suspension y reactivacion al pagar
+        $qaFinResId = !empty($okRedeem['data']['user']['id']) ? (int)$okRedeem['data']['user']['id'] : 0;
+        if ($qaFinResId > 0) {
+            $pastDue = date('Y-m-d', strtotime('-5 days'));
+            $cCuo = apiCall('POST', 'cuotas', [
+                'communityId' => 2,
+                'residentId' => $qaFinResId,
+                'concept' => 'Cuota QA Vencida Automatica',
+                'type' => 'ordinaria',
+                'amount' => 500.00,
+                'dueDate' => $pastDue
+            ], $admToken);
+            $qaCuoId = (int)($cCuo['data']['id'] ?? 0);
+            testAssert($cCuo['code'] === 200 && $qaCuoId > 0, 'RN-07: Admin genera cuota con fecha pasada -> 200');
+            if ($qaCuoId > 0) {
+                $qList = apiCall('GET', 'cuotas', null, $admToken, "&id_se=2&id_u={$qaFinResId}");
+                $foundVencida = false;
+                foreach ($qList['data']['cuotas'] ?? [] as $cq) {
+                    if ((int)($cq['id'] ?? 0) === $qaCuoId && ($cq['status'] ?? '') === 'vencida') {
+                        $foundVencida = true;
+                    }
+                }
+                testAssert($foundVencida, 'RN-07: Cuota pendiente con fecha pasada pasa automaticamente a vencida');
+
+                $payRes = apiCall('POST', 'register_payment', [
+                    'cuotaId' => $qaCuoId,
+                    'amount' => 500.00,
+                    'method' => 'transferencia',
+                    'reference' => 'QA-SPEI-' . $ts
+                ], $admToken);
+                testAssert($payRes['code'] === 200 && ($payRes['data']['accessReactivated'] ?? false) === true, 'RN-07: Pagar cuota vencida reactiva acceso automaticamente -> 200');
+                testAssert(apiCall('POST', 'register_payment', ['cuotaId' => $qaCuoId, 'amount' => 500.00], $admToken)['code'] === 409, 'RN-07: Doble pago sobre cuota ya pagada devuelve 409');
             }
         }
     } finally {

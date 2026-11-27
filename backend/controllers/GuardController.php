@@ -42,8 +42,8 @@ class GuardController extends BaseController {
             'type' => $type,
             'statusLabel' => $valid ? 'PASE VÁLIDO' : 'PASE INVÁLIDO O EXPIRADO',
             'reason' => $reason,
-            'holderName' => $valid ? ($result['visit']['visitorName'] ?? ($result['resident']['name'] ?? null)) : null,
-            'validUntil' => $result['visit']['validUntil'] ?? null
+            'holderName' => $valid ? ($result['visitorName'] ?? ($result['name'] ?? null)) : null,
+            'validUntil' => $valid ? ($result['validTo'] ?? null) : null
         ]);
     }
 
