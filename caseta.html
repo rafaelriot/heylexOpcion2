@@ -22,34 +22,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              navy: "#001c38",
-              blue: "#002546",
-              accent: "#d4f034",
-              dark: "#030914",
-              card: "#0b1626",
-              cardHover: "#112038",
-              border: "#192c47",
-              glow: "#10b981",
-              denied: "#ef4444"
-            }
-          },
-          fontFamily: {
-            sans: ["Montserrat", "sans-serif"],
-            mono: ["JetBrains Mono", "monospace"]
-          }
-        }
-      }
-    };
-  </script>
+  <!-- Compiled Tailwind CSS -->
+  <link rel="stylesheet" href="dist/app.min.css?v=20261127j">
 
   <style>
     body {
@@ -90,6 +64,45 @@
       background: linear-gradient(90deg, transparent, #d4f034, transparent);
       box-shadow: 0 0 12px #d4f034;
       animation: scanline 2.2s ease-in-out infinite;
+    }
+    /* Mobile Card View Tables (< 768px) */
+    @media (max-width: 767px) {
+      table.mobile-card-table { min-width: 0 !important; width: 100% !important; }
+      table.mobile-card-table thead { display: none; }
+      table.mobile-card-table tbody { display: flex; flex-direction: column; gap: 0.75rem; background: transparent !important; }
+      table.mobile-card-table tbody tr {
+        display: block;
+        background: #0b1626;
+        border: 1px solid #192c47;
+        border-radius: 0.875rem;
+        padding: 0.5rem 0.75rem;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      }
+      table.mobile-card-table tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.45rem 0 !important;
+        border-bottom: 1px solid rgba(25, 44, 71, 0.7);
+        text-align: right;
+        white-space: normal !important;
+        max-width: none !important;
+      }
+      table.mobile-card-table tbody td:last-child { border-bottom: none; padding-top: 0.6rem !important; }
+      table.mobile-card-table tbody td[colspan] { display: block; text-align: center; border-bottom: none; }
+      table.mobile-card-table tbody td[colspan]::before { display: none; }
+      table.mobile-card-table tbody td::before {
+        content: attr(data-label);
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #94a3b8;
+        text-align: left;
+        flex-shrink: 0;
+        max-width: 44%;
+      }
     }
   </style>
 </head>
@@ -241,8 +254,8 @@
           </div>
         </div>
 
-        <!-- Testing Simulation Buttons (For fast demo of the 4 test cases) -->
-        <div class="pt-2 border-t border-brand-border/60 flex flex-wrap items-center gap-2 text-xs">
+        <!-- Testing Simulation Buttons (Only shown in localhost or ?demo=1) -->
+        <div id="caseta-quick-demo-bar" class="hidden pt-2 border-t border-brand-border/60 flex flex-wrap items-center gap-2 text-xs">
           <span class="text-slate-400 font-bold uppercase text-[10px] tracking-wider mr-1">Pruebas Rápidas:</span>
           <button type="button" onclick="window.quickVerify('HLX-RES|usr_001|com_001|DEMO_AL_CORRIENTE')" class="quick-test-btn cursor-pointer px-3 py-2 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 font-bold shadow transition-all active:scale-95" data-code="HLX-RES|usr_001|com_001|DEMO_AL_CORRIENTE">
             🟩 Residente Al Corriente
@@ -435,7 +448,7 @@
     <!-- TAB 2: VISITAS DEL DÍA                                                -->
     <!-- ===================================================================== -->
     <div id="view-visits" class="tab-view hidden space-y-4">
-      <div class="bg-brand-card rounded-2xl p-5 border border-brand-border shadow-lg space-y-4">
+      <div class="bg-brand-card rounded-2xl p-3.5 sm:p-5 border border-brand-border shadow-lg space-y-4">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-bold text-white">Visitas Programadas para Hoy</h3>
@@ -448,14 +461,14 @@
               id="search-visits-input" 
               type="text" 
               placeholder="Buscar por visitante, placa o lote..."
-              class="w-full pl-9 pr-3 py-2 rounded-xl bg-brand-dark border border-brand-border text-xs text-white placeholder:text-slate-500 outline-none focus:border-brand-accent"
+              class="w-full pl-9 pr-8 py-2 rounded-xl bg-brand-dark border border-brand-border text-xs text-white placeholder:text-slate-500 outline-none focus:border-brand-accent"
             >
           </div>
         </div>
 
         <!-- Visits Table -->
-        <div class="overflow-x-auto rounded-xl border border-brand-border">
-          <table class="w-full text-left text-xs">
+        <div class="overflow-x-auto md:rounded-xl md:border md:border-brand-border">
+          <table class="mobile-card-table w-full text-left text-xs">
             <thead class="bg-brand-navy border-b border-brand-border text-[11px] font-bold uppercase text-slate-400">
               <tr>
                 <th class="p-3">Visitante</th>
@@ -479,7 +492,7 @@
     <!-- TAB 3: REGISTRO DE PAQUETERÍA Y PROVEEDORES EXPRÉS                    -->
     <!-- ===================================================================== -->
     <div id="view-delivery" class="tab-view hidden space-y-4">
-      <div class="bg-brand-card rounded-2xl p-6 border border-brand-border shadow-lg max-w-2xl mx-auto space-y-5">
+      <div class="bg-brand-card rounded-2xl p-4 sm:p-6 border border-brand-border shadow-lg max-w-2xl mx-auto space-y-5">
         <div>
           <h3 class="text-lg font-bold text-white flex items-center gap-2">
             <span class="material-symbols-outlined text-brand-accent">local_shipping</span>
@@ -544,7 +557,7 @@
     <!-- TAB 4: BITÁCORA FORENSE EN VIVO                                       -->
     <!-- ===================================================================== -->
     <div id="view-logs" class="tab-view hidden space-y-4">
-      <div class="bg-brand-card rounded-2xl p-5 border border-brand-border shadow-lg space-y-4">
+      <div class="bg-brand-card rounded-2xl p-3.5 sm:p-5 border border-brand-border shadow-lg space-y-4">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div>
             <h3 class="text-base font-bold text-white">Bitácora Forense de Cruces en Vivo</h3>
@@ -552,14 +565,14 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <button id="btn-refresh-logs" class="p-2 rounded-lg bg-brand-dark hover:bg-brand-cardHover border border-brand-border text-slate-400 hover:text-white" title="Actualizar Bitácora">
+            <button id="btn-refresh-logs" class="min-h-[40px] min-w-[40px] p-2 rounded-lg bg-brand-dark hover:bg-brand-cardHover border border-brand-border text-slate-400 hover:text-white flex items-center justify-center" title="Actualizar Bitácora">
               <span class="material-symbols-outlined text-lg">refresh</span>
             </button>
           </div>
         </div>
 
-        <div class="overflow-x-auto rounded-xl border border-brand-border">
-          <table class="w-full text-left text-xs">
+        <div class="overflow-x-auto md:rounded-xl md:border md:border-brand-border">
+          <table class="mobile-card-table w-full text-left text-xs">
             <thead class="bg-brand-navy border-b border-brand-border text-[11px] font-bold uppercase text-slate-400">
               <tr>
                 <th class="p-3">Hora / Fecha</th>
@@ -600,13 +613,13 @@
       <form id="guard-login-form" class="space-y-3.5 text-left">
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-300 mb-1">Correo del Oficial</label>
-          <input id="login-email" type="email" required value="guardia@heylex.mx" class="w-full h-11 px-3.5 rounded-xl bg-brand-dark border border-brand-border text-base sm:text-xs text-white outline-none focus:border-brand-accent">
+          <input id="login-email" type="email" required placeholder="oficial@fraccionamiento.mx" class="w-full h-11 px-3.5 rounded-xl bg-brand-dark border border-brand-border text-base sm:text-xs text-white outline-none focus:border-brand-accent placeholder:text-slate-500">
         </div>
 
         <div>
           <label class="block text-[11px] font-bold uppercase text-slate-300 mb-1">Contraseña</label>
           <div class="relative">
-            <input id="login-password" type="password" required value="guardia123" class="w-full h-11 pl-3.5 pr-12 rounded-xl bg-brand-dark border border-brand-border text-base sm:text-xs text-white outline-none focus:border-brand-accent">
+            <input id="login-password" type="password" required placeholder="Ingresa tu contraseña" class="w-full h-11 pl-3.5 pr-12 rounded-xl bg-brand-dark border border-brand-border text-base sm:text-xs text-white outline-none focus:border-brand-accent placeholder:text-slate-500">
             <button type="button" id="toggle-guard-password" aria-label="Mostrar u ocultar contraseña"
               onclick="var i=document.getElementById('login-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
               class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-slate-400 hover:text-brand-accent transition-colors">
@@ -615,9 +628,22 @@
           </div>
         </div>
 
+        <div id="caseta-demo-box" class="hidden p-3 rounded-xl bg-brand-dark border border-brand-border text-[11px] text-slate-300 space-y-1">
+          <div class="font-bold text-brand-accent flex items-center gap-1">
+            <span class="material-symbols-outlined text-xs">info</span> Modo local / demostración:
+          </div>
+          <div>• <strong class="text-white">guardia@heylex.mx</strong> · <span class="font-mono">guardia123</span></div>
+        </div>
+
         <button type="submit" class="w-full py-3 rounded-xl bg-brand-accent hover:bg-lime-400 text-brand-navy font-black text-xs uppercase shadow-lg transition-transform active:scale-95">
           Ingresar al Módulo de Caseta
         </button>
+
+        <div class="pt-1 text-center">
+          <button type="button" id="caseta-forgot-pass-btn" class="text-[11px] font-semibold text-slate-400 hover:text-brand-accent hover:underline">
+            ¿Olvidaste tu contraseña? Solicitar soporte
+          </button>
+        </div>
       </form>
 
       <div class="pt-3 border-t border-brand-border/60 text-[11px] text-slate-400">
@@ -672,10 +698,10 @@
   </nav>
 
   <!-- SCRIPTS -->
-  <script src="jsQR.js?v=20261127g"></script>
-  <script src="ui-dialogs.js?v=20261127g"></script>
-  <script src="api.js?v=20261127g"></script>
-  <script src="caseta.js?v=20261127g"></script>
+  <script src="jsQR.js?v=20261127j"></script>
+  <script src="ui-dialogs.js?v=20261127j"></script>
+  <script src="api.js?v=20261127j"></script>
+  <script src="caseta.js?v=20261127j"></script>
 </body>
 </html>
 

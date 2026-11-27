@@ -1,11 +1,13 @@
 // HEYLEX PWA Service Worker (sw.js)
-const CACHE_NAME = 'heylex-pwa-v22';
+const CACHE_NAME = 'heylex-pwa-v23';
 
 const STATIC_ASSETS = [
   './',
   'index.html',
   'admin.html',
   'caseta.html',
+  'dist/landing.min.css',
+  'dist/app.min.css',
   'manifest.json',
   'api.js',
   'portal.js',

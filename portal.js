@@ -10,6 +10,11 @@
   let currentResidentPass = null;
   let deferredInstallPrompt = null;
 
+  function isDemoEnvironment() {
+    const h = window.location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || new URLSearchParams(window.location.search).get('demo') === '1';
+  }
+
   // Initialize once DOM is ready
   document.addEventListener('DOMContentLoaded', () => {
     initServiceWorker();
@@ -329,8 +334,7 @@
                 <label class="block font-label-sm text-xs font-bold uppercase text-on-surface mb-1">Correo Electrónico Registrado</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-lg">mail</span>
-                  <input type="email" id="login-email" required placeholder="ejemplo@heylex.mx" 
-                    value="residente@heylex.mx"
+                  <input type="email" id="login-email" required placeholder="tu-correo@ejemplo.mx" 
                     class="w-full h-11 pl-10 pr-3 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-base sm:text-sm outline-none transition-all">
                 </div>
               </div>
@@ -339,8 +343,7 @@
                 <label class="block font-label-sm text-xs font-bold uppercase text-on-surface mb-1">Contraseña</label>
                 <div class="relative">
                   <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-lg">lock</span>
-                  <input type="password" id="login-password" required placeholder="••••••••" 
-                    value="password123"
+                  <input type="password" id="login-password" required placeholder="Ingresa tu contraseña" 
                     class="w-full h-11 pl-10 pr-12 rounded-lg bg-surface-container-low border border-outline-variant focus:border-secondary-fixed focus:bg-surface-container-lowest text-base sm:text-sm outline-none transition-all">
                   <button type="button" id="toggle-portal-password" aria-label="Mostrar u ocultar contraseña"
                     onclick="var i=document.getElementById('login-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
@@ -350,12 +353,12 @@
                 </div>
               </div>
 
-              <div class="p-3 bg-surface-container-low rounded-lg border border-outline-variant/40 text-[11px] text-on-surface-variant space-y-1">
+              <div id="portal-demo-box" class="hidden p-3 bg-surface-container-low rounded-lg border border-outline-variant/40 text-[11px] text-on-surface-variant space-y-1">
                 <div class="font-bold text-primary flex items-center gap-1">
-                  <span class="material-symbols-outlined text-sm text-secondary">info</span> Cuentas de demostración disponibles:
+                  <span class="material-symbols-outlined text-sm text-secondary">info</span> Modo local / demostración:
                 </div>
-                <div>• <span class="font-mono text-primary font-bold">residente@heylex.mx</span> (Licencia Activa / Privilegios Completos)</div>
-                <div>• <span class="font-mono text-error font-bold">suspendido@heylex.mx</span> (Licencia Suspendida por Cuota)</div>
+                <div>• <span class="font-mono text-primary font-bold">residente@heylex.mx</span> (Licencia Activa)</div>
+                <div>• <span class="font-mono text-error font-bold">suspendido@heylex.mx</span> (Licencia Suspendida)</div>
                 <div class="text-[10px] text-on-surface-variant/80">Contraseña para ambas: <span class="font-mono font-bold">password123</span></div>
               </div>
 
@@ -364,7 +367,10 @@
                 <span>Ingresar al Portal</span>
               </button>
 
-              <div class="pt-2 text-center border-t border-outline-variant/30">
+              <div class="pt-2 flex flex-col items-center gap-2 border-t border-outline-variant/30">
+                <button type="button" id="portal-forgot-pass-btn" class="text-[11px] font-semibold text-on-surface-variant hover:text-primary hover:underline">
+                  ¿Olvidaste tu contraseña? Solicitar apoyo
+                </button>
                 <button type="button" id="show-redeem-form-btn" class="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1">
                   <span class="material-symbols-outlined text-sm text-secondary">vpn_key</span>
                   <span>¿Tienes un código de invitación? Crear mi cuenta</span>
@@ -810,6 +816,27 @@
     // Login Form Submit
     const loginForm = document.getElementById('heylex-login-form');
     loginForm.addEventListener('submit', handleLoginSubmit);
+
+    // Demo environment prefill & Forgot Password helper
+    if (isDemoEnvironment()) {
+      const demoBox = document.getElementById('portal-demo-box');
+      if (demoBox) demoBox.classList.remove('hidden');
+      const emailEl = document.getElementById('login-email');
+      const passEl = document.getElementById('login-password');
+      if (emailEl && !emailEl.value) emailEl.value = 'residente@heylex.mx';
+      if (passEl && !passEl.value) passEl.value = 'password123';
+    }
+    const forgotPassBtn = document.getElementById('portal-forgot-pass-btn');
+    if (forgotPassBtn) {
+      forgotPassBtn.addEventListener('click', () => {
+        window.HeylexUI.alert({
+          title: 'Recuperación de Contraseña',
+          message: 'Para restablecer tu contraseña de residente de forma segura, solicítalo directamente a la Administración de tu fraccionamiento o contáctanos:\n\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
+          type: 'info',
+          okText: 'Entendido'
+        });
+      });
+    }
 
     // Toggle Login <-> Canje de Código
     const redeemForm = document.getElementById('heylex-redeem-form');

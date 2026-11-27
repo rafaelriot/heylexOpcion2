@@ -83,6 +83,74 @@
     btnRefreshLogs: document.getElementById('btn-refresh-logs')
   };
 
+  function isDemoEnvironment() {
+    const h = window.location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || new URLSearchParams(window.location.search).get('demo') === '1';
+  }
+
+  function hydrateMobileTableLabels(tbody) {
+    if (!tbody) return;
+    const table = tbody.closest('table');
+    if (!table) return;
+    const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length === 1 && cells[0].hasAttribute('colspan')) return;
+      cells.forEach((td, i) => {
+        if (headers[i]) td.setAttribute('data-label', headers[i]);
+      });
+    });
+  }
+
+  function renderCasetaTableSkeleton(tbody, colCount, rows = 4) {
+    if (!tbody) return;
+    const trs = [];
+    for (let r = 0; r < rows; r++) {
+      trs.push(`<tr><td colspan="${colCount}" class="p-3"><div class="animate-pulse flex items-center gap-3"><div class="h-3.5 bg-slate-800 rounded w-1/4"></div><div class="h-3.5 bg-slate-800/80 rounded w-1/3"></div><div class="h-3.5 bg-slate-800/60 rounded w-1/5 ml-auto"></div></div></td></tr>`);
+    }
+    tbody.innerHTML = trs.join('');
+  }
+
+  function initDemoAndLoginHelpers() {
+    if (isDemoEnvironment()) {
+      const quickBar = document.getElementById('caseta-quick-demo-bar');
+      if (quickBar) quickBar.classList.remove('hidden');
+      const demoBox = document.getElementById('caseta-demo-box');
+      if (demoBox) demoBox.classList.remove('hidden');
+      const emailEl = document.getElementById('login-email');
+      const passEl = document.getElementById('login-password');
+      if (emailEl && !emailEl.value) emailEl.value = 'guardia@heylex.mx';
+      if (passEl && !passEl.value) passEl.value = 'guardia123';
+    }
+    const forgotBtn = document.getElementById('caseta-forgot-pass-btn');
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', () => {
+        window.HeylexUI.alert({
+          title: 'Soporte de Acceso en Caseta',
+          message: 'Para restablecer tu contraseña de Oficial de Seguridad, comunícate con el Administrador de tu fraccionamiento o con soporte HEYLEX:\n\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
+          type: 'info',
+          okText: 'Entendido'
+        });
+      });
+    }
+    if (el.searchVisits && el.searchVisits.parentElement && !el.searchVisits.parentElement.querySelector('.clear-search-btn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clear-search-btn hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center';
+      btn.setAttribute('aria-label', 'Limpiar búsqueda');
+      btn.innerHTML = '<span class="material-symbols-outlined text-sm">close</span>';
+      el.searchVisits.parentElement.appendChild(btn);
+      const sync = () => btn.classList.toggle('hidden', !el.searchVisits.value);
+      el.searchVisits.addEventListener('input', sync);
+      btn.addEventListener('click', () => {
+        el.searchVisits.value = '';
+        sync();
+        el.searchVisits.dispatchEvent(new Event('input', { bubbles: true }));
+        el.searchVisits.focus();
+      });
+    }
+  }
+
   /* =========================================================================
    * 1. AUDIO SYNTHESIZER (Web Audio API - Cero dependencias externas)
    * ======================================================================= */
@@ -672,7 +740,7 @@
    * ======================================================================= */
   async function loadVisits(search = '') {
     if (!el.visitsTbody) return;
-    el.visitsTbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Cargando visitas programadas...</td></tr>`;
+    renderCasetaTableSkeleton(el.visitsTbody, 7, 4);
 
     try {
       const visits = await window.HeylexAPI.getGuardVisits(search, currentCommunityId);
@@ -705,6 +773,7 @@
           </tr>
         `;
       }).join('');
+      hydrateMobileTableLabels(el.visitsTbody);
 
       // Wire up direct entry buttons
       el.visitsTbody.querySelectorAll('.btn-direct-entry').forEach(btn => {
@@ -812,7 +881,7 @@
    * ======================================================================= */
   async function loadLogs() {
     if (!el.logsTbody) return;
-    el.logsTbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Consultando historial forense...</td></tr>`;
+    renderCasetaTableSkeleton(el.logsTbody, 8, 5);
 
     try {
       const logs = await window.HeylexAPI.getAccessLogs(30);
@@ -845,6 +914,7 @@
           </tr>
         `;
       }).join('');
+      hydrateMobileTableLabels(el.logsTbody);
     } catch (e) {
       el.logsTbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-red-400">Error al consultar bitácora: ${e.message}</td></tr>`;
     }
@@ -1082,6 +1152,7 @@
 
   // Inicialización robusta independientemente del ciclo de vida del DOM
   function init() {
+    initDemoAndLoginHelpers();
     updateSoundUI();
     startClock();
     initSession();

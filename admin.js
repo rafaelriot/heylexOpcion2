@@ -27,8 +27,158 @@
   let cuotasSearch = '';
   let pagosSearch = '';
 
+  function isDemoEnvironment() {
+    const h = window.location.hostname;
+    return h === 'localhost' || h === '127.0.0.1' || new URLSearchParams(window.location.search).get('demo') === '1';
+  }
+
+  function initDemoAndLoginHelpers() {
+    if (isDemoEnvironment()) {
+      const demoBox = document.getElementById('admin-demo-box');
+      if (demoBox) demoBox.classList.remove('hidden');
+      const emailEl = document.getElementById('admin-email');
+      const passEl = document.getElementById('admin-password');
+      if (emailEl && !emailEl.value) emailEl.value = 'admin@heylex.mx';
+      if (passEl && !passEl.value) passEl.value = 'admin123';
+    }
+    const forgotBtn = document.getElementById('admin-forgot-pass-btn');
+    if (forgotBtn) {
+      forgotBtn.addEventListener('click', () => {
+        window.HeylexUI.alert({
+          title: 'Recuperación de Acceso',
+          message: 'Por seguridad de nivel bancario, el restablecimiento de contraseñas administrativas lo realiza el Administrador General.\n\nContacto de soporte HEYLEX:\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
+          type: 'info',
+          okText: 'Entendido'
+        });
+      });
+    }
+  }
+
+  const MOBILE_TAB_META = {
+    residents: { title: 'Residentes', icon: 'group', group: 'Principal' },
+    access_logs: { title: 'Bitácora de Caseta', icon: 'history', group: 'Principal' },
+    visits: { title: 'Visitas Programadas', icon: 'qr_code_2', group: 'Principal' },
+    finance: { title: 'Finanzas y Cobranza', icon: 'payments', group: 'Principal' },
+    users: { title: 'Configuración › Usuarios', icon: 'manage_accounts', group: 'Config' },
+    enrollment: { title: 'Configuración › Códigos', icon: 'key', group: 'Config' },
+    communities: { title: 'Configuración › Fraccionamientos', icon: 'location_city', group: 'Config' },
+    licenses: { title: 'Configuración › Licencias', icon: 'workspace_premium', group: 'Config' }
+  };
+
+  function updateMobileSectionHeader(tabName, configLabel = null) {
+    const titleEl = document.getElementById('mobile-section-title');
+    const iconEl = document.getElementById('mobile-section-icon');
+    const badgeEl = document.getElementById('mobile-section-badge');
+    const meta = MOBILE_TAB_META[tabName] || { title: configLabel || tabName, icon: 'dashboard', group: 'Sección' };
+    if (titleEl) titleEl.textContent = meta.title;
+    if (iconEl) iconEl.textContent = meta.icon;
+    if (badgeEl) badgeEl.textContent = meta.group;
+  }
+
+  function hydrateMobileTableLabels(tbody) {
+    if (!tbody) return;
+    const table = tbody.closest('table');
+    if (!table) return;
+    const headers = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    tbody.querySelectorAll('tr').forEach(tr => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length === 1 && cells[0].hasAttribute('colspan')) return;
+      cells.forEach((td, i) => {
+        if (headers[i]) td.setAttribute('data-label', headers[i]);
+      });
+    });
+  }
+
+  function renderTableSkeleton(tbody, colCount, rows = 4) {
+    if (!tbody) return;
+    const trs = [];
+    for (let r = 0; r < rows; r++) {
+      trs.push(`<tr><td colspan="${colCount}" class="py-3 px-4"><div class="animate-pulse flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-gray-200 shrink-0"></div><div class="flex-1 space-y-1.5"><div class="h-3 bg-gray-200 rounded w-1/3"></div><div class="h-2.5 bg-gray-100 rounded w-1/2"></div></div><div class="h-5 bg-gray-200 rounded-full w-20 shrink-0"></div></div></td></tr>`);
+    }
+    tbody.innerHTML = trs.join('');
+  }
+
+  function exportTableToCsv(tableId, filePrefix) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const rawHeaders = Array.from(table.querySelectorAll('thead th')).map(th => th.textContent.trim());
+    const skipIdx = new Set();
+    rawHeaders.forEach((h, i) => {
+      const low = h.toLowerCase();
+      if (low.includes('acci') || low.includes('comprobante')) skipIdx.add(i);
+    });
+    const headers = rawHeaders.filter((_, i) => !skipIdx.has(i));
+    const rows = Array.from(table.querySelectorAll('tbody tr')).filter(tr => {
+      const tds = tr.querySelectorAll('td');
+      return tds.length > 1 || (tds.length === 1 && !tds[0].hasAttribute('colspan'));
+    });
+
+    if (rows.length === 0) {
+      window.HeylexUI.alert({
+        title: 'Sin Datos para Exportar',
+        message: 'No hay registros visibles en la tabla actual para generar el archivo CSV.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    const escCsv = (text) => {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      return `"${clean.replace(/"/g, '""')}"`;
+    };
+
+    const lines = [headers.map(escCsv).join(',')];
+    rows.forEach(tr => {
+      const cols = Array.from(tr.querySelectorAll('td'))
+        .filter((_, i) => !skipIdx.has(i))
+        .map(td => escCsv(td.innerText || td.textContent));
+      lines.push(cols.join(','));
+    });
+
+    const csvBlob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(csvBlob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `heylex_${filePrefix}_${dateTag}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exportado: heylex_${filePrefix}_${dateTag}.csv (${rows.length} registros)`);
+  }
+
+  function initSearchClearButtons() {
+    const ids = [
+      'resident-search-input', 'users-search-input', 'logs-search-input',
+      'visits-search-input', 'codes-search-input', 'cuotas-search-input',
+      'pagos-search-input', 'communities-search-input', 'licenses-search-input'
+    ];
+    ids.forEach((id) => {
+      const input = document.getElementById(id);
+      if (!input || !input.parentElement || input.parentElement.querySelector('.clear-search-btn')) return;
+      input.classList.add('pr-8');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'clear-search-btn hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-gray-400 hover:text-primary hover:bg-gray-100 flex items-center justify-center';
+      btn.setAttribute('aria-label', 'Limpiar búsqueda');
+      btn.innerHTML = '<span class="material-symbols-outlined text-sm">close</span>';
+      input.parentElement.appendChild(btn);
+      const sync = () => btn.classList.toggle('hidden', !input.value);
+      input.addEventListener('input', sync);
+      btn.addEventListener('click', () => {
+        input.value = '';
+        sync();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initServiceWorker();
+    initDemoAndLoginHelpers();
+    initSearchClearButtons();
     checkAdminSession();
     bindEventListeners();
     initDbHealthCheck();
@@ -99,6 +249,7 @@
     }
 
     currentTab = tabName;
+    updateMobileSectionHeader(tabName, configLabel);
     document.querySelectorAll('.dash-pane').forEach((pane) => pane.classList.add('hidden'));
     const activePane = document.getElementById(`tab-pane-${currentTab}`);
     if (activePane) activePane.classList.remove('hidden');
@@ -176,12 +327,26 @@
       }
     });
 
-    // Refresh buttons
+    // Refresh & CSV Export buttons
     const refLogs = document.getElementById('refresh-logs-btn');
     if (refLogs) refLogs.addEventListener('click', loadAccessLogsTable);
 
     const refVisits = document.getElementById('refresh-visits-btn');
     if (refVisits) refVisits.addEventListener('click', loadAllVisitsTable);
+
+    const expResBtn = document.getElementById('btn-export-residents-csv');
+    if (expResBtn) expResBtn.addEventListener('click', () => exportTableToCsv('residents-table', 'residentes'));
+
+    const expLogsBtn = document.getElementById('btn-export-logs-csv');
+    if (expLogsBtn) expLogsBtn.addEventListener('click', () => exportTableToCsv('logs-table', 'bitacora_accesos'));
+
+    const expFinBtn = document.getElementById('btn-export-finance-csv');
+    if (expFinBtn) {
+      expFinBtn.addEventListener('click', () => {
+        if (financeView === 'pagos') exportTableToCsv('pagos-table', 'pagos_condominales');
+        else exportTableToCsv('cuotas-table', 'cuotas_condominales');
+      });
+    }
 
     // Filtros inteligentes: Bitácora de Caseta
     document.querySelectorAll('.logs-filter-btn').forEach((btn) => {
@@ -684,6 +849,12 @@
       document.getElementById('kpi-active-residents').textContent = metrics.activeResidents;
       document.getElementById('kpi-suspended-residents').textContent = metrics.suspendedResidents;
       document.getElementById('kpi-debt-amount').textContent = `$${metrics.totalDebt.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+      const cAll = document.getElementById('filter-count-all');
+      const cAct = document.getElementById('filter-count-active');
+      const cSus = document.getElementById('filter-count-suspended');
+      if (cAll) cAll.textContent = `(${metrics.totalResidents})`;
+      if (cAct) cAct.textContent = `(${metrics.activeResidents})`;
+      if (cSus) cSus.textContent = `(${metrics.suspendedResidents})`;
     } catch (err) {
       console.error('Error cargando KPIs:', err);
     }
@@ -694,7 +865,7 @@
     const emptyState = document.getElementById('table-empty-state');
     const searchVal = document.getElementById('resident-search-input').value;
 
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">Cargando padrón...</td></tr>`;
+    renderTableSkeleton(tbody, 6, 4);
 
     try {
       const residents = await window.HeylexAPI.getCommunityResidents(currentCommunityId, currentFilter, searchVal);
@@ -776,6 +947,7 @@
 
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
 
       // Bind dynamic row actions
       tbody.querySelectorAll('.suspend-btn').forEach((btn) => {
@@ -858,7 +1030,7 @@
     const tbody = document.getElementById('logs-table-body');
     const badge = document.getElementById('logs-count-badge');
     if (!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">Cargando bitácora de caseta...</td></tr>`;
+    renderTableSkeleton(tbody, 7, 5);
 
     try {
       const logs = await window.HeylexAPI.getAccessLogs(100, logsFilter, logsSearch);
@@ -900,6 +1072,7 @@
         `;
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
     } catch (e) {
       tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-error">Error al cargar bitácora: ${e.message}</td></tr>`;
     }
@@ -910,7 +1083,7 @@
     const tbody = document.getElementById('visits-table-body');
     const badge = document.getElementById('visits-count-badge');
     if (!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">Cargando monitor de visitas programadas...</td></tr>`;
+    renderTableSkeleton(tbody, 6, 4);
 
     try {
       const visits = await window.HeylexAPI.getAllVisits(visitsFilter, visitsSearch);
@@ -950,6 +1123,7 @@
         `;
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
     } catch (e) {
       tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-error">Error al cargar visitas: ${e.message}</td></tr>`;
     }
@@ -960,7 +1134,7 @@
     const tbody = document.getElementById('enrollment-table-body');
     const badge = document.getElementById('codes-count-badge');
     if (!tbody) return;
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">Cargando códigos de enrolamiento...</td></tr>`;
+    renderTableSkeleton(tbody, 7, 4);
 
     try {
       const codes = await window.HeylexAPI.getEnrollmentCodes(codesFilter, codesSearch);
@@ -1012,6 +1186,7 @@
         `;
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
 
       // Bind copy buttons
       tbody.querySelectorAll('.copy-code-btn').forEach(btn => {
@@ -1072,7 +1247,7 @@
     const emptyState = document.getElementById('cuotas-empty-state');
     if (!tbody) return;
 
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">Cargando libro de cuotas...</td></tr>`;
+    renderTableSkeleton(tbody, 7, 4);
 
     try {
       const cuotas = await window.HeylexAPI.getCuotas({
@@ -1144,6 +1319,7 @@
         `;
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
 
       // Bind direct payment buttons
       tbody.querySelectorAll('.register-payment-direct-btn').forEach(btn => {
@@ -1177,7 +1353,7 @@
     const emptyState = document.getElementById('pagos-empty-state');
     if (!tbody) return;
 
-    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-gray-400">Cargando libro de pagos...</td></tr>`;
+    renderTableSkeleton(tbody, 8, 4);
 
     try {
       const pagos = await window.HeylexAPI.getPagos({
@@ -1232,6 +1408,7 @@
         `;
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
 
       tbody.querySelectorAll('.view-payment-receipt-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1467,7 +1644,7 @@
     if (!tbody) return;
 
     const q = (document.getElementById('communities-search-input')?.value || '').trim().toLowerCase();
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando fraccionamientos...</td></tr>`;
+    renderTableSkeleton(tbody, 5, 3);
 
     try {
       let communities = await window.HeylexAPI.getAdminCommunities();
@@ -1539,6 +1716,7 @@
         tr.querySelector('.delete-comm-btn').addEventListener('click', () => handleDeleteCommunity(c));
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar fraccionamientos.'}</td></tr>`;
     }
@@ -1718,7 +1896,7 @@
     if (!tbody) return;
 
     const searchVal = document.getElementById('licenses-search-input')?.value || '';
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando licencias...</td></tr>`;
+    renderTableSkeleton(tbody, 5, 3);
 
     try {
       const licenses = await window.HeylexAPI.getLicenses(searchVal);
@@ -1781,6 +1959,7 @@
         tr.querySelector('.delete-lic-btn').addEventListener('click', () => handleDeleteLicense(lic));
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar licencias.'}</td></tr>`;
     }
@@ -1915,7 +2094,7 @@
     if (!tbody || !currentCommunityId) return;
 
     const searchVal = document.getElementById('users-search-input')?.value || '';
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-gray-400">Cargando usuarios...</td></tr>`;
+    renderTableSkeleton(tbody, 5, 4);
 
     try {
       const users = await window.HeylexAPI.getCommunityUsers(currentCommunityId, currentRoleFilter, searchVal);
@@ -1976,6 +2155,7 @@
         tr.querySelector('.delete-user-btn').addEventListener('click', () => handleDeleteUser(u));
         tbody.appendChild(tr);
       });
+      hydrateMobileTableLabels(tbody);
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-red-500 text-xs">${err.message || 'Error al cargar usuarios.'}</td></tr>`;
     }
