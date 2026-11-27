@@ -90,10 +90,10 @@
     const configLabelEl = document.getElementById('config-menu-label');
     if (configBtn && configLabelEl) {
       if (configLabel) {
-        configBtn.className = 'px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0';
+        configBtn.className = 'hidden md:flex px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase items-center gap-2 shadow transition-all shrink-0';
         configLabelEl.textContent = `Configuración · ${configLabel}`;
       } else {
-        configBtn.className = 'px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
+        configBtn.className = 'hidden md:flex px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
         configLabelEl.textContent = 'Configuración';
       }
     }
@@ -124,9 +124,7 @@
     if (mobileConfigBtn) {
       mobileConfigBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const wrapper = document.getElementById('config-menu-wrapper');
         const dropdown = document.getElementById('config-menu-dropdown');
-        if (wrapper) wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
         if (dropdown) dropdown.classList.toggle('hidden');
       });
     }

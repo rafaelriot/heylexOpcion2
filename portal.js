@@ -240,8 +240,7 @@
         leftBadge.classList.add('inline-flex');
       }
       if (desktopBtn) {
-        desktopBtn.classList.remove('bg-primary-container', 'text-on-primary');
-        desktopBtn.classList.add('bg-secondary-fixed', 'text-primary');
+        desktopBtn.className = 'hidden md:inline-flex items-center justify-center h-11 px-space-md font-label-sm text-label-sm uppercase bg-secondary-fixed text-primary rounded-lg shadow-sm transition-all gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
         desktopBtn.innerHTML = `
           <span class="material-symbols-outlined text-[18px]">verified_user</span>
           <span class="max-w-[120px] truncate">${session.user.name.split(' ')[0]} (Portal)</span>
@@ -261,10 +260,11 @@
         leftBadge.classList.remove('inline-flex');
       }
       if (desktopBtn) {
-        desktopBtn.className = 'inline-flex items-center justify-center h-11 px-space-md font-label-sm text-label-sm uppercase bg-primary-container text-on-primary hover:bg-primary-container/80 rounded-lg shadow-sm transition-all gap-1.5 font-bold border border-secondary-fixed/30';
+        desktopBtn.className = 'inline-flex items-center justify-center h-9 sm:h-11 px-2.5 sm:px-space-md font-label-sm text-[11px] sm:text-label-sm uppercase bg-primary-container text-on-primary hover:bg-primary-container/80 rounded-lg shadow-sm transition-all gap-1 sm:gap-1.5 font-bold border border-secondary-fixed/30 shrink-0';
         desktopBtn.innerHTML = `
-          <span class="material-symbols-outlined text-[18px] text-secondary-fixed">account_circle</span>
-          <span>Acceso Residentes</span>
+          <span class="material-symbols-outlined text-[16px] sm:text-[18px] text-secondary-fixed">account_circle</span>
+          <span class="sm:hidden">Portal</span>
+          <span class="hidden sm:inline">Acceso Residentes</span>
         `;
       }
       if (mobileBtn) {
