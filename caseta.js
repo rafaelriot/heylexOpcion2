@@ -175,6 +175,19 @@
       return;
     }
 
+    if (userRole === 'ADMINISTRADOR' && !currentSession.user?.communityLicense?.isActive) {
+      if (el.loginModal) el.loginModal.classList.add('hidden');
+      window.HeylexUI.alert({
+        title: 'Licencia Inactiva',
+        message: 'La licencia de tu fraccionamiento está inactiva o pendiente de pago. Actívala primero en el Panel Administrativo.',
+        type: 'warning',
+        okText: 'Ir al Panel'
+      }).then(() => {
+        window.location.href = 'admin.html';
+      });
+      return;
+    }
+
     hideLoginModal();
     populateGuardProfile();
     applyCommunityScope(currentSession.user);

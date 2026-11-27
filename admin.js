@@ -11,6 +11,7 @@
   let currentRoleFilter = 'ALL';
   let currentTab = 'residents';
   let residentToSuspend = null;
+  let isDashboardLicenseLocked = false;
 
   // Filtros inteligentes para pestañas secundarias
   let logsFilter = 'ALL';
@@ -141,6 +142,16 @@
 
     window.addEventListener('heylex:session-expired', () => {
       showLoginView();
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      const session = window.HeylexAPI.getCurrentSession();
+      if (session && session.user && isAdminRole(session.user.role)) {
+        const locked = session.user.role === 'ADMINISTRADOR' && (!session.user.communityLicense || !session.user.communityLicense.isActive);
+        applyLicenseLockState(locked, session.user.communityLicense);
+      } else if (event.persisted) {
+        checkAdminSession();
+      }
     });
 
     // Refresh buttons
@@ -419,6 +430,8 @@
   }
 
   function showLoginView() {
+    isDashboardLicenseLocked = false;
+    applyLicenseLockState(false);
     document.getElementById('admin-login-view').classList.remove('hidden');
     document.getElementById('admin-dashboard-view').classList.add('hidden');
   }
@@ -448,16 +461,44 @@
     return communities;
   }
 
+  function setNavLinkDisabled(el, disabled) {
+    if (!el) return;
+    el.classList.toggle('pointer-events-none', disabled);
+    el.classList.toggle('opacity-45', disabled);
+    el.classList.toggle('cursor-not-allowed', disabled);
+    if (disabled) {
+      el.setAttribute('aria-disabled', 'true');
+      el.setAttribute('tabindex', '-1');
+    } else {
+      el.removeAttribute('aria-disabled');
+      el.removeAttribute('tabindex');
+    }
+  }
+
   function applyLicenseLockState(locked, licenseInfo = null) {
+    isDashboardLicenseLocked = Boolean(locked);
     const dash = document.getElementById('admin-dashboard-view');
     const banner = document.getElementById('license-inactive-banner');
     const msg = document.getElementById('license-inactive-msg');
+    const commSelector = document.getElementById('community-selector');
+    const casetaLink = document.getElementById('header-caseta-link');
+    const landingLink = document.getElementById('admin-landing-link');
+
+    setNavLinkDisabled(casetaLink, isDashboardLicenseLocked);
+    setNavLinkDisabled(landingLink, isDashboardLicenseLocked);
+
+    if (commSelector) {
+      commSelector.disabled = isDashboardLicenseLocked;
+      commSelector.classList.toggle('opacity-50', isDashboardLicenseLocked);
+      commSelector.classList.toggle('cursor-not-allowed', isDashboardLicenseLocked);
+    }
+
     if (!dash) return;
 
     if (banner) {
-      banner.classList.toggle('hidden', !locked);
+      banner.classList.toggle('hidden', !isDashboardLicenseLocked);
     }
-    if (msg && locked) {
+    if (msg && isDashboardLicenseLocked) {
       const statusText = licenseInfo?.status === 'expirado'
         ? `Tu licencia venció el ${licenseInfo.validUntil || ''}.`
         : 'Tu fraccionamiento no tiene una licencia activa/pagada.';
@@ -467,9 +508,9 @@
     const buttons = dash.querySelectorAll('button');
     buttons.forEach(btn => {
       if (btn.id === 'admin-logout-btn' || btn.id === 'activate-license-submit-btn') return;
-      btn.disabled = locked;
-      btn.classList.toggle('opacity-45', locked);
-      btn.classList.toggle('cursor-not-allowed', locked);
+      btn.disabled = isDashboardLicenseLocked;
+      btn.classList.toggle('opacity-45', isDashboardLicenseLocked);
+      btn.classList.toggle('cursor-not-allowed', isDashboardLicenseLocked);
     });
   }
 
@@ -562,6 +603,10 @@
       tasks.push(loadLicensesTable());
     }
     await Promise.all(tasks);
+    if (isDashboardLicenseLocked) {
+      const session = window.HeylexAPI.getCurrentSession();
+      applyLicenseLockState(true, session?.user?.communityLicense);
+    }
   }
 
   async function loadMetrics() {
