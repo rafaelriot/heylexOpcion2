@@ -456,7 +456,7 @@
         </div>
 
         <!-- ================= 2. DASHBOARD / PERFIL MODAL ================= -->
-        <div id="heylex-profile-card" class="relative w-full max-w-2xl bg-surface-container-lowest text-on-surface rounded-2xl shadow-2xl border border-outline-variant/30 overflow-hidden hidden transform transition-all duration-300 scale-95 my-auto max-h-[92vh] flex flex-col">
+        <div id="heylex-profile-card" class="relative w-full max-w-3xl bg-surface-container-lowest text-on-surface rounded-2xl shadow-2xl border border-outline-variant/30 overflow-hidden hidden transform transition-all duration-300 scale-95 my-auto max-h-[92vh] flex flex-col">
           
           <!-- Profile Top Header -->
           <div class="bg-primary text-on-primary p-4 sm:p-6 shrink-0 relative flex flex-wrap items-center justify-between gap-3 sm:gap-4">
@@ -492,21 +492,21 @@
           </div>
 
           <!-- Navigation Tabs -->
-          <div class="flex border-b border-surface-container-high bg-surface-container-low px-4 sm:px-6 shrink-0 gap-2 overflow-x-auto">
-            <button id="tab-btn-access" class="portal-tab-btn active px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-secondary text-primary">
-              <span class="material-symbols-outlined text-lg">qr_code_scanner</span>
+          <div class="flex border-b border-surface-container-high bg-surface-container-low px-3 sm:px-6 shrink-0 gap-1 sm:gap-2 overflow-x-auto">
+            <button id="tab-btn-access" class="portal-tab-btn active px-3 py-3 font-label-sm font-bold uppercase text-[11px] sm:text-xs flex items-center gap-1.5 border-b-2 border-secondary text-primary shrink-0 whitespace-nowrap focus:outline-none">
+              <span class="material-symbols-outlined text-base sm:text-lg">qr_code_scanner</span>
               <span>Mi Pase QR</span>
             </button>
-            <button id="tab-btn-invites" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary">
-              <span class="material-symbols-outlined text-lg">group_add</span>
+            <button id="tab-btn-invites" class="portal-tab-btn px-3 py-3 font-label-sm font-bold uppercase text-[11px] sm:text-xs flex items-center gap-1.5 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0 whitespace-nowrap focus:outline-none">
+              <span class="material-symbols-outlined text-base sm:text-lg">group_add</span>
               <span>Invitados y Paquetería</span>
             </button>
-            <button id="tab-btn-details" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0">
-              <span class="material-symbols-outlined text-lg">badge</span>
+            <button id="tab-btn-details" class="portal-tab-btn px-3 py-3 font-label-sm font-bold uppercase text-[11px] sm:text-xs flex items-center gap-1.5 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0 whitespace-nowrap focus:outline-none">
+              <span class="material-symbols-outlined text-base sm:text-lg">badge</span>
               <span>Datos del Inmueble</span>
             </button>
-            <button id="tab-btn-community" class="portal-tab-btn px-4 py-3 font-label-sm font-bold uppercase text-xs flex items-center gap-2 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0">
-              <span class="material-symbols-outlined text-lg">campaign</span>
+            <button id="tab-btn-community" class="portal-tab-btn px-3 py-3 font-label-sm font-bold uppercase text-[11px] sm:text-xs flex items-center gap-1.5 border-b-2 border-transparent text-on-surface-variant hover:text-primary shrink-0 whitespace-nowrap focus:outline-none">
+              <span class="material-symbols-outlined text-base sm:text-lg">campaign</span>
               <span>Avisos y Amenidades</span>
             </button>
           </div>
@@ -727,24 +727,24 @@
 
             <!-- TAB 4: AVISOS (COMUNICADOS) Y AMENIDADES -->
             <div id="tab-content-community" class="portal-tab-panel hidden space-y-5">
-              <div class="space-y-2.5">
+              <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-base text-secondary">campaign</span>
                     <span>Comunicados Oficiales</span>
                   </h4>
                 </div>
-                <div id="portal-comunicados-list" class="space-y-2.5 text-xs">
+                <div id="portal-comunicados-list" class="flex flex-col gap-3 text-xs">
                   <div class="p-4 text-center text-on-surface-variant">Cargando comunicados...</div>
                 </div>
               </div>
 
-              <div class="space-y-2.5 pt-2 border-t border-outline-variant/30">
+              <div class="space-y-3 pt-3 border-t border-outline-variant/30">
                 <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-base text-emerald-600">deck</span>
                   <span>Amenidades y Espacios del Fraccionamiento</span>
                 </h4>
-                <div id="portal-amenidades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div id="portal-amenidades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div class="p-4 text-center text-on-surface-variant col-span-full">Cargando amenidades...</div>
                 </div>
               </div>
@@ -2115,17 +2115,23 @@
       } else {
         comEl.innerHTML = comunicados.map(c => {
           const prio = String(c.prioridad_com || 'normal').toLowerCase();
-          const badgeCls = prio === 'urgente' || prio === 'alta'
-            ? 'bg-error-container text-error'
-            : 'bg-secondary-fixed/40 text-primary';
+          const tipo = String(c.tipo_com || 'aviso').toLowerCase();
+          let badgeCls = 'bg-secondary-fixed text-primary';
+          if (prio === 'urgente' || prio === 'alta') {
+            badgeCls = 'bg-error-container text-error';
+          } else if (tipo === 'finanzas') {
+            badgeCls = 'bg-amber-100 text-amber-800';
+          } else if (tipo === 'seguridad') {
+            badgeCls = 'bg-primary-container text-secondary-fixed';
+          }
           return `
-            <div class="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1.5">
+            <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-2 shadow-sm">
               <div class="flex items-start justify-between gap-2">
                 <h5 class="font-bold text-primary text-xs leading-snug">${c.titulo_com}</h5>
                 <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${badgeCls} shrink-0">${c.tipo_com || 'aviso'}</span>
               </div>
               <p class="text-[11px] text-on-surface-variant whitespace-pre-line leading-relaxed">${c.contenido_com}</p>
-              <div class="text-[10px] text-outline pt-1">${String(c.fecha_com || '').slice(0, 10)}</div>
+              <div class="text-[10px] text-outline pt-1 border-t border-outline-variant/20">${String(c.fecha_com || '').slice(0, 10)}</div>
             </div>
           `;
         }).join('');
@@ -2138,13 +2144,13 @@
           const disp = String(a.estado_rec || 'disponible').toLowerCase() === 'disponible';
           const cost = Number(a.costo_rec || 0);
           return `
-            <div class="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-1">
+            <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-2 shadow-sm">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-primary text-xs">${a.nombre_rec}</span>
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${a.estado_rec}</span>
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} shrink-0">${a.estado_rec}</span>
               </div>
-              <p class="text-[11px] text-on-surface-variant">${a.descripcion_rec || a.tipo_rec || 'Amenidad residencial'}</p>
-              <div class="text-[10px] font-semibold text-primary pt-1 flex items-center justify-between">
+              <p class="text-[11px] text-on-surface-variant leading-relaxed">${a.descripcion_rec || a.tipo_rec || 'Amenidad residencial'}</p>
+              <div class="text-[10px] font-semibold text-primary pt-1 border-t border-outline-variant/20 flex items-center justify-between">
                 <span>Capacidad: ${a.capacidad_rec || 1} pers.</span>
                 <span>${cost > 0 ? `$${cost.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN` : 'Sin costo'}</span>
               </div>
