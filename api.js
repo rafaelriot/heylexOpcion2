@@ -2569,14 +2569,14 @@ const HeylexAPI = (function () {
         body: JSON.stringify(payload)
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo iniciar la sesión de pago.');
+      if (!resp.ok || data.ok === false) throw new Error(data.error || 'No se pudo iniciar la sesión de pago.');
       return data;
     },
 
     async getCheckoutStatus(sessionId) {
       const resp = await apiFetch(`backend/api.php?action=checkout_status&session_id=${encodeURIComponent(sessionId)}`);
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo consultar el estado del pago.');
+      if (!resp.ok || data.ok === false) throw new Error(data.error || 'No se pudo consultar el estado del pago.');
       return data;
     },
 
@@ -2587,7 +2587,7 @@ const HeylexAPI = (function () {
         body: JSON.stringify({ sessionId })
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo confirmar el pago sandbox.');
+      if (!resp.ok || data.ok === false) throw new Error(data.error || 'No se pudo confirmar el pago sandbox.');
       return data;
     }
   };
