@@ -2552,6 +2552,43 @@ const HeylexAPI = (function () {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la cotización.');
       return data.lead;
+    },
+
+    // ==================== PASARELA DE PAGOS (STRIPE / SANDBOX) ====================
+    async getPublicPlans() {
+      const resp = await apiFetch('backend/api.php?action=public_plans');
+      const data = await resp.json().catch(() => []);
+      if (!resp.ok) throw new Error(data.error || 'No se pudieron cargar los planes disponibles.');
+      return Array.isArray(data) ? data : [];
+    },
+
+    async createCheckoutSession(payload) {
+      const resp = await apiFetch('backend/api.php?action=create_checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo iniciar la sesión de pago.');
+      return data;
+    },
+
+    async getCheckoutStatus(sessionId) {
+      const resp = await apiFetch(`backend/api.php?action=checkout_status&session_id=${encodeURIComponent(sessionId)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo consultar el estado del pago.');
+      return data;
+    },
+
+    async sandboxConfirmCheckout(sessionId) {
+      const resp = await apiFetch('backend/api.php?action=sandbox_confirm_checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo confirmar el pago sandbox.');
+      return data;
     }
   };
 })();

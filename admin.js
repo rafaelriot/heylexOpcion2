@@ -666,6 +666,8 @@
     });
     document.getElementById('btn-open-create-comunicado-modal')?.addEventListener('click', () => openComunicadoFormModal(null));
     document.getElementById('btn-open-create-amenidad-modal')?.addEventListener('click', () => openAmenidadFormModal(null));
+    document.getElementById('btn-pay-license-banner')?.addEventListener('click', () => openPayLicenseModal());
+    document.getElementById('btn-renew-license-online')?.addEventListener('click', () => openPayLicenseModal());
     document.getElementById('leads-status-filter')?.addEventListener('change', () => loadLeadsTable());
     document.getElementById('leads-search-input')?.addEventListener('input', () => loadLeadsTable());
 
@@ -3641,4 +3643,95 @@
       window.HeylexUI.alert({ title: 'Error', message: e.message, type: 'error' });
     }
   }
+
+  // ==================== PASARELA DE PAGOS (LICENCIA GENERAL SAAS) ====================
+  async function openPayLicenseModal() {
+    try {
+      const plans = await window.HeylexAPI.getPublicPlans();
+      if (!plans.length) {
+        window.HeylexUI.alert({ title: 'Sin planes disponibles', message: 'No hay planes SaaS activos para contratar.', type: 'warning' });
+        return;
+      }
+
+      const optionsHtml = plans.map((p, idx) => `
+        <option value="${p.id}" ${idx === 0 ? 'selected' : ''}>
+          ${p.name} — $${Number(p.price).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN / ${p.durationMonths} meses (hasta ${p.maxActivations} residentes)
+        </option>
+      `).join('');
+
+      const html = `
+        <div class="space-y-4 text-left">
+          <p class="text-xs text-gray-600">
+            Selecciona el plan SaaS que deseas pagar o renovar en línea mediante <strong>Stripe Checkout</strong>. Al completarse el pago, la licencia del fraccionamiento se activará/extenderá automáticamente.
+          </p>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wide text-gray-700 mb-1.5">Plan SaaS</label>
+            <select id="pay-license-plan-select" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+              ${optionsHtml}
+            </select>
+          </div>
+        </div>
+      `;
+
+      const ok = await window.HeylexUI.modal({
+        title: 'Pagar / Renovar Licencia del Fraccionamiento',
+        content: html,
+        confirmText: 'Ir a Pagar en Línea',
+        cancelText: 'Cancelar',
+        maxWidth: 'max-w-lg'
+      });
+      if (!ok) return;
+
+      const planId = Number(document.getElementById('pay-license-plan-select')?.value || 0);
+      const returnUrl = window.location.origin + window.location.pathname;
+      const res = await window.HeylexAPI.createCheckoutSession({
+        type: 'licencia',
+        communityId: currentCommunityId,
+        planId,
+        returnUrl
+      });
+      window.location.href = res.checkoutUrl;
+    } catch (e) {
+      window.HeylexUI.alert({ title: 'Error de Pago', message: e.message, type: 'error' });
+    }
+  }
+
+  async function handleAdminPaymentReturn() {
+    const qs = new URLSearchParams(window.location.search);
+    const paymentState = qs.get('payment');
+    const sessionId = qs.get('session_id');
+    const isSandbox = qs.get('sandbox_checkout') === '1';
+    if (!paymentState && !isSandbox) return;
+
+    const cleanUrl = window.location.pathname;
+    if (paymentState === 'cancelled') {
+      window.history.replaceState({}, '', cleanUrl);
+      window.HeylexUI.alert({ title: 'Pago Cancelado', message: 'El pago de la licencia fue cancelado.', type: 'warning' });
+      return;
+    }
+
+    if (sessionId && window.HeylexAPI.getCurrentSession()) {
+      try {
+        if (isSandbox) {
+          await window.HeylexAPI.sandboxConfirmCheckout(sessionId);
+        } else {
+          await window.HeylexAPI.getCheckoutStatus(sessionId);
+        }
+        window.history.replaceState({}, '', cleanUrl);
+        await window.HeylexUI.alert({
+          title: 'Licencia Activada / Renovada',
+          message: 'El pago se confirmó correctamente y la licencia del fraccionamiento ya está activa.',
+          type: 'success'
+        });
+        window.location.reload();
+      } catch (e) {
+        window.history.replaceState({}, '', cleanUrl);
+        window.HeylexUI.alert({ title: 'Verificación de Pago', message: e.message, type: 'warning' });
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(handleAdminPaymentReturn, 300);
+  });
 })();

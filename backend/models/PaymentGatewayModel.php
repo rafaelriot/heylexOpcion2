@@ -1,0 +1,338 @@
+<?php
+// backend/models/PaymentGatewayModel.php
+declare(strict_types=1);
+
+require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/../utils/PaymentGatewayService.php';
+
+class PaymentGatewayModel extends BaseModel {
+    /**
+     * Inicia Checkout para pago individual de cuota de Residente (appcuotas).
+     */
+    public function createCuotaCheckout(int $actorUserId, string $actorRole, int $cuotaId, string $returnBaseUrl): array {
+        $stmt = $this->pdo->prepare("
+            SELECT c.*, u.email_u, u.nombre_u, u.apaterno_u, s.nombre_se
+            FROM appcuotas c
+            INNER JOIN usuarios u ON u.id_u = c.id_u
+            LEFT JOIN servicios s ON s.id_se = c.id_se
+            WHERE c.id_cuo = ? LIMIT 1
+        ");
+        $stmt->execute([$cuotaId]);
+        $cuota = $stmt->fetch();
+        if (!$cuota) {
+            throw new RuntimeException('La cuota solicitada no existe.', 404);
+        }
+
+        $ownerId = (int)$cuota['id_u'];
+        if ($actorRole === 'RESIDENTE' && $ownerId !== $actorUserId) {
+            throw new RuntimeException('No tienes permiso para pagar la cuota de otro residente.', 403);
+        }
+
+        $estado = strtolower((string)$cuota['estado_cuo']);
+        if (!in_array($estado, ['pendiente', 'vencida'], true)) {
+            throw new RuntimeException("Esta cuota ya se encuentra en estado '{$estado}' y no requiere pago.", 409);
+        }
+
+        $amount = (float)$cuota['monto_cuo'];
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('El monto de la cuota debe ser mayor a $0.00 MXN.');
+        }
+
+        $sep = str_contains($returnBaseUrl, '?') ? '&' : '?';
+        $successUrl = $returnBaseUrl . $sep . 'payment=success&type=cuota&session_id={CHECKOUT_SESSION_ID}';
+        $cancelUrl  = $returnBaseUrl . $sep . 'payment=cancelled&type=cuota';
+
+        $session = PaymentGatewayService::createCheckoutSession([
+            'amount'          => $amount,
+            'customerEmail'   => (string)$cuota['email_u'],
+            'clientReference' => "cuota:{$cuotaId}:u:{$ownerId}",
+            'title'           => 'Cuota Condominal: ' . (string)$cuota['concepto_cuo'],
+            'description'     => trim(($cuota['nombre_se'] ?? 'HEYLEX') . ' · ' . $cuota['nombre_u'] . ' ' . $cuota['apaterno_u']),
+            'tipoIntent'      => 'cuota',
+            'communityId'     => (int)$cuota['id_se'],
+            'userId'          => $actorUserId,
+            'cuotaId'         => $cuotaId,
+            'successUrl'      => $successUrl,
+            'cancelUrl'       => $cancelUrl,
+        ]);
+
+        // En sandbox el placeholder {CHECKOUT_SESSION_ID} se reemplaza con el id generado
+        $checkoutUrl = str_replace('{CHECKOUT_SESSION_ID}', urlencode($session['sessionId']), $session['checkoutUrl']);
+
+        $this->pdo->prepare("
+            INSERT INTO apppagos_intentos (
+                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
+            ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente')
+        ")->execute([
+            (int)$cuota['id_se'],
+            $actorUserId,
+            $cuotaId,
+            $session['provider'],
+            $session['sessionId'],
+            $amount,
+        ]);
+
+        return [
+            'provider'    => $session['provider'],
+            'sessionId'   => $session['sessionId'],
+            'checkoutUrl' => $checkoutUrl,
+            'amount'      => $amount,
+            'currency'    => 'MXN',
+            'type'        => 'cuota',
+        ];
+    }
+
+    /**
+     * Inicia Checkout para pago / renovación de Licencia SaaS del Fraccionamiento (applicencias + appplanes).
+     */
+    public function createLicenseCheckout(int $actorUserId, string $actorEmail, int $communityId, ?int $planId, string $returnBaseUrl): array {
+        $stmtLic = $this->pdo->prepare("
+            SELECT s.id_se, s.nombre_se, l.id_lic, l.id_plan AS current_plan_id, l.estado_lic, l.fechavencimiento_lic
+            FROM servicios s
+            LEFT JOIN applicencias l ON l.id_lic = s.id_li AND l.activo_lic = 'y'
+            WHERE s.id_se = ? AND s.activo_se = 'y'
+            LIMIT 1
+        ");
+        $stmtLic->execute([$communityId]);
+        $comm = $stmtLic->fetch();
+        if (!$comm) {
+            throw new RuntimeException('Fraccionamiento no encontrado.', 404);
+        }
+
+        $targetPlanId = ($planId && $planId > 0) ? $planId : (int)($comm['current_plan_id'] ?? 0);
+        if ($targetPlanId <= 0) {
+            // Tomar el plan activo por defecto (PRO o el primero disponible)
+            $stmtDef = $this->pdo->query("SELECT id_plan FROM appplanes WHERE activo_plan = 'y' ORDER BY (codigo_plan = 'PRO') DESC, id_plan ASC LIMIT 1");
+            $targetPlanId = (int)$stmtDef->fetchColumn();
+        }
+
+        $stmtPlan = $this->pdo->prepare("SELECT * FROM appplanes WHERE id_plan = ? AND activo_plan = 'y' LIMIT 1");
+        $stmtPlan->execute([$targetPlanId]);
+        $plan = $stmtPlan->fetch();
+        if (!$plan) {
+            throw new RuntimeException('Plan SaaS no encontrado o inactivo.', 404);
+        }
+
+        $amount = (float)$plan['precio_plan'];
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('El plan seleccionado no tiene un precio cobrable configurado.');
+        }
+
+        $licId = (int)($comm['id_lic'] ?? 0);
+        $sep = str_contains($returnBaseUrl, '?') ? '&' : '?';
+        $successUrl = $returnBaseUrl . $sep . 'payment=success&type=licencia&session_id={CHECKOUT_SESSION_ID}';
+        $cancelUrl  = $returnBaseUrl . $sep . 'payment=cancelled&type=licencia';
+
+        $session = PaymentGatewayService::createCheckoutSession([
+            'amount'          => $amount,
+            'customerEmail'   => $actorEmail,
+            'clientReference' => "licencia:{$communityId}:plan:{$targetPlanId}",
+            'title'           => 'Licencia HEYLEX: ' . (string)$plan['nombre_plan'],
+            'description'     => trim((string)$comm['nombre_se'] . ' · ' . (int)$plan['duracion_meses_plan'] . ' meses · Hasta ' . (int)$plan['max_activaciones_plan'] . ' residentes'),
+            'tipoIntent'      => 'licencia',
+            'communityId'     => $communityId,
+            'userId'          => $actorUserId,
+            'licenseId'       => $licId > 0 ? $licId : null,
+            'planId'          => $targetPlanId,
+            'successUrl'      => $successUrl,
+            'cancelUrl'       => $cancelUrl,
+        ]);
+
+        $checkoutUrl = str_replace('{CHECKOUT_SESSION_ID}', urlencode($session['sessionId']), $session['checkoutUrl']);
+
+        $this->pdo->prepare("
+            INSERT INTO apppagos_intentos (
+                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
+            ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente')
+        ")->execute([
+            $communityId,
+            $actorUserId,
+            $licId > 0 ? $licId : null,
+            $targetPlanId,
+            $session['provider'],
+            $session['sessionId'],
+            $amount,
+        ]);
+
+        return [
+            'provider'    => $session['provider'],
+            'sessionId'   => $session['sessionId'],
+            'checkoutUrl' => $checkoutUrl,
+            'amount'      => $amount,
+            'currency'    => 'MXN',
+            'type'        => 'licencia',
+            'planName'    => (string)$plan['nombre_plan'],
+        ];
+    }
+
+    /**
+     * Procesa de forma idempotente la confirmación de pago (vía Webhook o Sandbox).
+     */
+    public function fulfillIntent(string $sessionId, string $paymentRef, array $rawPayload = []): array {
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare("SELECT * FROM apppagos_intentos WHERE session_id_intent = ? LIMIT 1 FOR UPDATE");
+            $stmt->execute([$sessionId]);
+            $intent = $stmt->fetch();
+            if (!$intent) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Sesión de pago no encontrada.', 404);
+            }
+
+            if ($intent['estado_intent'] === 'pagado') {
+                $this->pdo->commit();
+                return [
+                    'alreadyProcessed' => true,
+                    'status'           => 'pagado',
+                    'type'             => $intent['tipo_intent'],
+                    'sessionId'        => $sessionId,
+                ];
+            }
+
+            $jsonPayload = json_encode($rawPayload, JSON_UNESCAPED_UNICODE);
+            $this->pdo->prepare("
+                UPDATE apppagos_intentos
+                SET estado_intent = 'pagado', payment_ref_intent = ?, payload_json = ?, fechapago_intent = NOW()
+                WHERE id_intent = ?
+            ")->execute([$paymentRef, $jsonPayload, (int)$intent['id_intent']]);
+
+            $result = [
+                'alreadyProcessed' => false,
+                'status'           => 'pagado',
+                'type'             => $intent['tipo_intent'],
+                'sessionId'        => $sessionId,
+            ];
+
+            if ($intent['tipo_intent'] === 'cuota') {
+                $cuotaId = (int)$intent['id_cuo'];
+                $stmtCuo = $this->pdo->prepare("SELECT * FROM appcuotas WHERE id_cuo = ? LIMIT 1 FOR UPDATE");
+                $stmtCuo->execute([$cuotaId]);
+                $cuota = $stmtCuo->fetch();
+                if ($cuota && $cuota['estado_cuo'] !== 'pagada') {
+                    $ownerId = (int)$cuota['id_u'];
+                    $folio = 'REC-' . date('Y') . '-' . sprintf('%05d', random_int(100, 99999));
+                    $this->pdo->prepare("
+                        INSERT INTO apppagos (
+                            id_cuo, id_u, id_ua, folio_pag, monto_pag, metodo_pag,
+                            referencia_pag, comprobante_url_pag, fechapago_pag, estado_pag, notas_pag, fecharegistro_pag
+                        ) VALUES (?, ?, ?, ?, ?, 'tarjeta', ?, '', NOW(), 'verificado', ?, NOW())
+                    ")->execute([
+                        $cuotaId,
+                        $ownerId,
+                        (int)$intent['id_u'],
+                        $folio,
+                        (float)$intent['monto_intent'],
+                        $paymentRef ?: $sessionId,
+                        'Pago en línea (' . strtoupper((string)$intent['proveedor_intent']) . ')',
+                    ]);
+
+                    $this->pdo->prepare("UPDATE appcuotas SET estado_cuo = 'pagada' WHERE id_cuo = ?")->execute([$cuotaId]);
+
+                    $stmtOverdue = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+                    $stmtOverdue->execute([$ownerId]);
+                    $overdue = (int)$stmtOverdue->fetchColumn();
+                    if ($overdue === 0) {
+                        $this->pdo->prepare("UPDATE usuarios SET id_eu = 1 WHERE id_u = ?")->execute([$ownerId]);
+                    }
+
+                    $result['folio'] = $folio;
+                    $result['residentReactivated'] = ($overdue === 0);
+                }
+            } elseif ($intent['tipo_intent'] === 'licencia') {
+                $commId = (int)$intent['id_se'];
+                $planId = (int)$intent['id_plan'];
+                $licId  = (int)($intent['id_lic'] ?? 0);
+
+                $stmtPlan = $this->pdo->prepare("SELECT * FROM appplanes WHERE id_plan = ? LIMIT 1");
+                $stmtPlan->execute([$planId]);
+                $plan = $stmtPlan->fetch();
+                $months = max(1, (int)($plan['duracion_meses_plan'] ?? 12));
+                $planName = (string)($plan['nombre_plan'] ?? 'Plan Residencial Pro');
+                $maxRes = max(1, (int)($plan['max_activaciones_plan'] ?? 50));
+
+                if ($licId > 0) {
+                    $this->pdo->prepare("
+                        UPDATE applicencias
+                        SET estado_lic = 'activo',
+                            activo_lic = 'y',
+                            id_plan = ?,
+                            tipo_lic = ?,
+                            maximasactivaciones_lic = ?,
+                            fechaactivacion_lic = COALESCE(fechaactivacion_lic, CURDATE()),
+                            fechavencimiento_lic = DATE_ADD(GREATEST(CURDATE(), COALESCE(fechavencimiento_lic, CURDATE())), INTERVAL ? MONTH),
+                            fechamodif_lic = NOW()
+                        WHERE id_lic = ?
+                    ")->execute([$planId, $planName, $maxRes, $months, $licId]);
+                } else {
+                    $newKey = 'HLX-' . strtoupper(substr((string)($plan['codigo_plan'] ?? 'PRO'), 0, 4)) . '-' . strtoupper(bin2hex(random_bytes(4)));
+                    $this->pdo->prepare("
+                        INSERT INTO applicencias (
+                            id_cl, id_se, id_plan, tipo_lic, clave_lic, validarchecksum_lic,
+                            fechacreacion_lic, fechaactivacion_lic, fechavencimiento_lic,
+                            estado_lic, maximasactivaciones_lic, activacionesactuales_lic, activo_lic, fechaalta_lic
+                        ) VALUES (1, ?, ?, ?, ?, 'y', CURDATE(), CURDATE(), DATE_ADD(CURDATE(), INTERVAL ? MONTH), 'activo', ?, 0, 'y', NOW())
+                    ")->execute([$commId, $planId, $planName, $newKey, $months, $maxRes]);
+                    $licId = (int)$this->pdo->lastInsertId();
+                    $this->pdo->prepare("UPDATE servicios SET id_li = ? WHERE id_se = ?")->execute([$licId, $commId]);
+                    $this->pdo->prepare("UPDATE appcomunidades SET id_li = ?, codigo_li = ? WHERE id_com = ?")->execute([$licId, $newKey, $commId]);
+                }
+
+                $result['licenseId'] = $licId;
+                $result['monthsAdded'] = $months;
+            }
+
+            $this->pdo->commit();
+            return $result;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getIntentStatus(string $sessionId, int $actorUserId, string $actorRole): array {
+        $stmt = $this->pdo->prepare("SELECT * FROM apppagos_intentos WHERE session_id_intent = ? LIMIT 1");
+        $stmt->execute([$sessionId]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            throw new RuntimeException('Intento de pago no encontrado.', 404);
+        }
+        if ($actorRole === 'RESIDENTE' && (int)$row['id_u'] !== $actorUserId) {
+            throw new RuntimeException('No autorizado para consultar esta sesión de pago.', 403);
+        }
+        return [
+            'sessionId'   => $row['session_id_intent'],
+            'type'        => $row['tipo_intent'],
+            'provider'    => $row['proveedor_intent'],
+            'amount'      => (float)$row['monto_intent'],
+            'currency'    => $row['moneda_intent'],
+            'status'      => $row['estado_intent'],
+            'paidAt'      => $row['fechapago_intent'],
+            'communityId' => (int)$row['id_se'],
+            'cuotaId'     => $row['id_cuo'] ? (int)$row['id_cuo'] : null,
+            'licenseId'   => $row['id_lic'] ? (int)$row['id_lic'] : null,
+        ];
+    }
+
+    public function listActivePlans(): array {
+        $stmt = $this->pdo->query("
+            SELECT id_plan, codigo_plan, nombre_plan, descripcion_plan,
+                   max_activaciones_plan, duracion_meses_plan, precio_plan
+            FROM appplanes
+            WHERE activo_plan = 'y'
+            ORDER BY max_activaciones_plan ASC, id_plan ASC
+        ");
+        return array_map(fn(array $r) => [
+            'id'             => (int)$r['id_plan'],
+            'code'           => $r['codigo_plan'],
+            'name'           => $r['nombre_plan'],
+            'description'    => $r['descripcion_plan'],
+            'maxActivations' => (int)$r['max_activaciones_plan'],
+            'durationMonths' => (int)$r['duracion_meses_plan'],
+            'price'          => (float)$r['precio_plan'],
+        ], $stmt->fetchAll());
+    }
+}

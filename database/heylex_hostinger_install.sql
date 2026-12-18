@@ -398,6 +398,31 @@ CREATE TABLE `appleads` (
   KEY `idx_lead_estado` (`estado_lead`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Solicitudes B2B de cotización desde Landing Page';
 
+DROP TABLE IF EXISTS `apppagos_intentos`;
+CREATE TABLE `apppagos_intentos` (
+  `id_intent` bigint(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `tipo_intent` enum('cuota','licencia') NOT NULL,
+  `id_se` double UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Fraccionamiento / Comunidad',
+  `id_u` int(10) UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Usuario que inicia el pago',
+  `id_cuo` double UNSIGNED DEFAULT NULL COMMENT 'Cuota individual (cuando tipo_intent=cuota)',
+  `id_lic` double UNSIGNED DEFAULT NULL COMMENT 'Licencia SaaS (cuando tipo_intent=licencia)',
+  `id_plan` int(10) UNSIGNED DEFAULT NULL COMMENT 'Plan SaaS seleccionado',
+  `proveedor_intent` enum('stripe','sandbox') NOT NULL DEFAULT 'stripe',
+  `session_id_intent` varchar(120) NOT NULL,
+  `payment_ref_intent` varchar(120) NOT NULL DEFAULT '',
+  `monto_intent` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `moneda_intent` varchar(10) NOT NULL DEFAULT 'MXN',
+  `estado_intent` enum('pendiente','pagado','fallido','expirado') NOT NULL DEFAULT 'pendiente',
+  `payload_json` mediumtext DEFAULT NULL,
+  `fechapago_intent` datetime DEFAULT NULL,
+  `fechaalta_intent` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_intent`),
+  UNIQUE KEY `uk_intent_session` (`session_id_intent`),
+  KEY `idx_intent_cuota` (`id_cuo`),
+  KEY `idx_intent_licencia` (`id_lic`),
+  KEY `idx_intent_estado` (`estado_intent`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Intentos y confirmaciones idempotentes de pasarela de pago (Stripe / Sandbox)';
+
 -- ==============================================================================
 -- 6. DATOS DE PRUEBA (Comunidad principal: id_se = 2 "Residencial Cumbres Del Ángel")
 -- ==============================================================================

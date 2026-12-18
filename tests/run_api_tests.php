@@ -507,6 +507,64 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         if ($leadId > 0) {
             testAssert(apiCall('PUT', 'leads', ['id' => $leadId, 'status' => 'contactado', 'internalNotes' => 'QA ok'], $genToken)['code'] === 200, 'Paquete 3: Admin General actualiza seguimiento de Lead -> 200');
         }
+
+        // 9) Pasarela de Pagos (Cuota individual + Licencia general + Webhook HMAC + Idempotencia)
+        require_once __DIR__ . '/../backend/utils/PaymentGatewayService.php';
+        $resActiveId = (int)($resLogin['data']['user']['id'] ?? 0);
+        $cuoPayRes = apiCall('POST', 'cuotas', [
+            'communityId' => 2,
+            'residentId'  => $resActiveId,
+            'concept'     => "Cuota Pasarela QA {$ts}",
+            'type'        => 'ordinaria',
+            'amount'      => 550.00,
+            'dueDate'     => date('Y-m-d', strtotime('+5 days'))
+        ], $admToken);
+        $cuoPayId = (int)($cuoPayRes['data']['id'] ?? $cuoPayRes['data']['cuota']['id'] ?? 0);
+        testAssert($cuoPayRes['code'] === 200 && $cuoPayId > 0, 'Pasarela: Admin crea cuota de prueba para pago online -> 200');
+        if ($cuoPayId > 0) {
+            $chkRes = apiCall('POST', 'create_checkout', ['type' => 'cuota', 'cuotaId' => $cuoPayId], $resToken);
+            $sessId = (string)($chkRes['data']['sessionId'] ?? '');
+            testAssert($chkRes['code'] === 201 && $sessId !== '' && abs((float)($chkRes['data']['amount'] ?? 0) - 550.0) < 0.01, 'Pasarela: Residente inicia checkout de cuota -> 201');
+
+            // Residente moroso (otro usuario) bloqueado al intentar pagar cuota ajena -> 403
+            $suspLogin2 = apiCall('POST', 'login', ['email' => 'suspendido@heylex.mx', 'password' => 'password123']);
+            $suspTok2 = (string)($suspLogin2['data']['token'] ?? '');
+            testAssert(apiCall('POST', 'create_checkout', ['type' => 'cuota', 'cuotaId' => $cuoPayId], $suspTok2)['code'] === 403, 'Pasarela: Residente bloqueado al iniciar checkout de cuota ajena -> 403');
+
+            // Webhook con firma invalida -> 401
+            $whPayload = json_encode([
+                'type' => 'checkout.session.completed',
+                'data' => ['object' => ['id' => $sessId, 'payment_status' => 'paid', 'payment_intent' => 'pi_test_' . $ts]]
+            ]);
+            $ctxBad = stream_context_create(['http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/json\r\nStripe-Signature: t=123,v1=bad",
+                'content' => $whPayload,
+                'ignore_errors' => true
+            ]]);
+            @file_get_contents($apiBase . '?action=payment_webhook', false, $ctxBad);
+            preg_match('/\s(\d{3})\s/', $http_response_header[0] ?? 'HTTP/1.1 000', $mb);
+            testAssert((int)($mb[1] ?? 0) === 401, 'Pasarela: Webhook con firma invalida rechazado -> 401');
+
+            // Webhook firmado valido -> 200 + idempotencia en 2da llamada
+            $sigValid = PaymentGatewayService::buildSignatureHeader($whPayload);
+            $ctxOk = stream_context_create(['http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/json\r\nStripe-Signature: {$sigValid}",
+                'content' => $whPayload,
+                'ignore_errors' => true
+            ]]);
+            $wh1 = json_decode((string)@file_get_contents($apiBase . '?action=payment_webhook', false, $ctxOk), true);
+            $wh2 = json_decode((string)@file_get_contents($apiBase . '?action=payment_webhook', false, $ctxOk), true);
+            testAssert(($wh1['received'] ?? false) === true && ($wh1['result']['alreadyProcessed'] ?? true) === false, 'Pasarela: Webhook valido liquida cuota y genera recibo');
+            testAssert(($wh2['received'] ?? false) === true && ($wh2['result']['alreadyProcessed'] ?? false) === true, 'Pasarela: Reintento de webhook es idempotente (sin doble recibo)');
+        }
+
+        // Checkout de licencia general del fraccionamiento (Admin local)
+        $chkLic = apiCall('POST', 'create_checkout', ['type' => 'licencia', 'communityId' => 2], $admToken);
+        $licSessId = (string)($chkLic['data']['sessionId'] ?? '');
+        testAssert($chkLic['code'] === 201 && $licSessId !== '', 'Pasarela: Admin inicia checkout de licencia del fraccionamiento -> 201');
+        testAssert(apiCall('POST', 'create_checkout', ['type' => 'licencia', 'communityId' => 2], $resToken)['code'] === 403, 'Pasarela: Residente bloqueado en checkout de licencia -> 403');
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);

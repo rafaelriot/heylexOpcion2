@@ -19,6 +19,7 @@ require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/LicenseController.php';
 require_once __DIR__ . '/controllers/PlanController.php';
 require_once __DIR__ . '/controllers/LeadController.php';
+require_once __DIR__ . '/controllers/PaymentController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -69,6 +70,11 @@ class Router {
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],
             'communities'            => [CommunityController::class, 'communities', $admin],
             'plans'                  => [PlanController::class, 'plans', [BaseController::ROLE_ADMIN_GENERAL]],
+            'public_plans'           => [PaymentController::class, 'publicPlans', $admin],
+            'create_checkout'        => [PaymentController::class, 'createCheckout', self::ANY],
+            'checkout_status'        => [PaymentController::class, 'checkoutStatus', self::ANY],
+            'sandbox_confirm_checkout' => [PaymentController::class, 'sandboxConfirm', self::ANY],
+            'payment_webhook'        => [PaymentController::class, 'webhook', self::PUBLIC],
             'licenses'               => [LicenseController::class, 'licenses', [BaseController::ROLE_ADMIN_GENERAL]],
             'activate_license'       => [LicenseController::class, 'activate', $admin],
             'generate_resident_pass' => [AuthController::class, 'generateResidentPass', self::ANY],

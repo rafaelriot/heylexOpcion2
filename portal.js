@@ -524,7 +524,11 @@
                 <p id="qr-blocked-reason" class="font-body-sm text-xs text-on-surface-variant max-w-md mx-auto">
                   Tu licencia o privilegios se encuentran temporalmente suspendidos por la administración.
                 </p>
-                <div class="pt-2">
+                <div class="pt-2 flex flex-wrap items-center justify-center gap-2">
+                  <button type="button" id="btn-blocked-pay-cuota" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg uppercase shadow-sm transition-all">
+                    <span class="material-symbols-outlined text-sm">credit_card</span>
+                    <span>Pagar Cuota en Línea</span>
+                  </button>
                   <a href="https://wa.me/529933784115?text=Hola%20Administracion%20HEYLEX,%20necesito%20aclarar%20mi%20estatus%20de%20residente" target="_blank" class="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-secondary-fixed text-xs font-bold rounded-lg uppercase">
                     <span class="material-symbols-outlined text-sm">support_agent</span>
                     <span>Contactar a la Administración</span>
@@ -2257,7 +2261,13 @@
                <span class="material-symbols-outlined text-xs text-primary">receipt</span>
                <span>Ver Recibo</span>
              </button>`
-          : `<span class="text-[10px] text-gray-500 font-mono">Vence: ${c.dueDate}</span>`;
+          : `<div class="flex items-center gap-1.5">
+               <span class="text-[10px] text-gray-500 font-mono">Vence: ${c.dueDate}</span>
+               <button class="resident-pay-online-btn px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] flex items-center gap-1 transition-all shrink-0" data-cuota-id="${c.id}">
+                 <span class="material-symbols-outlined text-xs">credit_card</span>
+                 <span>Pagar</span>
+               </button>
+             </div>`;
 
         return `
           <div class="p-2.5 bg-white rounded-lg border border-gray-200 flex items-center justify-between gap-2 shadow-xs">
@@ -2288,6 +2298,35 @@
           }
         });
       });
+
+      listEl.querySelectorAll('.resident-pay-online-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const cuotaId = Number(btn.getAttribute('data-cuota-id') || 0);
+          if (!cuotaId) return;
+          btn.disabled = true;
+          const orig = btn.innerHTML;
+          btn.textContent = 'Conectando...';
+          try {
+            const returnUrl = window.location.origin + window.location.pathname;
+            const res = await window.HeylexAPI.createCheckoutSession({
+              type: 'cuota',
+              cuotaId,
+              returnUrl
+            });
+            window.location.href = res.checkoutUrl;
+          } catch (err) {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+            window.HeylexUI.alert({ title: 'Error al iniciar pago', message: err.message, type: 'error' });
+          }
+        });
+      });
+
+      const blockedPayBtn = document.getElementById('btn-blocked-pay-cuota');
+      if (blockedPayBtn && !blockedPayBtn.dataset.bound) {
+        blockedPayBtn.dataset.bound = '1';
+        blockedPayBtn.addEventListener('click', () => switchTab('details'));
+      }
 
     } catch (e) {
       listEl.innerHTML = `<div class="p-2 text-rose-600">Error al consultar estado de cuenta: ${e.message}</div>`;
@@ -2360,6 +2399,45 @@
       if (confirmed) window.print();
     });
   }
+
+  async function handlePortalPaymentReturn() {
+    const qs = new URLSearchParams(window.location.search);
+    const paymentState = qs.get('payment');
+    const sessionId = qs.get('session_id');
+    const isSandbox = qs.get('sandbox_checkout') === '1';
+    if (!paymentState && !isSandbox) return;
+
+    const cleanUrl = window.location.pathname;
+    if (paymentState === 'cancelled') {
+      window.history.replaceState({}, '', cleanUrl);
+      await window.HeylexUI.alert({ title: 'Pago Cancelado', message: 'El pago en línea fue cancelado. Puedes intentarlo nuevamente cuando gustes.', type: 'warning' });
+      return;
+    }
+
+    if (sessionId && window.HeylexAPI.getCurrentSession()) {
+      try {
+        if (isSandbox) {
+          await window.HeylexAPI.sandboxConfirmCheckout(sessionId);
+        } else {
+          await window.HeylexAPI.getCheckoutStatus(sessionId);
+        }
+        window.history.replaceState({}, '', cleanUrl);
+        openResidentPortal();
+        await window.HeylexUI.alert({
+          title: 'Pago Confirmado',
+          message: 'Tu pago en línea fue procesado correctamente. Tu estado de cuenta y acceso QR han sido actualizados.',
+          type: 'success'
+        });
+      } catch (err) {
+        window.history.replaceState({}, '', cleanUrl);
+        window.HeylexUI.alert({ title: 'Verificación de Pago', message: err.message, type: 'warning' });
+      }
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(handlePortalPaymentReturn, 250);
+  });
 
   // Expose methods for testing
   window.HeylexPortal = {
