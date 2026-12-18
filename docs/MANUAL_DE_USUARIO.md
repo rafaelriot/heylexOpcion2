@@ -99,6 +99,7 @@ El **Portal de Residentes** te permite entrar al fraccionamiento con tu código 
 3. En **Estado de Cuenta & Cuotas Condominales** puedes:
    - Consultar cuotas **Pendientes**, **Vencidas** o **Pagadas**.
    - Pulsar **Ver Recibo** en cualquier cuota pagada para abrir tu comprobante digital.
+   - Pulsar **Pagar** en cualquier cuota pendiente o vencida para liquidarla en línea desde la pantalla propia de HEYLEX (ver guía completa en [Manual de Pagos y Pasarela](MANUAL_PASARELA_PAGOS.md)).
    - Copiar los **Datos de Transferencia SPEI** (Banco, Beneficiario, CLABE y Concepto Obligatorio) configurados por tu administración.
 
 ![Datos del inmueble, cuotas y transferencia SPEI](images/manual/05_portal_inmueble_spei.png)
