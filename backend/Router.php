@@ -71,6 +71,7 @@ class Router {
             'communities'            => [CommunityController::class, 'communities', $admin],
             'plans'                  => [PlanController::class, 'plans', [BaseController::ROLE_ADMIN_GENERAL]],
             'public_plans'           => [PaymentController::class, 'publicPlans', $admin],
+            'create_payment_intent'  => [PaymentController::class, 'createPaymentIntent', self::ANY],
             'create_checkout'        => [PaymentController::class, 'createCheckout', self::ANY],
             'checkout_status'        => [PaymentController::class, 'checkoutStatus', self::ANY],
             'sandbox_confirm_checkout' => [PaymentController::class, 'sandboxConfirm', self::ANY],

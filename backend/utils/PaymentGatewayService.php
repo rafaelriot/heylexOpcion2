@@ -17,12 +17,122 @@ class PaymentGatewayService {
         return 'stripe';
     }
 
+    public static function getPublishableKey(): string {
+        $pk = trim((string)heylex_env('STRIPE_PUBLISHABLE_KEY', ''));
+        if ($pk === '' || str_contains($pk, 'reemplaza_con_tu_llave')) {
+            return '';
+        }
+        return $pk;
+    }
+
     public static function getWebhookSecret(): string {
         $sec = trim((string)heylex_env('STRIPE_WEBHOOK_SECRET', ''));
         if ($sec === '' || str_contains($sec, 'reemplaza_con_tu_secreto')) {
             return (string)heylex_env('HEYLEX_JWT_SECRET', 'heylex-sandbox-webhook-secret');
         }
         return $sec;
+    }
+
+    /**
+     * Crea un Stripe PaymentIntent (para Stripe Payment Element incrustado) o un intent Sandbox.
+     *
+     * @return array{provider: string, intentId: string, clientSecret: string, publishableKey: string}
+     */
+    public static function createPaymentIntent(array $params): array {
+        $provider = self::getProvider();
+        $publishableKey = self::getPublishableKey();
+        $amountCents = (int)round(((float)$params['amount']) * 100);
+        if ($amountCents < 100) {
+            throw new InvalidArgumentException('El monto mínimo para pago en línea es $1.00 MXN.');
+        }
+
+        // Si estamos en sandbox o no se ha configurado STRIPE_PUBLISHABLE_KEY aún, usar sandbox embebido
+        if ($provider === 'sandbox' || $publishableKey === '') {
+            $intentId = 'pi_sandbox_' . bin2hex(random_bytes(12));
+            return [
+                'provider'       => 'sandbox',
+                'intentId'       => $intentId,
+                'clientSecret'   => $intentId . '_secret_' . bin2hex(random_bytes(8)),
+                'publishableKey' => '',
+            ];
+        }
+
+        $secretKey = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
+        $fields = [
+            'amount'                                        => $amountCents,
+            'currency'                                      => 'mxn',
+            'description'                                   => trim((string)$params['title'] . ' — ' . (string)($params['description'] ?? 'HEYLEX')),
+            'automatic_payment_methods[enabled]'            => 'true',
+            'automatic_payment_methods[allow_redirects]'    => 'never',
+            'metadata[tipo_intent]'                         => (string)$params['tipoIntent'],
+            'metadata[id_se]'                               => (string)$params['communityId'],
+            'metadata[id_u]'                                => (string)$params['userId'],
+            'metadata[id_cuo]'                              => (string)($params['cuotaId'] ?? ''),
+            'metadata[id_lic]'                              => (string)($params['licenseId'] ?? ''),
+            'metadata[id_plan]'                             => (string)($params['planId'] ?? ''),
+        ];
+        $email = trim((string)($params['customerEmail'] ?? ''));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $fields['receipt_email'] = $email;
+        }
+
+        $ch = curl_init('https://api.stripe.com/v1/payment_intents');
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => http_build_query($fields),
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 20,
+            CURLOPT_HTTPHEADER     => [
+                'Authorization: Bearer ' . $secretKey,
+                'Content-Type: application/x-www-form-urlencoded',
+            ],
+        ]);
+        $raw = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($raw === false || $httpCode >= 400) {
+            $decoded = is_string($raw) ? json_decode($raw, true) : null;
+            $msg = $decoded['error']['message'] ?? ($curlErr ?: 'Error al crear PaymentIntent en Stripe');
+            throw new RuntimeException('Stripe PaymentIntent: ' . $msg, 502);
+        }
+
+        $data = json_decode((string)$raw, true);
+        if (empty($data['id']) || empty($data['client_secret'])) {
+            throw new RuntimeException('Respuesta inválida de Stripe PaymentIntent.', 502);
+        }
+
+        return [
+            'provider'       => 'stripe',
+            'intentId'       => (string)$data['id'],
+            'clientSecret'   => (string)$data['client_secret'],
+            'publishableKey' => $publishableKey,
+        ];
+    }
+
+    /**
+     * Consulta un PaymentIntent directamente en Stripe API para conciliación inmediata en servidor.
+     */
+    public static function retrievePaymentIntent(string $intentId): ?array {
+        $secretKey = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
+        if ($secretKey === '' || str_contains($secretKey, 'reemplaza_con_tu_llave') || !str_starts_with($intentId, 'pi_')) {
+            return null;
+        }
+        $ch = curl_init('https://api.stripe.com/v1/payment_intents/' . rawurlencode($intentId));
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $secretKey],
+        ]);
+        $raw = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($raw === false || $httpCode >= 400) {
+            return null;
+        }
+        $decoded = json_decode((string)$raw, true);
+        return is_array($decoded) ? $decoded : null;
     }
 
     /**

@@ -19,10 +19,11 @@ return [
     // Vigencia del token en segundos (por defecto 30 días)
     'HEYLEX_JWT_TTL' => '2592000',
 
-    // Pasarela de pagos (Stripe Checkout o 'sandbox' para pruebas locales sin llaves)
-    'PAYMENT_PROVIDER'      => 'stripe',
-    'STRIPE_SECRET_KEY'     => 'sk_test_reemplaza_con_tu_llave_secreta',
-    'STRIPE_WEBHOOK_SECRET' => 'whsec_reemplaza_con_tu_secreto_webhook',
-    'APP_PUBLIC_URL'        => 'http://localhost/heylexOpcion2',
+    // Pasarela de pagos (Stripe Payment Element o 'sandbox' para pruebas locales sin llaves)
+    'PAYMENT_PROVIDER'       => 'stripe',
+    'STRIPE_PUBLISHABLE_KEY' => 'pk_test_reemplaza_con_tu_llave_publicable',
+    'STRIPE_SECRET_KEY'      => 'sk_test_reemplaza_con_tu_llave_secreta',
+    'STRIPE_WEBHOOK_SECRET'  => 'whsec_reemplaza_con_tu_secreto_webhook',
+    'APP_PUBLIC_URL'         => 'http://localhost/heylexOpcion2',
 ];
 

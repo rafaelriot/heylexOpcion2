@@ -14,6 +14,48 @@ class PaymentController extends BaseController {
     }
 
     /**
+     * POST ?action=create_payment_intent
+     * Body: { type: 'cuota' | 'licencia', cuotaId?, communityId?, planId? }
+     */
+    public function createPaymentIntent(): void {
+        $this->requireMethod('POST');
+        $body = $this->getJsonInput();
+        $type = strtolower(trim((string)($body['type'] ?? '')));
+        $actorId = (int)($this->auth['id_u'] ?? 0);
+        $actorRoleId = (int)($this->auth['role'] ?? 0);
+        $actorRole = $actorRoleId === self::ROLE_RESIDENT ? 'RESIDENTE' : 'ADMIN';
+        $actorEmail = (string)($this->auth['email'] ?? '');
+
+        try {
+            if ($type === 'cuota') {
+                $cuotaId = (int)($body['cuotaId'] ?? 0);
+                if ($cuotaId <= 0) {
+                    Response::error('cuotaId requerido para pago individual.', 422);
+                }
+                $res = $this->model->createCuotaPaymentIntent($actorId, $actorRole, $cuotaId);
+                Response::json($res, 201);
+            }
+
+            if ($type === 'licencia') {
+                if (!in_array($actorRoleId, [self::ROLE_ADMIN, self::ROLE_ADMIN_GENERAL], true)) {
+                    Response::error('Solo un Administrador puede pagar o renovar la licencia del fraccionamiento.', 403);
+                }
+                $commId = $this->resolveCommunityId(isset($body['communityId']) ? (int)$body['communityId'] : null);
+                $planId = isset($body['planId']) ? (int)$body['planId'] : null;
+                $res = $this->model->createLicensePaymentIntent($actorId, $actorEmail, $commId, $planId);
+                Response::json($res, 201);
+            }
+
+            Response::error("Tipo de pago inválido (usa 'cuota' o 'licencia').", 422);
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 422);
+        } catch (RuntimeException $e) {
+            $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 400;
+            Response::error($e->getMessage(), $code);
+        }
+    }
+
+    /**
      * POST ?action=create_checkout
      * Body: { type: 'cuota' | 'licencia', cuotaId?, communityId?, planId?, returnUrl? }
      */
@@ -106,11 +148,35 @@ class PaymentController extends BaseController {
         }
 
         $eventType = (string)($event['type'] ?? '');
+        $obj = $event['data']['object'] ?? [];
+
+        if ($eventType === 'payment_intent.payment_failed') {
+            $piId = (string)($obj['id'] ?? '');
+            if ($piId !== '') {
+                $this->model->markIntentFailed($piId, $event);
+            }
+            Response::json(['received' => true, 'failed' => true]);
+        }
+
+        if ($eventType === 'payment_intent.succeeded') {
+            $piId = (string)($obj['id'] ?? '');
+            if ($piId === '') {
+                Response::json(['received' => true, 'ignored' => 'empty_pi']);
+            }
+            try {
+                $res = $this->model->fulfillIntent($piId, $piId, $event);
+                Response::json(['received' => true, 'result' => $res]);
+            } catch (RuntimeException $e) {
+                $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 400;
+                Response::error($e->getMessage(), $code);
+            }
+        }
+
         if ($eventType !== 'checkout.session.completed' && $eventType !== 'checkout.session.async_payment_succeeded') {
             Response::json(['received' => true, 'ignored' => $eventType]);
         }
 
-        $sessionObj = $event['data']['object'] ?? [];
+        $sessionObj = $obj;
         $sessionId = (string)($sessionObj['id'] ?? '');
         $paymentStatus = (string)($sessionObj['payment_status'] ?? 'paid');
         $paymentRef = (string)($sessionObj['payment_intent'] ?? $sessionId);
@@ -133,18 +199,18 @@ class PaymentController extends BaseController {
      */
     public function sandboxConfirm(): void {
         $this->requireMethod('POST');
-        if (PaymentGatewayService::getProvider() !== 'sandbox') {
-            Response::error('Confirmación sandbox deshabilitada en modo producción Stripe.', 403);
-        }
         $body = $this->getJsonInput();
         $sessionId = trim((string)($body['sessionId'] ?? ''));
         if ($sessionId === '') {
             Response::error('sessionId requerido.', 422);
         }
         try {
-            // Verifica propiedad antes de confirmar
+            // Verifica propiedad y que el intento realmente sea de proveedor sandbox
             $actorRole = ((int)($this->auth['role'] ?? 0) === self::ROLE_RESIDENT) ? 'RESIDENTE' : 'ADMIN';
-            $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole);
+            $intent = $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole);
+            if (($intent['provider'] ?? '') !== 'sandbox') {
+                Response::error('Confirmación sandbox deshabilitada para pagos reales de Stripe.', 403);
+            }
             $res = $this->model->fulfillIntent($sessionId, 'pi_sandbox_' . substr(md5($sessionId), 0, 12), ['sandbox' => true]);
             Response::json($res);
         } catch (RuntimeException $e) {

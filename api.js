@@ -2562,6 +2562,17 @@ const HeylexAPI = (function () {
       return Array.isArray(data) ? data : [];
     },
 
+    async createPaymentIntent(payload) {
+      const resp = await apiFetch('backend/api.php?action=create_payment_intent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.ok === false) throw new Error(data.error || 'No se pudo iniciar el pago en línea.');
+      return data;
+    },
+
     async createCheckoutSession(payload) {
       const resp = await apiFetch('backend/api.php?action=create_checkout', {
         method: 'POST',

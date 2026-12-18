@@ -3683,14 +3683,18 @@
       if (!ok) return;
 
       const planId = Number(document.getElementById('pay-license-plan-select')?.value || 0);
-      const returnUrl = window.location.origin + window.location.pathname;
-      const res = await window.HeylexAPI.createCheckoutSession({
+      if (!window.HeylexPay) {
+        window.HeylexUI.alert({ title: 'Error', message: 'El módulo de pagos no está cargado. Recarga la página.', type: 'error' });
+        return;
+      }
+      window.HeylexPay.open({
         type: 'licencia',
         communityId: currentCommunityId,
         planId,
-        returnUrl
+        onSuccess: () => {
+          window.location.reload();
+        }
       });
-      window.location.href = res.checkoutUrl;
     } catch (e) {
       window.HeylexUI.alert({ title: 'Error de Pago', message: e.message, type: 'error' });
     }

@@ -168,6 +168,170 @@ class PaymentGatewayModel extends BaseModel {
     }
 
     /**
+     * Crea un Stripe PaymentIntent (para modal propio de HEYLEX con Payment Element) para cuota individual.
+     */
+    public function createCuotaPaymentIntent(int $actorUserId, string $actorRole, int $cuotaId): array {
+        $stmt = $this->pdo->prepare("
+            SELECT c.*, u.email_u, u.nombre_u, u.apaterno_u, s.nombre_se
+            FROM appcuotas c
+            INNER JOIN usuarios u ON u.id_u = c.id_u
+            LEFT JOIN servicios s ON s.id_se = c.id_se
+            WHERE c.id_cuo = ? LIMIT 1
+        ");
+        $stmt->execute([$cuotaId]);
+        $cuota = $stmt->fetch();
+        if (!$cuota) {
+            throw new RuntimeException('La cuota solicitada no existe.', 404);
+        }
+
+        $ownerId = (int)$cuota['id_u'];
+        if ($actorRole === 'RESIDENTE' && $ownerId !== $actorUserId) {
+            throw new RuntimeException('No tienes permiso para pagar la cuota de otro residente.', 403);
+        }
+
+        $estado = strtolower((string)$cuota['estado_cuo']);
+        if (!in_array($estado, ['pendiente', 'vencida'], true)) {
+            throw new RuntimeException("Esta cuota ya se encuentra en estado '{$estado}' y no requiere pago.", 409);
+        }
+
+        $amount = (float)$cuota['monto_cuo'];
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('El monto de la cuota debe ser mayor a $0.00 MXN.');
+        }
+
+        $title = 'Cuota Condominal: ' . (string)$cuota['concepto_cuo'];
+        $description = trim(($cuota['nombre_se'] ?? 'HEYLEX') . ' · ' . $cuota['nombre_u'] . ' ' . $cuota['apaterno_u']);
+
+        $intent = PaymentGatewayService::createPaymentIntent([
+            'amount'        => $amount,
+            'customerEmail' => (string)$cuota['email_u'],
+            'title'         => $title,
+            'description'   => $description,
+            'tipoIntent'    => 'cuota',
+            'communityId'   => (int)$cuota['id_se'],
+            'userId'        => $actorUserId,
+            'cuotaId'       => $cuotaId,
+        ]);
+
+        $this->pdo->prepare("
+            INSERT INTO apppagos_intentos (
+                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
+            ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente')
+        ")->execute([
+            (int)$cuota['id_se'],
+            $actorUserId,
+            $cuotaId,
+            $intent['provider'],
+            $intent['intentId'],
+            $amount,
+        ]);
+
+        return [
+            'provider'       => $intent['provider'],
+            'intentId'       => $intent['intentId'],
+            'clientSecret'   => $intent['clientSecret'],
+            'publishableKey' => $intent['publishableKey'],
+            'amount'         => $amount,
+            'currency'       => 'MXN',
+            'type'           => 'cuota',
+            'title'          => $title,
+            'description'    => $description,
+            'customerEmail'  => (string)$cuota['email_u'],
+        ];
+    }
+
+    /**
+     * Crea un Stripe PaymentIntent (para modal propio de HEYLEX) para Licencia SaaS del Fraccionamiento.
+     */
+    public function createLicensePaymentIntent(int $actorUserId, string $actorEmail, int $communityId, ?int $planId): array {
+        $stmtLic = $this->pdo->prepare("
+            SELECT s.id_se, s.nombre_se, l.id_lic, l.id_plan AS current_plan_id
+            FROM servicios s
+            LEFT JOIN applicencias l ON l.id_lic = s.id_li AND l.activo_lic = 'y'
+            WHERE s.id_se = ? AND s.activo_se = 'y'
+            LIMIT 1
+        ");
+        $stmtLic->execute([$communityId]);
+        $comm = $stmtLic->fetch();
+        if (!$comm) {
+            throw new RuntimeException('Fraccionamiento no encontrado.', 404);
+        }
+
+        $targetPlanId = ($planId && $planId > 0) ? $planId : (int)($comm['current_plan_id'] ?? 0);
+        if ($targetPlanId <= 0) {
+            $stmtDef = $this->pdo->query("SELECT id_plan FROM appplanes WHERE activo_plan = 'y' ORDER BY (codigo_plan = 'PRO') DESC, id_plan ASC LIMIT 1");
+            $targetPlanId = (int)$stmtDef->fetchColumn();
+        }
+
+        $stmtPlan = $this->pdo->prepare("SELECT * FROM appplanes WHERE id_plan = ? AND activo_plan = 'y' LIMIT 1");
+        $stmtPlan->execute([$targetPlanId]);
+        $plan = $stmtPlan->fetch();
+        if (!$plan) {
+            throw new RuntimeException('Plan SaaS no encontrado o inactivo.', 404);
+        }
+
+        $amount = (float)$plan['precio_plan'];
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('El plan seleccionado no tiene un precio cobrable configurado.');
+        }
+
+        $licId = (int)($comm['id_lic'] ?? 0);
+        $title = 'Licencia HEYLEX: ' . (string)$plan['nombre_plan'];
+        $description = trim((string)$comm['nombre_se'] . ' · ' . (int)$plan['duracion_meses_plan'] . ' meses · Hasta ' . (int)$plan['max_activaciones_plan'] . ' residentes');
+
+        $intent = PaymentGatewayService::createPaymentIntent([
+            'amount'        => $amount,
+            'customerEmail' => $actorEmail,
+            'title'         => $title,
+            'description'   => $description,
+            'tipoIntent'    => 'licencia',
+            'communityId'   => $communityId,
+            'userId'        => $actorUserId,
+            'licenseId'     => $licId > 0 ? $licId : null,
+            'planId'        => $targetPlanId,
+        ]);
+
+        $this->pdo->prepare("
+            INSERT INTO apppagos_intentos (
+                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
+            ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente')
+        ")->execute([
+            $communityId,
+            $actorUserId,
+            $licId > 0 ? $licId : null,
+            $targetPlanId,
+            $intent['provider'],
+            $intent['intentId'],
+            $amount,
+        ]);
+
+        return [
+            'provider'       => $intent['provider'],
+            'intentId'       => $intent['intentId'],
+            'clientSecret'   => $intent['clientSecret'],
+            'publishableKey' => $intent['publishableKey'],
+            'amount'         => $amount,
+            'currency'       => 'MXN',
+            'type'           => 'licencia',
+            'title'          => $title,
+            'description'    => $description,
+            'customerEmail'  => $actorEmail,
+            'planName'       => (string)$plan['nombre_plan'],
+        ];
+    }
+
+    public function markIntentFailed(string $sessionId, array $rawPayload = []): void {
+        $json = json_encode($rawPayload, JSON_UNESCAPED_UNICODE);
+        $this->pdo->prepare("
+            UPDATE apppagos_intentos
+            SET estado_intent = 'fallido', payload_json = ?
+            WHERE session_id_intent = ? AND estado_intent = 'pendiente'
+        ")->execute([$json, $sessionId]);
+    }
+
+    /**
      * Procesa de forma idempotente la confirmación de pago (vía Webhook o Sandbox).
      */
     public function fulfillIntent(string $sessionId, string $paymentRef, array $rawPayload = []): array {
@@ -303,17 +467,42 @@ class PaymentGatewayModel extends BaseModel {
         if ($actorRole === 'RESIDENTE' && (int)$row['id_u'] !== $actorUserId) {
             throw new RuntimeException('No autorizado para consultar esta sesión de pago.', 403);
         }
+
+        // Conciliación server-to-server con Stripe si el webhook aún está en tránsito
+        if ($row['estado_intent'] === 'pendiente' && $row['proveedor_intent'] === 'stripe' && str_starts_with($sessionId, 'pi_')) {
+            $pi = PaymentGatewayService::retrievePaymentIntent($sessionId);
+            if ($pi && ($pi['status'] ?? '') === 'succeeded') {
+                $this->fulfillIntent($sessionId, $sessionId, ['reconciled_from_stripe_api' => true, 'status' => 'succeeded']);
+                $stmt->execute([$sessionId]);
+                $row = $stmt->fetch();
+            }
+        }
+        $folio = null;
+        $licenseValidUntil = null;
+        if ($row['estado_intent'] === 'pagado') {
+            if ($row['tipo_intent'] === 'cuota' && !empty($row['id_cuo'])) {
+                $stmtF = $this->pdo->prepare("SELECT folio_pag FROM apppagos WHERE id_cuo = ? ORDER BY id_pag DESC LIMIT 1");
+                $stmtF->execute([(int)$row['id_cuo']]);
+                $folio = $stmtF->fetchColumn() ?: null;
+            } elseif ($row['tipo_intent'] === 'licencia' && !empty($row['id_se'])) {
+                $stmtV = $this->pdo->prepare("SELECT l.fechavencimiento_lic FROM servicios s INNER JOIN applicencias l ON l.id_lic = s.id_li WHERE s.id_se = ? LIMIT 1");
+                $stmtV->execute([(int)$row['id_se']]);
+                $licenseValidUntil = $stmtV->fetchColumn() ?: null;
+            }
+        }
         return [
-            'sessionId'   => $row['session_id_intent'],
-            'type'        => $row['tipo_intent'],
-            'provider'    => $row['proveedor_intent'],
-            'amount'      => (float)$row['monto_intent'],
-            'currency'    => $row['moneda_intent'],
-            'status'      => $row['estado_intent'],
-            'paidAt'      => $row['fechapago_intent'],
-            'communityId' => (int)$row['id_se'],
-            'cuotaId'     => $row['id_cuo'] ? (int)$row['id_cuo'] : null,
-            'licenseId'   => $row['id_lic'] ? (int)$row['id_lic'] : null,
+            'sessionId'         => $row['session_id_intent'],
+            'type'              => $row['tipo_intent'],
+            'provider'          => $row['proveedor_intent'],
+            'amount'            => (float)$row['monto_intent'],
+            'currency'          => $row['moneda_intent'],
+            'status'            => $row['estado_intent'],
+            'paidAt'            => $row['fechapago_intent'],
+            'communityId'       => (int)$row['id_se'],
+            'cuotaId'           => $row['id_cuo'] ? (int)$row['id_cuo'] : null,
+            'licenseId'         => $row['id_lic'] ? (int)$row['id_lic'] : null,
+            'folio'             => $folio,
+            'licenseValidUntil' => $licenseValidUntil,
         ];
     }
 

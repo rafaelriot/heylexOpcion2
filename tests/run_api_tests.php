@@ -565,6 +565,45 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         $licSessId = (string)($chkLic['data']['sessionId'] ?? '');
         testAssert($chkLic['code'] === 201 && $licSessId !== '', 'Pasarela: Admin inicia checkout de licencia del fraccionamiento -> 201');
         testAssert(apiCall('POST', 'create_checkout', ['type' => 'licencia', 'communityId' => 2], $resToken)['code'] === 403, 'Pasarela: Residente bloqueado en checkout de licencia -> 403');
+
+        // 10) Pantalla de Pago Propia (Stripe PaymentIntent + payment_intent.succeeded)
+        $cuoPiRes = apiCall('POST', 'cuotas', [
+            'communityId' => 2,
+            'residentId'  => $resActiveId,
+            'concept'     => "Cuota PaymentIntent QA {$ts}",
+            'type'        => 'ordinaria',
+            'amount'      => 720.00,
+            'dueDate'     => date('Y-m-d', strtotime('+5 days'))
+        ], $admToken);
+        $cuoPiId = (int)($cuoPiRes['data']['id'] ?? 0);
+        if ($cuoPiId > 0) {
+            $piRes = apiCall('POST', 'create_payment_intent', ['type' => 'cuota', 'cuotaId' => $cuoPiId], $resToken);
+            $piId = (string)($piRes['data']['intentId'] ?? '');
+            $piSecret = (string)($piRes['data']['clientSecret'] ?? '');
+            testAssert($piRes['code'] === 201 && $piId !== '' && $piSecret !== '' && abs((float)($piRes['data']['amount'] ?? 0) - 720.0) < 0.01, 'PaymentIntent: Residente crea intent de cuota con monto del servidor -> 201');
+
+            $piWhPayload = json_encode([
+                'type' => 'payment_intent.succeeded',
+                'data' => ['object' => ['id' => $piId, 'status' => 'succeeded']]
+            ]);
+            $piSig = PaymentGatewayService::buildSignatureHeader($piWhPayload);
+            $ctxPi = stream_context_create(['http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/json\r\nStripe-Signature: {$piSig}",
+                'content' => $piWhPayload,
+                'ignore_errors' => true
+            ]]);
+            $piWh1 = json_decode((string)@file_get_contents($apiBase . '?action=payment_webhook', false, $ctxPi), true);
+            $piWh2 = json_decode((string)@file_get_contents($apiBase . '?action=payment_webhook', false, $ctxPi), true);
+            testAssert(($piWh1['received'] ?? false) === true && ($piWh1['result']['alreadyProcessed'] ?? true) === false, 'PaymentIntent: Webhook payment_intent.succeeded liquida cuota y genera folio');
+            testAssert(($piWh2['received'] ?? false) === true && ($piWh2['result']['alreadyProcessed'] ?? false) === true, 'PaymentIntent: Reintento de webhook payment_intent.succeeded es idempotente');
+
+            $stRes = apiCall('GET', 'checkout_status', null, $resToken, '&session_id=' . urlencode($piId));
+            testAssert($stRes['code'] === 200 && ($stRes['data']['status'] ?? '') === 'pagado' && !empty($stRes['data']['folio']), 'PaymentIntent: checkout_status devuelve status=pagado y folio REC-...');
+        }
+        $piLic = apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $admToken);
+        testAssert($piLic['code'] === 201 && !empty($piLic['data']['intentId']) && !empty($piLic['data']['clientSecret']), 'PaymentIntent: Admin crea intent de licencia del fraccionamiento -> 201');
+        testAssert(apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $resToken)['code'] === 403, 'PaymentIntent: Residente bloqueado en intent de licencia -> 403');
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);

@@ -1,5 +1,5 @@
 // HEYLEX PWA Service Worker (sw.js)
-const CACHE_NAME = 'heylex-pwa-v30';
+const CACHE_NAME = 'heylex-pwa-v31';
 
 const STATIC_ASSETS = [
   './',
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   'admin.js',
   'caseta.js',
   'ui-dialogs.js',
+  'payment-modal.js',
   'qrcode.min.js',
   'jsQR.js',
   'icons/icon-192.png',
@@ -53,8 +54,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   
-  // Do not cache API endpoints or external POST requests
-  if (req.method !== 'GET' || req.url.includes('/backend/api.php') || req.url.includes('api.heylex.mx')) {
+  // Do not cache API endpoints, Stripe origins, or non-GET requests
+  if (req.method !== 'GET' || req.url.includes('/backend/api.php') || req.url.includes('api.heylex.mx') || req.url.includes('stripe.com') || req.url.includes('stripe.network')) {
     return;
   }
 

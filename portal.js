@@ -2300,25 +2300,22 @@
       });
 
       listEl.querySelectorAll('.resident-pay-online-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
+        btn.addEventListener('click', () => {
           const cuotaId = Number(btn.getAttribute('data-cuota-id') || 0);
-          if (!cuotaId) return;
-          btn.disabled = true;
-          const orig = btn.innerHTML;
-          btn.textContent = 'Conectando...';
-          try {
-            const returnUrl = window.location.origin + window.location.pathname;
-            const res = await window.HeylexAPI.createCheckoutSession({
-              type: 'cuota',
-              cuotaId,
-              returnUrl
-            });
-            window.location.href = res.checkoutUrl;
-          } catch (err) {
-            btn.disabled = false;
-            btn.innerHTML = orig;
-            window.HeylexUI.alert({ title: 'Error al iniciar pago', message: err.message, type: 'error' });
-          }
+          if (!cuotaId || !window.HeylexPay) return;
+          window.HeylexPay.open({
+            type: 'cuota',
+            cuotaId,
+            onSuccess: async () => {
+              // Refrescar sesión/cuotas y QR desbloqueado sin salir del portal
+              try {
+                await renderResidentFinance();
+                openResidentPortal();
+              } catch (_) {
+                window.location.reload();
+              }
+            }
+          });
         });
       });
 
