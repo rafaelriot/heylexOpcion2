@@ -981,11 +981,15 @@
     document.getElementById('close-invite-preview-btn').addEventListener('click', closeInviteModal);
   }
 
-  function openResidentPortal() {
-    const session = window.HeylexAPI.getCurrentSession();
+  async function openResidentPortal() {
+    let session = window.HeylexAPI.getCurrentSession();
     if (!session || !session.token) {
       showLoginModal();
     } else {
+      try {
+        const fresh = await window.HeylexAPI.refreshSession();
+        if (fresh?.user) session = fresh;
+      } catch (_) {}
       showProfileDashboard(session.user);
     }
   }
@@ -2307,10 +2311,14 @@
             type: 'cuota',
             cuotaId,
             onSuccess: async () => {
-              // Refrescar sesión/cuotas y QR desbloqueado sin salir del portal
+              // Refrescar sesión real (membresía, QR, invitaciones) y cuotas desde MySQL
               try {
-                await renderResidentFinance();
-                openResidentPortal();
+                const fresh = await window.HeylexAPI.refreshSession();
+                if (fresh?.user) {
+                  showProfileDashboard(fresh.user);
+                } else {
+                  await renderResidentFinance();
+                }
               } catch (_) {
                 window.location.reload();
               }

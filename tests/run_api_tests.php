@@ -600,6 +600,37 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
 
             $stRes = apiCall('GET', 'checkout_status', null, $resToken, '&session_id=' . urlencode($piId));
             testAssert($stRes['code'] === 200 && ($stRes['data']['status'] ?? '') === 'pagado' && !empty($stRes['data']['folio']), 'PaymentIntent: checkout_status devuelve status=pagado y folio REC-...');
+
+            // Verificar que un residente suspendido (id_eu=3, qractivo_u='n') al pagar su cuota vencida por pasarela se reactiva COMPLETAMENTE (status=ACTIVE, canGenerateOwnQr=true, canInviteVisitors=true)
+            $pastDuePi = date('Y-m-d', strtotime('-3 days'));
+            $cuoSuspRes = apiCall('POST', 'cuotas', [
+                'communityId' => 2,
+                'residentId'  => $resActiveId,
+                'concept'     => "Cuota Mora Reactivacion QA {$ts}",
+                'type'        => 'ordinaria',
+                'amount'      => 400.00,
+                'dueDate'     => $pastDuePi
+            ], $admToken);
+            $cuoSuspId = (int)($cuoSuspRes['data']['id'] ?? 0);
+            if ($cuoSuspId > 0) {
+                $profBefore = apiCall('GET', 'my_profile', null, $resToken);
+                testAssert(($profBefore['data']['membership']['status'] ?? '') === 'SUSPENDED', 'PaymentIntent: Residente con cuota vencida figura SUSPENDED antes del pago');
+                $piSusp = apiCall('POST', 'create_payment_intent', ['type' => 'cuota', 'cuotaId' => $cuoSuspId], $resToken);
+                $piSuspId = (string)($piSusp['data']['intentId'] ?? '');
+                $piSuspWh = json_encode(['type' => 'payment_intent.succeeded', 'data' => ['object' => ['id' => $piSuspId, 'status' => 'succeeded']]]);
+                $ctxSusp = stream_context_create(['http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\nStripe-Signature: " . PaymentGatewayService::buildSignatureHeader($piSuspWh),
+                    'content' => $piSuspWh,
+                    'ignore_errors' => true
+                ]]);
+                @file_get_contents($apiBase . '?action=payment_webhook', false, $ctxSusp);
+                $profAfter = apiCall('GET', 'my_profile', null, $resToken);
+                $memAfter = $profAfter['data']['membership'] ?? [];
+                testAssert(($memAfter['status'] ?? '') === 'ACTIVE' && ($memAfter['canGenerateOwnQr'] ?? false) === true && ($memAfter['canInviteVisitors'] ?? false) === true, 'PaymentIntent: Tras pagar deuda vencida, my_profile devuelve ACTIVE + QR e Invitaciones habilitados');
+                $qrAfterPay = apiCall('POST', 'generate_resident_pass', [], $resToken);
+                testAssert($qrAfterPay['code'] === 200 && !empty($qrAfterPay['data']['qrPayload']), 'PaymentIntent: Tras pagar deuda vencida, residente genera su QR propio -> 200');
+            }
         }
         $piLic = apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $admToken);
         testAssert($piLic['code'] === 201 && !empty($piLic['data']['intentId']) && !empty($piLic['data']['clientSecret']), 'PaymentIntent: Admin crea intent de licencia del fraccionamiento -> 201');

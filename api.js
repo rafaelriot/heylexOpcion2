@@ -894,6 +894,26 @@ const HeylexAPI = (function () {
       return getStoredSession();
     },
 
+    async refreshSession() {
+      const session = getStoredSession();
+      if (!session || !session.token) return null;
+      const resp = await apiFetch('backend/api.php?action=my_profile');
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) return session;
+      if (data.profile) {
+        session.user.name = data.profile.name || session.user.name;
+        session.user.phone = data.profile.phone ?? session.user.phone;
+      }
+      if (data.membership) {
+        session.user.membership = data.membership;
+      }
+      if (data.communityLicense !== undefined) {
+        session.user.communityLicense = data.communityLicense;
+      }
+      localStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(session));
+      return session;
+    },
+
     // 3. Perfil de Residente (GET /api/v1/user/profile)
     async getProfile() {
       const session = getStoredSession();

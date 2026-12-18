@@ -215,6 +215,20 @@ class AuthController extends BaseController {
             if (!$u) {
                 Response::error('Usuario no encontrado.', 404);
             }
+            $su = $this->userModel->getAssignment((int)$u['id_u']);
+            $id_se = (int)($su['id_se'] ?? 2);
+            // Auto-sanear qractivo_u='y' si el residente ya quedó con id_eu=1 y 0 cuotas vencidas
+            if ((int)$u['id_ro'] === BaseController::ROLE_RESIDENT && (int)$u['id_eu'] === 1 && ($u['qractivo_u'] ?? 'n') !== 'y') {
+                $membershipPre = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
+                if ((float)($membershipPre['debtAmount'] ?? 0) <= 0) {
+                    Database::getConnection()->prepare("UPDATE usuarios SET qractivo_u = 'y' WHERE id_u = ?")->execute([(int)$u['id_u']]);
+                    $u['qractivo_u'] = 'y';
+                }
+            }
+            $membership = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
+            $isGeneralAdmin = ((int)$u['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
+            $communityLicense = $isGeneralAdmin ? null : $this->licenseModel->getCommunityLicenseStatus($id_se);
+
             Response::success([
                 'profile' => [
                     'id' => (int)$u['id_u'],
@@ -224,7 +238,9 @@ class AuthController extends BaseController {
                     'lastName' => $u['apaterno_u'],
                     'secondLastName' => $u['amaterno_u'],
                     'phone' => $u['telefonomovil_u'] ?: ($u['telefonocasa_u'] ?: '')
-                ]
+                ],
+                'membership' => $membership,
+                'communityLicense' => $communityLicense
             ]);
         } elseif ($method === 'PUT' || $method === 'PATCH' || $method === 'POST') {
             $input = $this->getJsonInput();

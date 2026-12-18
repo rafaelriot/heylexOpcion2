@@ -398,7 +398,7 @@ class PaymentGatewayModel extends BaseModel {
                     $stmtOverdue->execute([$ownerId]);
                     $overdue = (int)$stmtOverdue->fetchColumn();
                     if ($overdue === 0) {
-                        $this->pdo->prepare("UPDATE usuarios SET id_eu = 1 WHERE id_u = ?")->execute([$ownerId]);
+                        $this->pdo->prepare("UPDATE usuarios SET id_eu = 1, qractivo_u = 'y' WHERE id_u = ?")->execute([$ownerId]);
                     }
 
                     $result['folio'] = $folio;
@@ -481,9 +481,18 @@ class PaymentGatewayModel extends BaseModel {
         $licenseValidUntil = null;
         if ($row['estado_intent'] === 'pagado') {
             if ($row['tipo_intent'] === 'cuota' && !empty($row['id_cuo'])) {
-                $stmtF = $this->pdo->prepare("SELECT folio_pag FROM apppagos WHERE id_cuo = ? ORDER BY id_pag DESC LIMIT 1");
+                $stmtF = $this->pdo->prepare("SELECT folio_pag, id_u FROM apppagos WHERE id_cuo = ? ORDER BY id_pag DESC LIMIT 1");
                 $stmtF->execute([(int)$row['id_cuo']]);
-                $folio = $stmtF->fetchColumn() ?: null;
+                $payRow = $stmtF->fetch();
+                $folio = $payRow['folio_pag'] ?? null;
+                if (!empty($payRow['id_u'])) {
+                    $ownerId = (int)$payRow['id_u'];
+                    $stmtOv = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+                    $stmtOv->execute([$ownerId]);
+                    if ((int)$stmtOv->fetchColumn() === 0) {
+                        $this->pdo->prepare("UPDATE usuarios SET id_eu = 1, qractivo_u = 'y' WHERE id_u = ? AND id_ro = 5")->execute([$ownerId]);
+                    }
+                }
             } elseif ($row['tipo_intent'] === 'licencia' && !empty($row['id_se'])) {
                 $stmtV = $this->pdo->prepare("SELECT l.fechavencimiento_lic FROM servicios s INNER JOIN applicencias l ON l.id_lic = s.id_li WHERE s.id_se = ? LIMIT 1");
                 $stmtV->execute([(int)$row['id_se']]);
