@@ -15,12 +15,14 @@ class GuardModel extends BaseModel {
         $this->requireConnection();
         $payload = trim($payload);
 
-        // Extraer parámetro ?qr=... si el payload es una URL de validación
-        if (str_contains($payload, 'qr=')) {
+        // Extraer parámetro ?token=... o ?qr=... si el payload es una URL de validación
+        if (str_contains($payload, 'token=') || str_contains($payload, 'qr=')) {
             $parsedUrl = parse_url($payload);
             if (!empty($parsedUrl['query'])) {
                 parse_str($parsedUrl['query'], $qs);
-                if (!empty($qs['qr'])) {
+                if (!empty($qs['token'])) {
+                    $payload = trim((string)$qs['token']);
+                } elseif (!empty($qs['qr'])) {
                     $payload = trim((string)$qs['qr']);
                 }
             }

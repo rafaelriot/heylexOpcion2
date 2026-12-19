@@ -989,7 +989,9 @@ const HeylexAPI = (function () {
     buildQrValidationUrl(qrToken) {
       const base = window.location.href.split('?')[0].split('#')[0];
       const dir = base.substring(0, base.lastIndexOf('/') + 1);
-      return `${dir}caseta.html?qr=${encodeURIComponent(qrToken)}`;
+      const isPhpBuiltIn = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') && window.location.port && window.location.port !== '80' && window.location.port !== '443';
+      const path = isPhpBuiltIn ? 'caseta.html' : 'validar-qr';
+      return `${dir}${path}?token=${encodeURIComponent(qrToken)}`;
     },
 
     // 6. Invitaciones (conectado a MySQL backend/api.php?action=invitations)
@@ -1305,7 +1307,7 @@ const HeylexAPI = (function () {
     },
 
     async verifyQrLink(qrPayload) {
-      const resp = await apiFetch(`backend/api.php?action=verify_qr_link&qr=${encodeURIComponent(qrPayload)}`);
+      const resp = await apiFetch(`backend/api.php?action=verify_qr_link&token=${encodeURIComponent(qrPayload)}`);
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) {
         throw new Error(data.error || 'No se pudo validar el código QR.');

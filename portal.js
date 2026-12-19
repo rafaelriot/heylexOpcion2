@@ -150,8 +150,10 @@
 
     const user = session.user;
     const isResident = user.role === 'RESIDENTE';
+    const isGeneralAdmin = user.role === 'ADMINISTRADOR_GENERAL';
+    const isGuard = user.role === 'GUARDIA';
     const avatar = window.HeylexAPI.getAvatarForUser ? window.HeylexAPI.getAvatarForUser(user) : (user.avatar || 'avatars/male-1.png');
-    const roleBadge = isResident ? 'RESIDENTE' : 'ADMINISTRADOR';
+    const roleBadge = isGeneralAdmin ? 'ADMIN GENERAL' : (isResident ? 'RESIDENTE' : (isGuard ? 'GUARDIA' : 'ADMINISTRADOR'));
 
     dock.className = 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 max-w-sm z-40 bg-primary/95 text-white p-3.5 rounded-2xl shadow-2xl border border-secondary-fixed/40 backdrop-blur-md flex items-center justify-between gap-3 transition-all duration-300';
     
@@ -257,9 +259,11 @@
         `;
       }
       if (mobileBtn) {
+        const isGen = session.user.role === 'ADMINISTRADOR_GENERAL';
+        const isRes = session.user.role === 'RESIDENTE';
         mobileBtn.innerHTML = `
           <span class="material-symbols-outlined text-secondary-fixed text-lg">verified_user</span>
-          <span>Mi Perfil Residente</span>
+          <span>${isGen ? 'Mi Cuenta Admin' : (isRes ? 'Mi Perfil Residente' : 'Mi Cuenta')}</span>
         `;
       }
     } else {
@@ -541,7 +545,7 @@
                   
                   <!-- QR Code Canvas Display -->
                   <div class="flex flex-col items-center bg-white p-4 rounded-xl shadow-md border border-outline-variant/30 shrink-0">
-                    <div id="resident-qrcode-container" class="w-[180px] h-[180px] flex items-center justify-center">
+                    <div id="resident-qrcode-container" class="w-[224px] h-[224px] bg-white p-1 flex items-center justify-center">
                       <span class="text-xs text-outline">Generando QR...</span>
                     </div>
                     <div class="mt-2 text-center">
@@ -718,7 +722,7 @@
                 </div>
               </div>
 
-              <div class="p-4 bg-surface-container rounded-xl text-xs text-on-surface-variant flex items-center justify-between">
+              <div id="det-resident-help-card" class="p-4 bg-surface-container rounded-xl text-xs text-on-surface-variant flex items-center justify-between">
                 <div>
                   <strong>¿Necesitas actualizar tus datos de residente o vehículo?</strong>
                   <p class="text-[11px]">Contacta con la administración del fraccionamiento para cambios en padrón.</p>
@@ -1022,24 +1026,26 @@
     inviteModal.classList.add('hidden');
     profileCard.classList.remove('hidden');
 
-    // Populate user profile info with safe defaults
-    const communityName = user.community?.name || user.communityName || 'Residencial Cumbres Del Ángel';
-    const communityUnit = user.community?.unit || user.unit || 'Casa 42-B';
-    const communityAddress = user.community?.address || user.address || 'Av. Paseo de las Lomas #100, Villahermosa, Tabasco';
-    const communityZone = user.community?.zone || user.zone || 'Privada Los Robles';
-    const membership = user.membership || {
-      status: 'ACTIVE',
-      canGenerateOwnQr: true,
-      canInviteVisitors: true,
-      licensePlan: 'Plan Residencial Premium',
-      validUntil: 'Indefinida (Suscripción Activa)',
-      suspensionReason: null
-    };
-
     const isGeneralAdmin = user.role === 'ADMINISTRADOR_GENERAL';
 
-    document.getElementById('profile-name').textContent = user.name || 'Residente HEYLEX';
-    document.getElementById('profile-role-badge').textContent = user.role || 'RESIDENTE';
+    // Populate user profile info with safe defaults (nunca exponer inmueble/licencia para Admin General)
+    const communityName = isGeneralAdmin ? '' : (user.community?.name || user.communityName || 'Residencial HEYLEX');
+    const communityUnit = isGeneralAdmin ? '' : (user.community?.unit || user.unit || 'Sin unidad');
+    const communityAddress = isGeneralAdmin ? '' : (user.community?.address || user.address || '');
+    const communityZone = isGeneralAdmin ? '' : (user.community?.zone || user.zone || 'General');
+    const membership = isGeneralAdmin
+      ? null
+      : (user.membership || {
+          status: 'ACTIVE',
+          canGenerateOwnQr: true,
+          canInviteVisitors: true,
+          licensePlan: 'Sin plan activo',
+          validUntil: 'Sin vigencia',
+          suspensionReason: null
+        });
+
+    document.getElementById('profile-name').textContent = user.name || 'Usuario HEYLEX';
+    document.getElementById('profile-role-badge').textContent = isGeneralAdmin ? 'ADMIN GENERAL' : (user.role || 'RESIDENTE');
     document.getElementById('profile-community').textContent = isGeneralAdmin
       ? 'Corporativo HEYLEX • Acceso Global'
       : `${communityName} - ${communityUnit}`;
@@ -1061,41 +1067,50 @@
       }
     };
 
-    // Populate Tab 3 details (hidden for ADMINISTRADOR_GENERAL)
+    // Ocultar tabs residenciales y datos de inmueble/licencia para ADMINISTRADOR_GENERAL
+    const tabBtnAccess = document.getElementById('tab-btn-access');
+    const tabBtnInvites = document.getElementById('tab-btn-invites');
+    const tabBtnDetails = document.getElementById('tab-btn-details');
+    const tabBtnCommunity = document.getElementById('tab-btn-community');
+    if (tabBtnAccess) tabBtnAccess.classList.toggle('hidden', isGeneralAdmin);
+    if (tabBtnInvites) tabBtnInvites.classList.toggle('hidden', isGeneralAdmin);
+    if (tabBtnCommunity) tabBtnCommunity.classList.toggle('hidden', isGeneralAdmin);
+    if (tabBtnDetails) {
+      const lbl = tabBtnDetails.querySelector('span:last-child');
+      if (lbl) lbl.textContent = isGeneralAdmin ? 'Perfil Corporativo' : 'Datos del Inmueble';
+    }
+
     const propGrid = document.getElementById('det-property-license-grid');
     const genAdminCard = document.getElementById('det-general-admin-card');
     const licBanner = document.getElementById('license-status-banner');
     const finCard = document.getElementById('det-finance-card');
+    const helpCard = document.getElementById('det-resident-help-card');
     if (propGrid) propGrid.classList.toggle('hidden', isGeneralAdmin);
     if (genAdminCard) genAdminCard.classList.toggle('hidden', !isGeneralAdmin);
     if (licBanner) licBanner.classList.toggle('hidden', isGeneralAdmin);
     if (finCard) finCard.classList.toggle('hidden', isGeneralAdmin);
+    if (helpCard) helpCard.classList.toggle('hidden', isGeneralAdmin);
 
-    if (!isGeneralAdmin) {
+    if (!isGeneralAdmin && membership) {
       document.getElementById('det-community-name').textContent = communityName;
-      document.getElementById('det-address').textContent = communityAddress;
+      document.getElementById('det-address').textContent = communityAddress || '—';
       document.getElementById('det-unit').textContent = communityUnit;
       document.getElementById('det-zone').textContent = communityZone;
-      document.getElementById('det-plan-name').textContent = membership.licensePlan || 'Plan Residencial Premium';
-      document.getElementById('det-valid-until').textContent = membership.validUntil || 'Indefinida (Suscripción Activa)';
+      document.getElementById('det-plan-name').textContent = membership.licensePlan || 'Sin plan activo';
+      document.getElementById('det-valid-until').textContent = membership.validUntil || 'Sin vigencia';
       document.getElementById('det-can-qr').textContent = membership.canGenerateOwnQr ? 'Habilitado (Activo)' : 'Bloqueado';
       document.getElementById('det-can-qr').className = membership.canGenerateOwnQr ? 'font-bold text-secondary' : 'font-bold text-error';
       document.getElementById('det-can-inv').textContent = membership.canInviteVisitors ? 'Habilitado (Activo)' : 'Bloqueado';
       document.getElementById('det-can-inv').className = membership.canInviteVisitors ? 'font-bold text-secondary' : 'font-bold text-error';
 
-      // Render License Status Banner
       renderLicenseBanner(membership);
-    }
-
-    // Update Access QR State
-    updateAccessQrState(membership);
-
-    // Refresh Invitations list
-    refreshInvitationsList(membership);
-
-    // Cargar Estado de Cuenta y Cuotas del Residente (no aplica para Admin General)
-    if (!isGeneralAdmin) {
+      updateAccessQrState(membership);
+      refreshInvitationsList(membership);
       loadResidentFinanceDetails(user);
+      switchTab('access');
+    } else {
+      if (qrCountdownInterval) clearInterval(qrCountdownInterval);
+      switchTab('details');
     }
 
     backdrop.classList.remove('hidden');
@@ -1105,8 +1120,8 @@
       profileCard.classList.add('scale-100');
     }, 10);
 
-    // Initial QR Pass render if active
-    if (!isGeneralAdmin && membership.status === 'ACTIVE' && membership.canGenerateOwnQr) {
+    // Initial QR Pass render if active (nunca para Admin General)
+    if (!isGeneralAdmin && membership && membership.status === 'ACTIVE' && membership.canGenerateOwnQr) {
       generateResidentQR();
     }
   }
@@ -1140,18 +1155,28 @@
     const blockedReason = document.getElementById('qr-blocked-reason');
     const invitesBlockedBanner = document.getElementById('invites-blocked-banner');
     const createInviteSubmitBtn = document.getElementById('create-invite-submit-btn');
+    const regenerateBtn = document.getElementById('regenerate-qr-btn');
+    const downloadBtn = document.getElementById('download-resident-png-btn');
+    const shareBtn = document.getElementById('share-resident-wa-btn');
 
-    if (membership.status === 'ACTIVE' && membership.canGenerateOwnQr) {
+    const canOwnQr = Boolean(membership && membership.status === 'ACTIVE' && membership.canGenerateOwnQr);
+    const canInvite = Boolean(membership && membership.status === 'ACTIVE' && membership.canInviteVisitors);
+
+    if (canOwnQr) {
       enabledSection.classList.remove('hidden');
       blockedSection.classList.add('hidden');
     } else {
       enabledSection.classList.add('hidden');
       blockedSection.classList.remove('hidden');
-      blockedReason.textContent = membership.suspensionReason || 'Tu membresía o licencia residencial no cuenta con privilegios activos de acceso.';
+      blockedReason.textContent = (membership && membership.suspensionReason) || 'Tu estatus está vencido o suspendido. Regulariza tu pago para generar nuevos códigos QR.';
       if (qrCountdownInterval) clearInterval(qrCountdownInterval);
     }
 
-    if (membership.status === 'ACTIVE' && membership.canInviteVisitors) {
+    [regenerateBtn, downloadBtn, shareBtn].forEach((btn) => {
+      if (btn) btn.disabled = !canOwnQr;
+    });
+
+    if (canInvite) {
       invitesBlockedBanner.classList.add('hidden');
       if (createInviteSubmitBtn) createInviteSubmitBtn.disabled = false;
     } else {
@@ -1176,11 +1201,11 @@
         : res.qrPayload;
       new QRCode(container, {
         text: qrLink,
-        width: 170,
-        height: 170,
-        colorDark: '#002546',
+        width: 216,
+        height: 216,
+        colorDark: '#000000',
         colorLight: '#ffffff',
-        correctLevel: QRCode.CorrectLevel.M
+        correctLevel: QRCode.CorrectLevel.L
       });
 
       // Start countdown timer
@@ -1881,11 +1906,11 @@
     qrContainer.innerHTML = '';
     new QRCode(qrContainer, {
       text: qrLink,
-      width: 170,
-      height: 170,
-      colorDark: '#002546',
+      width: 216,
+      height: 216,
+      colorDark: '#000000',
       colorLight: '#ffffff',
-      correctLevel: QRCode.CorrectLevel.M
+      correctLevel: QRCode.CorrectLevel.L
     });
 
     const cleanVisitor = (inv.visitorName || 'Visita')

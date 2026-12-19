@@ -116,6 +116,22 @@ class Router {
             $controller = new $controllerClass();
             if ($roles !== self::PUBLIC) {
                 $controller->authenticate($roles);
+
+                // Bloqueo en servidor para Admin Local / Guardia con licencia inactiva en toda acción de escritura u operación
+                $httpMethod = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+                $licenseExemptActions = [
+                    'activate_license',
+                    'change_password',
+                    'my_profile',
+                    'create_payment_intent',
+                    'create_checkout',
+                    'checkout_status',
+                    'sandbox_confirm_checkout',
+                    'public_plans'
+                ];
+                if (in_array($httpMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !in_array($action, $licenseExemptActions, true)) {
+                    $controller->assertCommunityLicenseActive();
+                }
             }
             $controller->$method();
         } catch (Throwable $e) {

@@ -18,11 +18,11 @@ class GuardController extends BaseController {
     public function verifyQrLink(): void {
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         if ($method === 'GET') {
-            $payload = trim((string)($_GET['qr'] ?? $_GET['qrPayload'] ?? ''));
+            $payload = trim((string)($_GET['token'] ?? $_GET['qr'] ?? $_GET['qrPayload'] ?? ''));
             $id_se = (int)($_GET['communityId'] ?? 0);
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
-            $payload = trim((string)($input['qr'] ?? $input['qrPayload'] ?? ''));
+            $payload = trim((string)($input['token'] ?? $input['qr'] ?? $input['qrPayload'] ?? ''));
             $id_se = (int)($input['communityId'] ?? 0);
         } else {
             Response::error('Method Not Allowed', 405);

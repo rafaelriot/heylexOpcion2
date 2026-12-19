@@ -137,6 +137,17 @@ class UserModel extends BaseModel {
 
     public function getMembershipDetails(int $userId, int $idSe, array $user): array {
         $this->requireConnection();
+        if ((int)($user['id_ro'] ?? 0) === 6) {
+            return [
+                'status' => 'ACTIVE',
+                'licensePlan' => null,
+                'validUntil' => null,
+                'canGenerateOwnQr' => false,
+                'canInviteVisitors' => false,
+                'suspensionReason' => null,
+                'debtAmount' => 0.0
+            ];
+        }
         PlanModel::ensureSchema($this->pdo);
         // Buscar licencia vinculada al fraccionamiento (exclusivamente vía servicios.id_li)
         $stmtLic = $this->pdo->prepare("
@@ -185,34 +196,11 @@ class UserModel extends BaseModel {
     }
 
     /**
-     * Garantiza máximo 1 ADMINISTRADOR local activo (id_ro = 4) por fraccionamiento (RN-01).
+     * Se permiten múltiples cuentas ADMINISTRADOR local (id_ro = 4) en un mismo fraccionamiento
+     * para soportar co-administradores según decisión del negocio.
      */
     public static function assertSingleCommunityAdmin(PDO $pdo, int $idSe, int $excludeUserId = 0): void {
-        if ($idSe <= 0) {
-            return;
-        }
-        $sql = "
-            SELECT u.id_u, u.nombre_u, u.apaterno_u, u.email_u
-            FROM usuarios u
-            INNER JOIN serviciosusuarios su ON u.id_u = su.id_u
-            WHERE su.id_se = ? AND u.id_ro = 4 AND u.activo_u = 'y'
-        ";
-        $params = [$idSe];
-        if ($excludeUserId > 0) {
-            $sql .= " AND u.id_u <> ?";
-            $params[] = $excludeUserId;
-        }
-        $sql .= " LIMIT 1";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $existingAdmin = $stmt->fetch();
-        if ($existingAdmin) {
-            $name = trim("{$existingAdmin['nombre_u']} {$existingAdmin['apaterno_u']}");
-            throw new RuntimeException(
-                "Este fraccionamiento ya cuenta con un Administrador activo ({$name} · {$existingAdmin['email_u']}). Edita su cuenta o dalo de baja antes de asignar uno nuevo.",
-                409
-            );
-        }
+        return;
     }
 
     /**

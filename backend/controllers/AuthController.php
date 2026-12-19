@@ -85,17 +85,19 @@ class AuthController extends BaseController {
             Response::error('Usuario o contraseña incorrectos.', 401);
         }
 
-        // Obtener asignación de servicio y comunidad
-        $su = $this->userModel->getAssignment((int)$user['id_u']);
-        $id_se = (int)($su['id_se'] ?? 2);
-        $communityData = $this->communityModel->getCommunity($id_se);
+        $isGeneralAdmin = ((int)$user['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
+
+        // Obtener asignación de servicio y comunidad (Admin General no está ligado a inmueble ni licencia residencial)
+        $su = $isGeneralAdmin ? ['id_se' => 0] : $this->userModel->getAssignment((int)$user['id_u']);
+        $id_se = $isGeneralAdmin ? 0 : (int)($su['id_se'] ?? 2);
+        $communityData = $isGeneralAdmin ? null : $this->communityModel->getCommunity($id_se);
 
         $unitDisplay = trim("{$user['calle_u']} {$user['numero_u']}" . (!empty($user['numerointerior_u']) ? "-{$user['numerointerior_u']}" : ''));
         if (empty($unitDisplay)) $unitDisplay = 'Casa 42-B';
         $zoneDisplay = !empty($user['colonia_u']) ? $user['colonia_u'] : 'Privada Los Robles';
 
-        // Detalles dinámicos de membresía
-        $membership = $this->userModel->getMembershipDetails((int)$user['id_u'], $id_se, $user);
+        // Detalles dinámicos de membresía (null para Admin General)
+        $membership = $isGeneralAdmin ? null : $this->userModel->getMembershipDetails((int)$user['id_u'], $id_se, $user);
 
         $token = JWT::generate([
             'id_u' => (int)$user['id_u'],
@@ -104,7 +106,6 @@ class AuthController extends BaseController {
             'id_se' => $id_se
         ]);
 
-        $isGeneralAdmin = ((int)$user['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
         $communityLicense = $isGeneralAdmin ? null : $this->licenseModel->getCommunityLicenseStatus($id_se);
 
         $userData = [
@@ -113,8 +114,8 @@ class AuthController extends BaseController {
             'email' => $user['email_u'],
             'role' => ($user['id_ro'] == 6 ? 'ADMINISTRADOR_GENERAL' : ($user['id_ro'] == 4 ? 'ADMINISTRADOR' : ($user['id_ro'] == 3 ? 'GUARDIA' : 'RESIDENTE'))),
             'gender' => ($user['sexo_u'] === 'm' ? 'female' : 'male'),
-            'unit' => $isGeneralAdmin ? 'Corporativo' : $unitDisplay,
-            'qrCode' => $user['tokenqr_u'],
+            'unit' => $isGeneralAdmin ? null : $unitDisplay,
+            'qrCode' => $isGeneralAdmin ? null : $user['tokenqr_u'],
             'phone' => $user['telefonomovil_u'] ?: ($user['telefonocasa_u'] ?: '+52 993 123 4567'),
             'community' => $isGeneralAdmin ? null : [
                 'id' => $communityData['id'],
@@ -124,7 +125,7 @@ class AuthController extends BaseController {
                 'unit' => $unitDisplay
             ],
             'communityLicense' => $communityLicense,
-            'membership' => [
+            'membership' => $isGeneralAdmin ? null : [
                 'status' => $membership['status'],
                 'licensePlan' => $membership['licensePlan'],
                 'validUntil' => $membership['validUntil'],
@@ -217,19 +218,24 @@ class AuthController extends BaseController {
             if (!$u) {
                 Response::error('Usuario no encontrado.', 404);
             }
-            $su = $this->userModel->getAssignment((int)$u['id_u']);
-            $id_se = (int)($su['id_se'] ?? 2);
-            // Auto-sanear qractivo_u='y' si el residente ya quedó con id_eu=1 y 0 cuotas vencidas
-            if ((int)$u['id_ro'] === BaseController::ROLE_RESIDENT && (int)$u['id_eu'] === 1 && ($u['qractivo_u'] ?? 'n') !== 'y') {
-                $membershipPre = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
-                if ((float)($membershipPre['debtAmount'] ?? 0) <= 0) {
-                    Database::getConnection()->prepare("UPDATE usuarios SET qractivo_u = 'y' WHERE id_u = ?")->execute([(int)$u['id_u']]);
-                    $u['qractivo_u'] = 'y';
-                }
-            }
-            $membership = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
             $isGeneralAdmin = ((int)$u['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
-            $communityLicense = $isGeneralAdmin ? null : $this->licenseModel->getCommunityLicenseStatus($id_se);
+            if ($isGeneralAdmin) {
+                $membership = null;
+                $communityLicense = null;
+            } else {
+                $su = $this->userModel->getAssignment((int)$u['id_u']);
+                $id_se = (int)($su['id_se'] ?? 2);
+                // Auto-sanear qractivo_u='y' si el residente ya quedó con id_eu=1 y 0 cuotas vencidas
+                if ((int)$u['id_ro'] === BaseController::ROLE_RESIDENT && (int)$u['id_eu'] === 1 && ($u['qractivo_u'] ?? 'n') !== 'y') {
+                    $membershipPre = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
+                    if ((float)($membershipPre['debtAmount'] ?? 0) <= 0) {
+                        Database::getConnection()->prepare("UPDATE usuarios SET qractivo_u = 'y' WHERE id_u = ?")->execute([(int)$u['id_u']]);
+                        $u['qractivo_u'] = 'y';
+                    }
+                }
+                $membership = $this->userModel->getMembershipDetails((int)$u['id_u'], $id_se, $u);
+                $communityLicense = $this->licenseModel->getCommunityLicenseStatus($id_se);
+            }
 
             Response::success([
                 'profile' => [

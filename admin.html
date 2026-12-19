@@ -24,7 +24,7 @@
   
   <!-- Compiled Tailwind CSS -->
   <link rel="stylesheet" href="dist/app.min.css?v=20261127l">
-  <link rel="stylesheet" href="admin-layout.css?v=20261219c">
+  <link rel="stylesheet" href="admin-layout.css?v=20261219d">
   <style>
     body { font-family: 'Montserrat', sans-serif; }
     .badge-active { background-color: rgba(212, 240, 52, 0.25); color: #002546; border: 1px solid #b9d307; }
@@ -285,6 +285,10 @@
           </div>
 
           <div class="admin-topbar-right">
+            <a id="topbar-caseta-link" href="caseta.html" class="topbar-caseta-mobile-btn" title="Ir al Módulo de Guardia en Caseta">
+              <span class="material-symbols-outlined text-base">shield_person</span>
+              <span>Caseta</span>
+            </a>
             <div id="db-health-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-gray-100 text-gray-500 border border-gray-200">
               <span class="w-2 h-2 rounded-full bg-gray-400"></span>
               <span>Verificando BD...</span>
@@ -1241,9 +1245,9 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261219c"></script>
-  <script src="api.js?v=20261219c"></script>
-  <script src="payment-modal.js?v=20261219c"></script>
-  <script src="admin.js?v=20261219c"></script>
+  <script src="ui-dialogs.js?v=20261219d"></script>
+  <script src="api.js?v=20261219d"></script>
+  <script src="payment-modal.js?v=20261219d"></script>
+  <script src="admin.js?v=20261219d"></script>
 </body>
 </html>

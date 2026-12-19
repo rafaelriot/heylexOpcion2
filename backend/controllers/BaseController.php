@@ -128,4 +128,33 @@ abstract class BaseController {
     protected function requestedCommunityId(): ?int {
         return isset($_GET['id_se']) ? (int)$_GET['id_se'] : null;
     }
+
+    /**
+     * Bloquea cualquier acción operativa o de escritura en servidor cuando la licencia
+     * del fraccionamiento del Administrador Local o Guardia está inactiva o vencida.
+     */
+    public function assertCommunityLicenseActive(): void {
+        if ($this->isGeneralAdmin()) {
+            return;
+        }
+        $role = $this->authRole();
+        if (!in_array($role, [self::ROLE_ADMIN, self::ROLE_GUARD], true)) {
+            return;
+        }
+        $ownSe = (int)($this->auth['id_se'] ?? 0);
+        if ($ownSe <= 0) {
+            return;
+        }
+        require_once __DIR__ . '/../models/LicenseModel.php';
+        $status = (new LicenseModel())->getCommunityLicenseStatus($ownSe);
+        if (empty($status['isActive'])) {
+            $detail = ($status['status'] ?? '') === 'expirado'
+                ? 'La licencia de tu fraccionamiento venció. Renuévala o activa un nuevo código para habilitar las herramientas del sistema.'
+                : 'La licencia de tu fraccionamiento se encuentra inactiva. Paga y activa tu código de licencia para habilitar las herramientas del sistema.';
+            Response::error($detail, 403, [
+                'code' => 'LICENSE_INACTIVE',
+                'communityLicense' => $status
+            ]);
+        }
+    }
 }

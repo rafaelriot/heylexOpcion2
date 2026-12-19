@@ -16,11 +16,15 @@ Options -Indexes
     </IfModule>
 </FilesMatch>
 
-# 3. Redirección automática a HTTPS seguro
+# 3. Redirección automática a HTTPS seguro y ruta limpia de validación QR
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Ruta pública limpia para validación de pases QR: /validar-qr?token=...
+    RewriteRule ^validar-qr/?$ caseta.html [L,QSA]
 </IfModule>
 
 # 4. Cabeceras de seguridad bancaria / SOC 2

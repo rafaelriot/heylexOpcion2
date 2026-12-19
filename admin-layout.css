@@ -262,8 +262,37 @@ body.is-authenticated #admin-login-header {
 .admin-topbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-shrink: 0;
+}
+
+.topbar-caseta-mobile-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #002546;
+  color: #d4f034;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  box-shadow: 0 1px 3px rgba(0, 37, 70, 0.22);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.topbar-caseta-mobile-btn:hover {
+  background: #0b3a63;
+}
+
+.topbar-caseta-mobile-btn:active {
+  transform: scale(0.97);
 }
 
 .admin-user-chip {
@@ -369,7 +398,15 @@ body.is-authenticated #admin-login-header {
 }
 
 @media (max-width: 1023px) {
+  .admin-shell,
+  .admin-main-col {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
   .admin-sidebar-toggle-btn {
+    display: inline-flex;
+  }
+  .topbar-caseta-mobile-btn {
     display: inline-flex;
   }
   .admin-sidebar {
@@ -387,8 +424,9 @@ body.is-authenticated #admin-login-header {
     transform: translateX(0);
   }
   .admin-topbar {
-    padding: 0 16px;
+    padding: 0 14px;
     height: 56px;
+    gap: 8px;
   }
   .admin-page-title {
     font-size: 16px;

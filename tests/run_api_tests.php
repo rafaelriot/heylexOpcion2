@@ -89,6 +89,7 @@ testAssert(($genLogin['data']['user']['role'] ?? '') === 'ADMINISTRADOR_GENERAL'
 $genUser = $genLogin['data']['user'] ?? [];
 testAssert(array_key_exists('community', $genUser) && $genUser['community'] === null, 'Admin General no expone inmueble (community === null)');
 testAssert(array_key_exists('communityLicense', $genUser) && $genUser['communityLicense'] === null, 'Admin General no requiere licencia (communityLicense === null)');
+testAssert(array_key_exists('membership', $genUser) && $genUser['membership'] === null, 'Admin General no expone plan ni estado de licencia (membership === null)');
 
 $admLogin = apiCall('POST', 'login', ['email' => 'admin@heylex.mx', 'password' => 'admin123']);
 $admToken = (string)($admLogin['data']['token'] ?? '');
@@ -170,14 +171,14 @@ $suspInv = apiCall('POST', 'invitations', ['visitorName' => 'Visita Bloqueada QA
 testAssert($suspInv['code'] === 403, 'Residente vencido bloqueado en QR de visitante -> 403');
 
 if (!empty($resQr['data']['qrPayload'])) {
-    $qrLink = $baseHost . '/caseta.html?qr=' . urlencode((string)$resQr['data']['qrPayload']);
-    $pubVerify = apiCall('GET', 'verify_qr_link', null, null, '&qr=' . urlencode($qrLink));
+    $qrLink = $baseHost . '/validar-qr?token=' . urlencode((string)$resQr['data']['qrPayload']);
+    $pubVerify = apiCall('GET', 'verify_qr_link', null, null, '&token=' . urlencode($qrLink));
     testAssert(
         $pubVerify['code'] === 200 && ($pubVerify['data']['valid'] ?? false) === true && !empty($pubVerify['data']['holderName']) && !isset($pubVerify['data']['debtAmount']) && !isset($pubVerify['data']['phone']),
-        'verify_qr_link publico valida URL completa, devuelve holderName y oculta telefono/adeudo'
+        'verify_qr_link publico valida URL /validar-qr?token= completa, devuelve holderName y oculta telefono/adeudo'
     );
     $grdVerify = apiCall('POST', 'verify_pass', ['qrPayload' => $qrLink], $grdToken);
-    testAssert($grdVerify['code'] === 200 && ($grdVerify['data']['permitted'] ?? false) === true, 'Guardia verify_pass extrae ?qr= de URL y autoriza acceso');
+    testAssert($grdVerify['code'] === 200 && ($grdVerify['data']['permitted'] ?? false) === true, 'Guardia verify_pass extrae ?token= de URL y autoriza acceso');
 
     // QR dinamico expirado (> 180s + 15s tolerancia) debe ser rechazado en caseta (RN-08)
     $expQr = 'HLX-RES|1665|HLX-RES-MENDOZA-42B|' . (time() - 600);
@@ -243,21 +244,41 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         $actDup = apiCall('POST', 'activate_license', ['code' => $licKey, 'communityId' => 1], $genToken);
         testAssert($actDup['code'] === 409, 'Exclusividad 1:1 bloquea activar misma clave en otro fraccionamiento -> 409');
 
-        // 5b. Solo Residentes consumen cupo: Guardia NO consume, Residente SI consume y topa en planCap
+        // 5b. RBAC estricta + Cupo de Residentes:
+        // Admin Local solo puede crear RESIDENTE y ADMINISTRADOR local (bloqueado para GUARDIA y ADMINISTRADOR_GENERAL)
         $ts = time();
+        testAssert(apiCall('POST', 'users', [
+            'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'No', 'lastName' => 'GuardiaLocal',
+            'email' => "qa_no_grd_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken)['code'] === 403, 'RBAC: Admin local bloqueado al crear GUARDIA -> 403');
+        testAssert(apiCall('POST', 'users', [
+            'role' => 'ADMINISTRADOR_GENERAL', 'communityId' => 2, 'firstName' => 'No', 'lastName' => 'GenLocal',
+            'email' => "qa_no_gen_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken)['code'] === 403, 'RBAC: Admin local bloqueado al crear ADMINISTRADOR_GENERAL -> 403');
+
+        // Admin General crea y edita GUARDIA (no consume cupo de residentes)
         $cGrd = apiCall('POST', 'users', [
             'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'Guardia',
             'email' => "qa_grd_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-        ], $admToken);
-        testAssert($cGrd['code'] === 200, 'Admin local crea GUARDIA (no consume cupo de residentes) -> 200');
+        ], $genToken);
+        testAssert($cGrd['code'] === 200, 'Admin General crea GUARDIA (no consume cupo de residentes) -> 200');
         $grdId = (int)($cGrd['data']['user']['id'] ?? 0);
         if ($grdId > 0) $createdIds[] = $grdId;
 
         $eGrd = apiCall('PUT', 'users', [
             'id' => $grdId, 'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'QAEdit', 'lastName' => 'Guardia',
             'email' => "qa_grd_{$ts}@heylex.mx"
+        ], $genToken);
+        testAssert($eGrd['code'] === 200, 'Admin General edita GUARDIA -> 200');
+        testAssert(apiCall('DELETE', 'users', ['id' => $grdId], $admToken, "&id={$grdId}")['code'] === 403, 'RBAC: Admin local bloqueado al eliminar GUARDIA -> 403');
+
+        // Admin local SI puede crear un co-administrador local en su propio fraccionamiento (sin consumir cupo de residentes)
+        $cCoAdm = apiCall('POST', 'users', [
+            'role' => 'ADMINISTRADOR', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'CoAdmin',
+            'email' => "qa_coadm_{$ts}@heylex.mx", 'password' => 'Pass1234!'
         ], $admToken);
-        testAssert($eGrd['code'] === 200, 'Admin local edita GUARDIA -> 200');
+        testAssert($cCoAdm['code'] === 200 && ($cCoAdm['data']['user']['role'] ?? '') === 'ADMINISTRADOR', 'Admin local puede crear otro ADMINISTRADOR local en su fraccionamiento -> 200');
+        if (!empty($cCoAdm['data']['user']['id'])) $createdIds[] = (int)$cCoAdm['data']['user']['id'];
 
         // Crear el 1 residente que llena el cupo exacto (planCap / planCap)
         $cRes1 = apiCall('POST', 'users', [
@@ -275,20 +296,16 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         ], $admToken);
         testAssert($cResFull['code'] === 400, 'Plan al 100% bloquea alta de nuevo RESIDENTE -> 400');
 
-        // Guardia adicional con cupo de residentes al 100% SI pasa (solo residentes consumen cupo)
+        // Guardia adicional creado por Admin General con cupo de residentes al 100% SI pasa (solo residentes consumen cupo)
         $cGrd2 = apiCall('POST', 'users', [
             'role' => 'GUARDIA', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'GuardiaDos',
             'email' => "qa_grd2_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-        ], $admToken);
+        ], $genToken);
         testAssert($cGrd2['code'] === 200, 'GUARDIA adicional permitido aun con cupo de residentes lleno -> 200');
         if (!empty($cGrd2['data']['user']['id'])) $createdIds[] = (int)$cGrd2['data']['user']['id'];
 
-        // Admin local no puede crear/eliminar Administradores
-        testAssert(apiCall('POST', 'users', [
-            'role' => 'ADMINISTRADOR', 'communityId' => 2, 'firstName' => 'No', 'lastName' => 'Permitido',
-            'email' => "qa_no_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-        ], $admToken)['code'] === 403, 'Admin local bloqueado al crear ADMINISTRADOR -> 403');
-        testAssert(apiCall('DELETE', 'users', ['id' => 1652], $admToken, '&id=1652')['code'] === 403, 'Admin local bloqueado al eliminar ADMINISTRADOR -> 403');
+        // Admin local no puede crear fraccionamientos ni acceder a planes/licencias
+        testAssert(apiCall('POST', 'communities', ['name' => "NoPermitido {$ts}", 'type' => 'fraccionamiento'], $admToken)['code'] === 403, 'RBAC: Admin local bloqueado al crear fraccionamiento -> 403');
 
         // Con cupo lleno (0 disponibles), generar codigo INV- debe fallar -> 400
         testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'residente', 'maxUses' => 1, 'days' => 7], $admToken)['code'] === 400, 'Generar codigo INV- con 0 cupos libres devuelve 400');
@@ -319,15 +336,7 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
             if (!empty($okRedeem['data']['user']['id'])) $createdIds[] = (int)$okRedeem['data']['user']['id'];
         }
 
-        // 5d. Regla estricta RN-01: max 1 ADMINISTRADOR local por fraccionamiento + multiples ADMINISTRADOR_GENERAL (1..N)
-        // Comunidad 2 ya tiene a admin@heylex.mx -> crear 2do Admin o emitir ADM- en id_se=2 debe fallar con 409
-        testAssert(apiCall('POST', 'users', [
-            'role' => 'ADMINISTRADOR', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'AdminDuplicado',
-            'email' => "qa_adm_dup_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-        ], $genToken)['code'] === 409, 'RN-01: Bloquea crear 2do ADMINISTRADOR local en fraccionamiento que ya tiene uno -> 409');
-        testAssert(apiCall('POST', 'enrollment_codes', ['communityId' => 2, 'type' => 'administrador', 'maxUses' => 1, 'days' => 7], $genToken)['code'] === 409, 'RN-01: Bloquea emitir codigo ADM- en fraccionamiento que ya tiene Administrador -> 409');
-
-        // Multiples Administradores Generales (1..N): Admin General crea un 2do Admin General global -> 200
+        // 5d. Multiples Administradores Generales (1..N) + Multi-Admin local + Bloqueo en servidor por licencia inactiva
         $cGen2 = apiCall('POST', 'users', [
             'role' => 'ADMINISTRADOR_GENERAL', 'firstName' => 'QA', 'lastName' => 'AdminGeneralDos',
             'email' => "qa_adg2_{$ts}@heylex.mx", 'password' => 'Pass1234!'
@@ -339,7 +348,7 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         );
         if (!empty($cGen2User['id'])) $createdIds[] = (int)$cGen2User['id'];
 
-        // Fraccionamiento nuevo (sin Admin y sin licencia aun) -> Admin General emite ADM- (1 uso) y se canjea -> 200
+        // Fraccionamiento nuevo (sin Admin y sin licencia aun) -> Admin General emite ADM- y se canjea -> 200
         $cComm = apiCall('POST', 'communities', ['name' => "Residencial QA {$ts}", 'type' => 'fraccionamiento'], $genToken);
         $newCommId = (int)($cComm['data']['community']['communityId'] ?? 0);
         testAssert($cComm['code'] === 200 && $newCommId > 0, 'Admin General crea fraccionamiento nuevo sin Admin ni licencia -> 200');
@@ -352,17 +361,35 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
                     'communityId' => $newCommId, 'code' => $admCode, 'firstName' => 'QA', 'lastName' => 'AdminNuevo',
                     'email' => "qa_adm_{$ts}@heylex.mx", 'password' => 'Pass1234!'
                 ]);
+                $newAdmToken = (string)($admRedeem['data']['token'] ?? '');
                 testAssert(
                     $admRedeem['code'] === 200 && ($admRedeem['data']['user']['role'] ?? '') === 'ADMINISTRADOR' && (($admRedeem['data']['user']['communityLicense']['isActive'] ?? true) === false),
                     'Canje de ADM- crea 1er ADMINISTRADOR aun con licencia pendiente y devuelve communityLicense.isActive=false -> 200'
                 );
                 if (!empty($admRedeem['data']['user']['id'])) $createdIds[] = (int)$admRedeem['data']['user']['id'];
 
-                // Intentar crear 2do Admin en el nuevo fraccionamiento -> 409
-                testAssert(apiCall('POST', 'users', [
+                // Proteccion en servidor por licencia inactiva: TODA accion de escritura del Admin Local debe responder 403
+                if ($newAdmToken !== '') {
+                    $blockedCom = apiCall('POST', 'comunicados', ['communityId' => $newCommId, 'title' => 'Bloqueado', 'body' => 'Sin licencia'], $newAdmToken);
+                    testAssert($blockedCom['code'] === 403 && ($blockedCom['data']['details']['code'] ?? '') === 'LICENSE_INACTIVE', 'Licencia inactiva: servidor bloquea POST /comunicados -> 403 LICENSE_INACTIVE');
+                    $blockedUsr = apiCall('POST', 'users', [
+                        'role' => 'RESIDENTE', 'communityId' => $newCommId, 'firstName' => 'Bloq', 'lastName' => 'Res',
+                        'email' => "qa_bloq_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+                    ], $newAdmToken);
+                    testAssert($blockedUsr['code'] === 403, 'Licencia inactiva: servidor bloquea POST /users -> 403');
+                    $blockedCuo = apiCall('POST', 'cuotas', ['communityId' => $newCommId, 'applyToAllResidents' => true, 'concept' => 'Bloq', 'amount' => 100, 'dueDate' => date('Y-m-d')], $newAdmToken);
+                    testAssert($blockedCuo['code'] === 403, 'Licencia inactiva: servidor bloquea POST /cuotas -> 403');
+                    testAssert(apiCall('POST', 'activate_license', ['code' => 'NO-EXISTE-9999', 'communityId' => $newCommId], $newAdmToken)['code'] === 404, 'Licencia inactiva: activate_license con codigo inexistente -> 404');
+                    testAssert(apiCall('GET', 'residents', null, $newAdmToken)['code'] === 200, 'Licencia inactiva: consulta basica GET /residents permitida -> 200');
+                }
+
+                // Multi-admin local: se permite crear un 2do ADMINISTRADOR en el mismo fraccionamiento
+                $cAdm2 = apiCall('POST', 'users', [
                     'role' => 'ADMINISTRADOR', 'communityId' => $newCommId, 'firstName' => 'QA', 'lastName' => 'AdminExtra',
                     'email' => "qa_adm_ex_{$ts}@heylex.mx", 'password' => 'Pass1234!'
-                ], $genToken)['code'] === 409, 'RN-01: 2do ADMINISTRADOR en fraccionamiento nuevo bloqueado -> 409');
+                ], $genToken);
+                testAssert($cAdm2['code'] === 200, 'Multi-Admin Local: permite crear 2do ADMINISTRADOR en el mismo fraccionamiento -> 200');
+                if (!empty($cAdm2['data']['user']['id'])) $createdIds[] = (int)$cAdm2['data']['user']['id'];
             }
         }
 

@@ -14,22 +14,38 @@ class LicenseModel extends BaseModel {
         return "HLX-{$prefix}-{$chunks}";
     }
 
+    private function generateUniqueLicenseKey(string $planCode = ''): string {
+        for ($i = 0; $i < 10; $i++) {
+            $candidate = $this->generateLicenseKey($planCode);
+            $stmt = $this->pdo->prepare("SELECT id_lic FROM applicencias WHERE UPPER(clave_lic) = ? LIMIT 1");
+            $stmt->execute([$candidate]);
+            if (!$stmt->fetch()) {
+                return $candidate;
+            }
+        }
+        return $this->generateLicenseKey($planCode) . '-' . strtoupper(bin2hex(random_bytes(2)));
+    }
+
     private function formatRow(array $r): array {
         $max = (int)$r['maximasactivaciones_lic'];
         $used = (int)($r['current_activations'] ?? $r['activacionesactuales_lic'] ?? 0);
+        $assignedCount = (int)($r['assigned_count'] ?? 0);
         return [
             'id' => (int)$r['id_lic'],
             'planId' => (int)($r['id_plan'] ?? 0),
             'planCode' => $r['codigo_plan'] ?? '',
             'plan' => $r['plan_name'] ?? $r['tipo_lic'],
             'key' => $r['clave_lic'],
+            'createdAt' => (!empty($r['fechacreacion_lic']) && $r['fechacreacion_lic'] !== '0000-00-00') ? $r['fechacreacion_lic'] : '',
+            'activatedAt' => (!empty($r['fechaactivacion_lic']) && $r['fechaactivacion_lic'] !== '0000-00-00') ? $r['fechaactivacion_lic'] : '',
             'validFrom' => (!empty($r['fechaactivacion_lic']) && $r['fechaactivacion_lic'] !== '0000-00-00') ? $r['fechaactivacion_lic'] : '',
             'validUntil' => (!empty($r['fechavencimiento_lic']) && $r['fechavencimiento_lic'] !== '0000-00-00') ? $r['fechavencimiento_lic'] : '',
             'status' => $r['estado_lic'],
             'maxActivations' => $max,
             'currentActivations' => $used,
             'availableActivations' => max(0, $max - $used),
-            'assignedCount' => (int)($r['assigned_count'] ?? 0),
+            'assignedCount' => $assignedCount,
+            'isAssigned' => $assignedCount > 0,
             'assignedCommunityId' => (int)($r['assigned_community_id'] ?? 0),
             'assignedCommunityName' => $r['assigned_community_name'] ?? null,
             'active' => $r['activo_lic'] === 'y'
@@ -270,18 +286,18 @@ class LicenseModel extends BaseModel {
         $maxActivations = (int)$plan['maxActivations'];
         $durationMonths = max(1, (int)$plan['durationMonths']);
 
-        $key = strtoupper(trim((string)($data['key'] ?? ''))) ?: $this->generateLicenseKey((string)$plan['code']);
+        $key = strtoupper(trim((string)($data['key'] ?? ''))) ?: $this->generateUniqueLicenseKey((string)$plan['code']);
         $stmtDup = $this->pdo->prepare("SELECT id_lic FROM applicencias WHERE UPPER(clave_lic) = ? LIMIT 1");
         $stmtDup->execute([$key]);
         if ($stmtDup->fetch()) {
             throw new RuntimeException('Ya existe una licencia con esa clave.', 409);
         }
 
-        $validFrom = trim((string)($data['validFrom'] ?? '')) ?: date('Y-m-d');
-        $validUntil = trim((string)($data['validUntil'] ?? '')) ?: date('Y-m-d', strtotime("{$validFrom} +{$durationMonths} months"));
-        $status = in_array(($data['status'] ?? 'inactivo'), ['activo', 'inactivo', 'expirado'], true)
-            ? ($data['status'] ?? 'inactivo')
-            : 'inactivo';
+        // Regla de negocio: todo código de activación nace INACTIVO (sin fecha de activación) hasta confirmar pago
+        $baseDate = trim((string)($data['validFrom'] ?? '')) ?: date('Y-m-d');
+        $validUntil = trim((string)($data['validUntil'] ?? '')) ?: date('Y-m-d', strtotime("{$baseDate} +{$durationMonths} months"));
+        $status = 'inactivo';
+        $activatedAt = null;
 
         $stmtIns = $this->pdo->prepare("
             INSERT INTO applicencias (
@@ -294,7 +310,7 @@ class LicenseModel extends BaseModel {
                 ?, ?, 0, 'y', ?
             )
         ");
-        $stmtIns->execute([$planId, $planName, $key, $validFrom, $validUntil, $status, $maxActivations, $creatorId]);
+        $stmtIns->execute([$planId, $planName, $key, $activatedAt, $validUntil, $status, $maxActivations, $creatorId]);
         $newId = (int)$this->pdo->lastInsertId();
 
         $stmtRead = $this->pdo->prepare("
@@ -344,11 +360,17 @@ class LicenseModel extends BaseModel {
             throw new RuntimeException('Ya existe otra licencia con esa clave.', 409);
         }
 
-        $validFrom = trim((string)($data['validFrom'] ?? '')) ?: ($existing['fechaactivacion_lic'] ?: date('Y-m-d'));
-        $validUntil = trim((string)($data['validUntil'] ?? '')) ?: ($existing['fechavencimiento_lic'] ?: date('Y-m-d', strtotime('+1 year')));
         $status = in_array(($data['status'] ?? $existing['estado_lic']), ['activo', 'inactivo', 'expirado'], true)
             ? ($data['status'] ?? $existing['estado_lic'])
             : 'activo';
+        $existingAct = (!empty($existing['fechaactivacion_lic']) && $existing['fechaactivacion_lic'] !== '0000-00-00')
+            ? $existing['fechaactivacion_lic']
+            : null;
+        $rawValidFrom = trim((string)($data['validFrom'] ?? ''));
+        $validFrom = $rawValidFrom !== ''
+            ? $rawValidFrom
+            : ($status === 'activo' ? ($existingAct ?: date('Y-m-d')) : $existingAct);
+        $validUntil = trim((string)($data['validUntil'] ?? '')) ?: ($existing['fechavencimiento_lic'] ?: date('Y-m-d', strtotime('+1 year')));
 
         $this->pdo->prepare("
             UPDATE applicencias SET
@@ -536,7 +558,14 @@ class LicenseModel extends BaseModel {
                 self::syncCurrentActivations($this->pdo, $prevLicId);
             }
 
-            $this->pdo->prepare("UPDATE applicencias SET id_se = ? WHERE id_lic = ?")->execute([$idSe, $idLic]);
+            $this->pdo->prepare("
+                UPDATE applicencias
+                SET id_se = ?,
+                    fechaactivacion_lic = COALESCE(NULLIF(fechaactivacion_lic, '0000-00-00'), CURDATE()),
+                    idmodif_lic = ?,
+                    fechamodif_lic = NOW()
+                WHERE id_lic = ?
+            ")->execute([$idSe, $adminUserId, $idLic]);
             self::syncCurrentActivations($this->pdo, $idLic);
 
             $this->pdo->commit();

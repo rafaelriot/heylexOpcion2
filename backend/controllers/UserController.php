@@ -32,8 +32,8 @@ class UserController extends BaseController {
         }
         if (!$this->isGeneralAdmin()) {
             $target = $this->userModel->findById($targetUserId);
-            if ($target && !in_array((int)$target['id_ro'], [self::ROLE_RESIDENT, self::ROLE_GUARD], true)) {
-                Response::error('Solo el Administrador General puede editar o eliminar cuentas de Administrador.', 403);
+            if ($target && !in_array((int)$target['id_ro'], [self::ROLE_RESIDENT, self::ROLE_ADMIN], true)) {
+                Response::error('Solo el Administrador General puede editar o eliminar cuentas de Guardia o Administrador General.', 403);
             }
         }
     }
@@ -62,8 +62,8 @@ class UserController extends BaseController {
         } elseif ($method === 'POST') {
             $input = $this->getJsonInput();
             $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
-            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'GUARDIA'], true)) {
-                Response::error('Solo puedes registrar usuarios con rol Residente o Guardia.', 403);
+            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'ADMINISTRADOR'], true)) {
+                Response::error('Solo el Administrador General puede crear cuentas de Guardia o Administrador General. Puedes registrar Residentes o Administradores locales de tu fraccionamiento.', 403);
             }
             $idSe = ($requestedRole === 'ADMINISTRADOR_GENERAL')
                 ? 0
@@ -82,8 +82,8 @@ class UserController extends BaseController {
         } elseif ($method === 'PUT' || $method === 'PATCH') {
             $input = $this->getJsonInput();
             $requestedRole = strtoupper(trim((string)($input['role'] ?? 'RESIDENTE')));
-            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'GUARDIA'], true)) {
-                Response::error('Solo puedes asignar rol de Residente o Guardia.', 403);
+            if (!$this->isGeneralAdmin() && !in_array($requestedRole, ['RESIDENTE', 'ADMINISTRADOR'], true)) {
+                Response::error('Solo el Administrador General puede asignar rol de Guardia o Administrador General.', 403);
             }
             $userId = (int)($input['id'] ?? $this->getQueryInt('id', 0));
             if ($userId <= 0) {

@@ -889,9 +889,11 @@
     const msg = document.getElementById('license-inactive-msg');
     const commSelector = document.getElementById('community-selector');
     const casetaLink = document.getElementById('header-caseta-link');
+    const topbarCasetaLink = document.getElementById('topbar-caseta-link');
     const landingLink = document.getElementById('admin-landing-link');
 
     setNavLinkDisabled(casetaLink, isDashboardLicenseLocked);
+    setNavLinkDisabled(topbarCasetaLink, isDashboardLicenseLocked);
     setNavLinkDisabled(landingLink, isDashboardLicenseLocked);
 
     if (commSelector) {
@@ -916,12 +918,34 @@
       msg.textContent = `${statusText} Todas las herramientas del panel están inhabilitadas. Ingresa el código de licencia asignado por el Administrador General para activarlas.`;
     }
 
+    const allowedBtnIds = new Set([
+      'admin-logout-btn',
+      'activate-license-submit-btn',
+      'btn-pay-license-banner',
+      'admin-sidebar-toggle'
+    ]);
     const buttons = dash.querySelectorAll('button');
     buttons.forEach(btn => {
-      if (btn.id === 'admin-logout-btn' || btn.id === 'activate-license-submit-btn') return;
+      if (allowedBtnIds.has(btn.id)) {
+        btn.disabled = false;
+        btn.classList.remove('opacity-45', 'cursor-not-allowed');
+        return;
+      }
       btn.disabled = isDashboardLicenseLocked;
       btn.classList.toggle('opacity-45', isDashboardLicenseLocked);
       btn.classList.toggle('cursor-not-allowed', isDashboardLicenseLocked);
+    });
+
+    const controls = dash.querySelectorAll('input, select, textarea');
+    controls.forEach(ctrl => {
+      if (ctrl.id === 'activate-license-code-input') {
+        ctrl.disabled = false;
+        return;
+      }
+      if (ctrl.id === 'community-selector') return;
+      ctrl.disabled = isDashboardLicenseLocked;
+      ctrl.classList.toggle('opacity-60', isDashboardLicenseLocked);
+      ctrl.classList.toggle('cursor-not-allowed', isDashboardLicenseLocked);
     });
   }
 
@@ -2397,7 +2421,8 @@
           <td class="py-3.5 px-4">${ownerHtml}</td>
           <td class="py-3.5 px-4">
             <div class="font-semibold text-gray-800">${lic.validUntil || 'Sin límite'}</div>
-            <div class="text-[10px] text-gray-500">Desde: ${lic.validFrom || '—'}</div>
+            <div class="text-[10px] text-gray-500">Activada: ${lic.activatedAt || 'Pendiente'}</div>
+            ${lic.createdAt ? `<div class="text-[10px] text-gray-400">Creada: ${lic.createdAt}</div>` : ''}
           </td>
           <td class="py-3.5 px-4">
             <div class="font-bold text-gray-800">${curAct} / ${maxAct} <span class="text-[10px] font-normal text-gray-500">res.</span></div>
@@ -2835,21 +2860,23 @@
             <div class="text-[10px] font-bold ${isAct ? 'text-emerald-600' : 'text-red-600'}">${isAct ? 'ACTIVO' : 'SUSPENDIDO'}</div>
           </td>
           <td class="py-3.5 px-4 text-center">
-            <div class="flex items-center justify-center gap-1.5">
-              <button class="edit-user-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
-                <span class="material-symbols-outlined text-sm">edit</span>
-                <span>Editar</span>
-              </button>
-              <button class="delete-user-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
-                <span class="material-symbols-outlined text-sm">delete</span>
-                <span>Eliminar</span>
-              </button>
-            </div>
+            ${(window.HeylexAPI.getCurrentSession()?.user?.role === 'ADMINISTRADOR_GENERAL' || u.role === 'RESIDENTE' || u.role === 'ADMINISTRADOR')
+              ? `<div class="flex items-center justify-center gap-1.5">
+                  <button class="edit-user-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">edit</span>
+                    <span>Editar</span>
+                  </button>
+                  <button class="delete-user-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1">
+                    <span class="material-symbols-outlined text-sm">delete</span>
+                    <span>Eliminar</span>
+                  </button>
+                </div>`
+              : `<span class="text-[10px] font-semibold text-gray-400 uppercase">Solo Admin General</span>`}
           </td>
         `;
 
-        tr.querySelector('.edit-user-btn').addEventListener('click', () => openUserFormModal(u));
-        tr.querySelector('.delete-user-btn').addEventListener('click', () => handleDeleteUser(u));
+        tr.querySelector('.edit-user-btn')?.addEventListener('click', () => openUserFormModal(u));
+        tr.querySelector('.delete-user-btn')?.addEventListener('click', () => handleDeleteUser(u));
         tbody.appendChild(tr);
       });
       hydrateMobileTableLabels(tbody);
@@ -2923,9 +2950,9 @@
           <div>
             <label class="${labelCls}">Rol en Plataforma *</label>
             <select id="modal-user-role" class="${selectCls}">
-              <option value="RESIDENTE" ${selRole === 'RESIDENTE' || (!canAssignGeneral && selRole !== 'GUARDIA') ? 'selected' : ''}>Residente</option>
-              <option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>
-              ${canAssignGeneral ? `<option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador</option>` : ''}
+              <option value="RESIDENTE" ${selRole === 'RESIDENTE' || (!canAssignGeneral && selRole !== 'ADMINISTRADOR') ? 'selected' : ''}>Residente</option>
+              ${canAssignGeneral ? `<option value="GUARDIA" ${selRole === 'GUARDIA' ? 'selected' : ''}>Guardia de Seguridad</option>` : ''}
+              <option value="ADMINISTRADOR" ${selRole === 'ADMINISTRADOR' ? 'selected' : ''}>Administrador Local</option>
               ${canAssignGeneral ? `<option value="ADMINISTRADOR_GENERAL" ${selRole === 'ADMINISTRADOR_GENERAL' ? 'selected' : ''}>Administrador General</option>` : ''}
             </select>
           </div>
