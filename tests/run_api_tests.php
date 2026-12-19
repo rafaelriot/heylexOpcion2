@@ -657,8 +657,121 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
                 testAssert(($memAfter['status'] ?? '') === 'ACTIVE' && ($memAfter['canGenerateOwnQr'] ?? false) === true && ($memAfter['canInviteVisitors'] ?? false) === true, 'PaymentIntent: Tras pagar deuda vencida, my_profile devuelve ACTIVE + QR e Invitaciones habilitados');
                 $qrAfterPay = apiCall('POST', 'generate_resident_pass', [], $resToken);
                 testAssert($qrAfterPay['code'] === 200 && !empty($qrAfterPay['data']['qrPayload']), 'PaymentIntent: Tras pagar deuda vencida, residente genera su QR propio -> 200');
+
+                // Seguridad: Reembolso / Contracargo (charge.refunded) revierte pago y vuelve a suspender QR
+                $refWh = json_encode(['type' => 'charge.refunded', 'data' => ['object' => ['payment_intent' => $piSuspId]]]);
+                $ctxRef = stream_context_create(['http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\nStripe-Signature: " . PaymentGatewayService::buildSignatureHeader($refWh),
+                    'content' => $refWh,
+                    'ignore_errors' => true
+                ]]);
+                $refRes = json_decode((string)@file_get_contents($apiBase . '?action=payment_webhook', false, $ctxRef), true);
+                testAssert(($refRes['received'] ?? false) === true && ($refRes['reversed']['residentSuspended'] ?? false) === true, 'Seguridad Pagos: Webhook charge.refunded revierte pago y re-suspende QR del residente');
+                $profRev = apiCall('GET', 'my_profile', null, $resToken);
+                testAssert(($profRev['data']['membership']['status'] ?? '') === 'SUSPENDED', 'Seguridad Pagos: Tras charge.refunded, my_profile vuelve a SUSPENDED');
+                // Limpiar cuota de prueba para dejar a residente@heylex.mx al corriente
+                apiCall('DELETE', 'cuotas', ['id' => $cuoSuspId], $admToken, '&id=' . $cuoSuspId);
+            }
+
+            // Seguridad: Aislamiento multi-tenant (Admin de Comunidad 1 no puede ver checkout_status de Comunidad 2)
+            if ($altToken !== '') {
+                testAssert(apiCall('GET', 'checkout_status', null, $altToken, '&session_id=' . urlencode($piId))['code'] === 403, 'Seguridad Pagos: Admin de otro fraccionamiento bloqueado en checkout_status -> 403');
             }
         }
+
+        // Seguridad: Validacion estricta de monto/moneda en webhook + Anti Open-Redirect
+        $cuoSec = apiCall('POST', 'cuotas', [
+            'communityId' => 2,
+            'residentId'  => $resActiveId,
+            'concept'     => "Cuota Seguridad Monto QA {$ts}",
+            'type'        => 'ordinaria',
+            'amount'      => 500.00,
+            'dueDate'     => date('Y-m-d', strtotime('+10 days'))
+        ], $admToken);
+        $cuoSecId = (int)($cuoSec['data']['id'] ?? 0);
+        if ($cuoSecId > 0) {
+            if ($altToken !== '') {
+                testAssert(apiCall('POST', 'create_payment_intent', ['type' => 'cuota', 'cuotaId' => $cuoSecId], $altToken)['code'] === 403, 'Seguridad Pagos: Admin de otro fraccionamiento bloqueado en create_payment_intent -> 403');
+            }
+            $chkOpenRedir = apiCall('POST', 'create_checkout', [
+                'type' => 'cuota',
+                'cuotaId' => $cuoSecId,
+                'returnUrl' => 'https://evil.example/phishing'
+            ], $resToken);
+            testAssert(
+                $chkOpenRedir['code'] === 201 && !str_contains((string)($chkOpenRedir['data']['checkoutUrl'] ?? ''), 'evil.example'),
+                'Seguridad Pagos: Anti Open-Redirect rechaza dominio externo en returnUrl'
+            );
+
+            $piSec = apiCall('POST', 'create_payment_intent', ['type' => 'cuota', 'cuotaId' => $cuoSecId], $resToken);
+            $piSecId = (string)($piSec['data']['intentId'] ?? '');
+            if ($piSecId !== '') {
+                // Monto parcial (1000 centavos < 50000 centavos) debe ser rechazado con 400
+                $badAmtWh = json_encode(['type' => 'payment_intent.succeeded', 'data' => ['object' => ['id' => $piSecId, 'status' => 'succeeded', 'amount_received' => 1000, 'currency' => 'mxn']]]);
+                $ctxBadAmt = stream_context_create(['http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\nStripe-Signature: " . PaymentGatewayService::buildSignatureHeader($badAmtWh),
+                    'content' => $badAmtWh,
+                    'ignore_errors' => true
+                ]]);
+                @file_get_contents($apiBase . '?action=payment_webhook', false, $ctxBadAmt);
+                $badAmtCode = 0;
+                if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $badAmtCode = (int)$m[1];
+                testAssert($badAmtCode === 400, 'Seguridad Pagos: Webhook con monto menor al adeudo es rechazado -> 400');
+
+                // Divisa invalida (usd != mxn) debe ser rechazada con 400
+                $badCurWh = json_encode(['type' => 'payment_intent.succeeded', 'data' => ['object' => ['id' => $piSecId, 'status' => 'succeeded', 'amount_received' => 50000, 'currency' => 'usd']]]);
+                $ctxBadCur = stream_context_create(['http' => [
+                    'method' => 'POST',
+                    'header' => "Content-Type: application/json\r\nStripe-Signature: " . PaymentGatewayService::buildSignatureHeader($badCurWh),
+                    'content' => $badCurWh,
+                    'ignore_errors' => true
+                ]]);
+                @file_get_contents($apiBase . '?action=payment_webhook', false, $ctxBadCur);
+                $badCurCode = 0;
+                if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) $badCurCode = (int)$m[1];
+                testAssert($badCurCode === 400, 'Seguridad Pagos: Webhook con divisa distinta a MXN es rechazado -> 400');
+            }
+            apiCall('DELETE', 'cuotas', ['id' => $cuoSecId], $admToken, '&id=' . $cuoSecId);
+        }
+
+        // Seguridad: Rate Limiting anti card-testing (> 10 intentos en 10 min -> 429) usando residente temporal QA (restaurando licencia original primero para tener cupo libre)
+        if ($origLicId > 0) {
+            apiCall('PUT', 'communities', ['communityId' => 2, 'licenseId' => $origLicId], $genToken);
+        }
+        $cRlRes = apiCall('POST', 'users', [
+            'role' => 'RESIDENTE', 'communityId' => 2, 'firstName' => 'QA', 'lastName' => 'RateLimit',
+            'email' => "qa_rl_{$ts}@heylex.mx", 'password' => 'Pass1234!'
+        ], $admToken);
+        $rlUid = (int)($cRlRes['data']['user']['id'] ?? 0);
+        testAssert($rlUid > 0, 'Seguridad Pagos: Residente temporal QA creado para prueba de Rate Limiting -> 200');
+        if ($rlUid > 0) {
+            $createdIds[] = $rlUid;
+            $rlLogin = apiCall('POST', 'login', ['email' => "qa_rl_{$ts}@heylex.mx", 'password' => 'Pass1234!']);
+            $rlToken = (string)($rlLogin['data']['token'] ?? '');
+            $cuoRl = apiCall('POST', 'cuotas', [
+                'communityId' => 2, 'residentId' => $rlUid, 'concept' => "Cuota RL {$ts}", 'type' => 'ordinaria', 'amount' => 100.00, 'dueDate' => date('Y-m-d', strtotime('+5 days'))
+            ], $admToken);
+            $cuoRlId = (int)($cuoRl['data']['id'] ?? 0);
+            if ($rlToken !== '' && $cuoRlId > 0) {
+                $hit429 = false;
+                for ($r = 0; $r < 12; $r++) {
+                    $rTry = apiCall('POST', 'create_payment_intent', ['type' => 'cuota', 'cuotaId' => $cuoRlId], $rlToken);
+                    if ($rTry['code'] === 429) {
+                        $hit429 = true;
+                        break;
+                    }
+                }
+                testAssert($hit429, 'Seguridad Pagos: Rate Limiting anti card-testing bloquea rafaga con 429 Too Many Requests');
+                apiCall('DELETE', 'cuotas', ['id' => $cuoRlId], $admToken, '&id=' . $cuoRlId);
+            }
+        }
+
+        // Seguridad: status diagnostica 3DS2 configurado (automatic)
+        $stDiag = apiCall('GET', 'status');
+        testAssert(($stDiag['data']['payment_gateway']['threeDSecureMode'] ?? '') === 'automatic', 'Seguridad Pagos: Diagnóstico reporta 3D Secure 2 en modo automatic');
+
         $piLic = apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $admToken);
         testAssert($piLic['code'] === 201 && !empty($piLic['data']['intentId']) && !empty($piLic['data']['clientSecret']), 'PaymentIntent: Admin crea intent de licencia del fraccionamiento -> 201');
         testAssert(apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $resToken)['code'] === 403, 'PaymentIntent: Residente bloqueado en intent de licencia -> 403');

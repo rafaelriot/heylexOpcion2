@@ -9,11 +9,26 @@ class Response {
             return '*';
         }
 
+        // Permitir explícitamente el origen configurado en APP_PUBLIC_URL (Hostinger / dominio productivo)
+        if (function_exists('heylex_env')) {
+            $pubUrl = trim((string)heylex_env('APP_PUBLIC_URL', ''));
+            if ($pubUrl !== '') {
+                $parts = parse_url($pubUrl);
+                if (!empty($parts['scheme']) && !empty($parts['host'])) {
+                    $configuredOrigin = strtolower($parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''));
+                    if (strtolower(rtrim($httpOrigin, '/')) === $configuredOrigin) {
+                        return $httpOrigin;
+                    }
+                }
+            }
+        }
+
         // Validación de orígenes seguros autorizados
         $allowedPatterns = [
             '/^https?:\/\/localhost(:[0-9]+)?$/',
             '/^https?:\/\/127\.0\.0\.1(:[0-9]+)?$/',
             '/^https:\/\/.*\.trycloudflare\.com$/',
+            '/^https:\/\/.*\.hostingersite\.com$/',
             '/^https?:\/\/(.*\.)?heylex\.mx$/'
         ];
 

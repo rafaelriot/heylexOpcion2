@@ -13,6 +13,51 @@ class PaymentController extends BaseController {
         $this->model = new PaymentGatewayModel();
     }
 
+    private function getClientAuditContext(): array {
+        $rawIp = $_SERVER['HTTP_CF_CONNECTING_IP']
+            ?? (isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR'])[0] : null)
+            ?? ($_SERVER['REMOTE_ADDR'] ?? '');
+        $ip = trim((string)$rawIp);
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+            $ip = 'unknown';
+        }
+        $ua = substr(trim((string)($_SERVER['HTTP_USER_AGENT'] ?? '')), 0, 200);
+        return [
+            'clientIp'  => $ip,
+            'userAgent' => $ua,
+            'utc'       => gmdate('c'),
+        ];
+    }
+
+    /**
+     * Previene Open Redirect: solo permite returnUrl que pertenezca al mismo host que APP_PUBLIC_URL.
+     */
+    private function sanitizeReturnUrl(string $rawUrl, string $fallbackPath): string {
+        $defaultBase = rtrim((string)heylex_env('APP_PUBLIC_URL', 'http://localhost/heylexOpcion2'), '/');
+        $fallback = $defaultBase . $fallbackPath;
+        $rawUrl = trim($rawUrl);
+        if ($rawUrl === '' || !preg_match('#^https?://#i', $rawUrl)) {
+            return $fallback;
+        }
+        $allowedParts = parse_url($defaultBase);
+        $targetParts = parse_url($rawUrl);
+        if (!is_array($allowedParts) || !is_array($targetParts)) {
+            return $fallback;
+        }
+        $allowedHost = strtolower((string)($allowedParts['host'] ?? ''));
+        $targetHost = strtolower((string)($targetParts['host'] ?? ''));
+        $allowedScheme = strtolower((string)($allowedParts['scheme'] ?? 'https'));
+        $targetScheme = strtolower((string)($targetParts['scheme'] ?? ''));
+
+        $isLocalBoth = in_array($allowedHost, ['localhost', '127.0.0.1'], true)
+            && in_array($targetHost, ['localhost', '127.0.0.1'], true);
+
+        if (!$isLocalBoth && ($targetHost === '' || $targetHost !== $allowedHost || ($allowedScheme === 'https' && $targetScheme !== 'https'))) {
+            return $fallback;
+        }
+        return $rawUrl;
+    }
+
     /**
      * POST ?action=create_payment_intent
      * Body: { type: 'cuota' | 'licencia', cuotaId?, communityId?, planId? }
@@ -25,6 +70,9 @@ class PaymentController extends BaseController {
         $actorRoleId = (int)($this->auth['role'] ?? 0);
         $actorRole = $actorRoleId === self::ROLE_RESIDENT ? 'RESIDENTE' : 'ADMIN';
         $actorEmail = (string)($this->auth['email'] ?? '');
+        $isGeneralAdmin = $this->isGeneralAdmin();
+        $actorCommunityId = $isGeneralAdmin ? 0 : (int)($this->auth['id_se'] ?? 0);
+        $audit = $this->getClientAuditContext();
 
         try {
             if ($type === 'cuota') {
@@ -32,7 +80,7 @@ class PaymentController extends BaseController {
                 if ($cuotaId <= 0) {
                     Response::error('cuotaId requerido para pago individual.', 422);
                 }
-                $res = $this->model->createCuotaPaymentIntent($actorId, $actorRole, $cuotaId);
+                $res = $this->model->createCuotaPaymentIntent($actorId, $actorRole, $cuotaId, $isGeneralAdmin, $actorCommunityId, $audit);
                 Response::json($res, 201);
             }
 
@@ -42,7 +90,7 @@ class PaymentController extends BaseController {
                 }
                 $commId = $this->resolveCommunityId(isset($body['communityId']) ? (int)$body['communityId'] : null);
                 $planId = isset($body['planId']) ? (int)$body['planId'] : null;
-                $res = $this->model->createLicensePaymentIntent($actorId, $actorEmail, $commId, $planId);
+                $res = $this->model->createLicensePaymentIntent($actorId, $actorEmail, $commId, $planId, $audit);
                 Response::json($res, 201);
             }
 
@@ -67,12 +115,14 @@ class PaymentController extends BaseController {
         $actorRoleId = (int)($this->auth['role'] ?? 0);
         $actorRole = $actorRoleId === self::ROLE_RESIDENT ? 'RESIDENTE' : 'ADMIN';
         $actorEmail = (string)($this->auth['email'] ?? '');
+        $isGeneralAdmin = $this->isGeneralAdmin();
+        $actorCommunityId = $isGeneralAdmin ? 0 : (int)($this->auth['id_se'] ?? 0);
+        $audit = $this->getClientAuditContext();
 
-        $defaultBase = rtrim((string)heylex_env('APP_PUBLIC_URL', 'http://localhost/heylexOpcion2'), '/');
-        $returnUrl = trim((string)($body['returnUrl'] ?? ''));
-        if ($returnUrl === '' || !preg_match('#^https?://#i', $returnUrl)) {
-            $returnUrl = $defaultBase . ($type === 'licencia' ? '/admin.html' : '/index.html');
-        }
+        $returnUrl = $this->sanitizeReturnUrl(
+            (string)($body['returnUrl'] ?? ''),
+            $type === 'licencia' ? '/admin.html' : '/index.html'
+        );
 
         try {
             if ($type === 'cuota') {
@@ -80,7 +130,7 @@ class PaymentController extends BaseController {
                 if ($cuotaId <= 0) {
                     Response::error('cuotaId requerido para pago individual.', 422);
                 }
-                $res = $this->model->createCuotaCheckout($actorId, $actorRole, $cuotaId, $returnUrl);
+                $res = $this->model->createCuotaCheckout($actorId, $actorRole, $cuotaId, $returnUrl, $isGeneralAdmin, $actorCommunityId, $audit);
                 Response::json($res, 201);
             }
 
@@ -90,7 +140,7 @@ class PaymentController extends BaseController {
                 }
                 $commId = $this->resolveCommunityId(isset($body['communityId']) ? (int)$body['communityId'] : null);
                 $planId = isset($body['planId']) ? (int)$body['planId'] : null;
-                $res = $this->model->createLicenseCheckout($actorId, $actorEmail, $commId, $planId, $returnUrl);
+                $res = $this->model->createLicenseCheckout($actorId, $actorEmail, $commId, $planId, $returnUrl, $audit);
                 Response::json($res, 201);
             }
 
@@ -114,7 +164,9 @@ class PaymentController extends BaseController {
         }
         try {
             $actorRole = ((int)($this->auth['role'] ?? 0) === self::ROLE_RESIDENT) ? 'RESIDENTE' : 'ADMIN';
-            $res = $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole);
+            $isGeneralAdmin = $this->isGeneralAdmin();
+            $actorCommunityId = $isGeneralAdmin ? 0 : (int)($this->auth['id_se'] ?? 0);
+            $res = $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole, $isGeneralAdmin, $actorCommunityId);
             Response::json($res);
         } catch (RuntimeException $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 404;
@@ -163,9 +215,31 @@ class PaymentController extends BaseController {
             if ($piId === '') {
                 Response::json(['received' => true, 'ignored' => 'empty_pi']);
             }
+            if (isset($obj['status']) && (string)$obj['status'] !== 'succeeded') {
+                Response::error('Estado de PaymentIntent no completado.', 400);
+            }
+            $verification = [
+                'amountCents' => isset($obj['amount_received']) ? (int)$obj['amount_received'] : (isset($obj['amount']) ? (int)$obj['amount'] : null),
+                'currency'    => isset($obj['currency']) ? strtolower((string)$obj['currency']) : null,
+            ];
             try {
-                $res = $this->model->fulfillIntent($piId, $piId, $event);
+                $res = $this->model->fulfillIntent($piId, $piId, $event, $verification);
                 Response::json(['received' => true, 'result' => $res]);
+            } catch (RuntimeException $e) {
+                $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 400;
+                Response::error($e->getMessage(), $code);
+            }
+        }
+
+        if ($eventType === 'charge.refunded' || $eventType === 'charge.dispute.created') {
+            $piId = (string)($obj['payment_intent'] ?? '');
+            if ($piId === '') {
+                Response::json(['received' => true, 'ignored' => 'missing_pi']);
+            }
+            $reason = $eventType === 'charge.dispute.created' ? 'disputa' : 'reembolso';
+            try {
+                $res = $this->model->reverseIntent($piId, $reason, $event);
+                Response::json(['received' => true, 'reversed' => $res]);
             } catch (RuntimeException $e) {
                 $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 400;
                 Response::error($e->getMessage(), $code);
@@ -185,8 +259,13 @@ class PaymentController extends BaseController {
             Response::json(['received' => true, 'pending' => true]);
         }
 
+        $verification = [
+            'amountCents' => isset($sessionObj['amount_total']) ? (int)$sessionObj['amount_total'] : null,
+            'currency'    => isset($sessionObj['currency']) ? strtolower((string)$sessionObj['currency']) : null,
+        ];
+
         try {
-            $res = $this->model->fulfillIntent($sessionId, $paymentRef, $event);
+            $res = $this->model->fulfillIntent($sessionId, $paymentRef, $event, $verification);
             Response::json(['received' => true, 'result' => $res]);
         } catch (RuntimeException $e) {
             $code = ($e->getCode() >= 400 && $e->getCode() < 600) ? $e->getCode() : 400;
@@ -199,6 +278,9 @@ class PaymentController extends BaseController {
      */
     public function sandboxConfirm(): void {
         $this->requireMethod('POST');
+        if (PaymentGatewayService::getProvider() !== 'sandbox') {
+            Response::error('Confirmación sandbox deshabilitada en modo Stripe.', 403);
+        }
         $body = $this->getJsonInput();
         $sessionId = trim((string)($body['sessionId'] ?? ''));
         if ($sessionId === '') {
@@ -207,7 +289,9 @@ class PaymentController extends BaseController {
         try {
             // Verifica propiedad y que el intento realmente sea de proveedor sandbox
             $actorRole = ((int)($this->auth['role'] ?? 0) === self::ROLE_RESIDENT) ? 'RESIDENTE' : 'ADMIN';
-            $intent = $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole);
+            $isGeneralAdmin = $this->isGeneralAdmin();
+            $actorCommunityId = $isGeneralAdmin ? 0 : (int)($this->auth['id_se'] ?? 0);
+            $intent = $this->model->getIntentStatus($sessionId, (int)($this->auth['id_u'] ?? 0), $actorRole, $isGeneralAdmin, $actorCommunityId);
             if (($intent['provider'] ?? '') !== 'sandbox') {
                 Response::error('Confirmación sandbox deshabilitada para pagos reales de Stripe.', 403);
             }

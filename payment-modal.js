@@ -31,11 +31,18 @@
   function translateStripeError(err) {
     const code = err?.decline_code || err?.code || '';
     const map = {
-      card_declined: 'Tu tarjeta fue rechazada. Si estás en modo prueba usa 4242 4242 4242 4242.',
+      card_declined: 'Tu tarjeta fue rechazada por el banco emisor. Si estás en modo prueba usa 4242 4242 4242 4242.',
+      authentication_required: 'Tu banco requiere verificar esta operación con 3D Secure. Completa la verificación en tu app bancaria e intenta de nuevo.',
       insufficient_funds: 'Fondos insuficientes en la tarjeta.',
       expired_card: 'La tarjeta está vencida.',
       incorrect_cvc: 'El código de seguridad (CVC) es incorrecto.',
       incorrect_number: 'El número de tarjeta es inválido.',
+      card_velocity_exceeded: 'Se excedió el límite de intentos permitido por tu banco. Intenta más tarde o usa otra tarjeta.',
+      do_not_honor: 'Tu banco rechazó el cargo por seguridad. Autoriza compras en línea en tu app bancaria o intenta con otra tarjeta.',
+      fraudulent: 'La transacción fue bloqueada por protección antifraude.',
+      lost_card: 'La tarjeta fue rechazada por el banco emisor.',
+      stolen_card: 'La tarjeta fue rechazada por el banco emisor.',
+      try_again_later: 'Tu banco no respondió a tiempo. Intenta nuevamente en unos segundos.',
       processing_error: 'Error temporal procesando el pago. Intenta nuevamente.'
     };
     return map[code] || err?.message || 'No se pudo procesar el pago. Verifica los datos de tu tarjeta.';
@@ -70,7 +77,7 @@
             <div style="min-width:0;">
               <div style="font-size:14px;font-weight:800;letter-spacing:-0.01em;">Pago Seguro HEYLEX</div>
               <div style="font-size:10px;color:#cbd5e1;display:flex;align-items:center;gap:4px;">
-                <span>🔒 Encriptación PCI-DSS · Sin salir de la app</span>
+                <span>🔒 PCI-DSS Nivel 1 · 3D Secure 2 (Stripe)</span>
               </div>
             </div>
           </div>
@@ -148,7 +155,7 @@
         </form>
 
         <div style="margin-top:12px;text-align:center;font-size:10px;color:#94a3b8;">
-          Procesado de forma segura por <strong>Stripe</strong> · HEYLEX nunca almacena datos de tu tarjeta.
+          Protegido con <strong>3D Secure 2</strong> y <strong>Stripe Radar</strong> · HEYLEX nunca almacena datos de tu tarjeta.
         </div>
       `;
 
@@ -315,6 +322,39 @@
       `;
       bodyEl.querySelector('#hlx-pay-err-close').addEventListener('click', closeModal);
     }
+  }
+
+  // Conciliación automática tras retorno de reto bancario 3D Secure 2 con redirección
+  async function handleThreeDSRedirectReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const payState = params.get('payment');
+    const piId = params.get('payment_intent') || params.get('session_id');
+    if (payState !== 'success' || !piId || !window.HeylexAPI?.getCheckoutStatus) return;
+    const session = window.HeylexAPI.getCurrentSession?.();
+    if (!session?.token) return;
+
+    try {
+      const status = await pollPaymentConfirmation(piId, 8);
+      if (status && status.status === 'pagado') {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+        if (window.HeylexUI?.alert) {
+          window.HeylexUI.alert({
+            title: 'Pago 3D Secure Confirmado',
+            message: status.folio
+              ? `Tu pago fue verificado por el banco y liquidado con folio ${status.folio}.`
+              : 'Tu pago fue verificado por el banco y aplicado correctamente.',
+            type: 'success'
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', handleThreeDSRedirectReturn);
+  } else {
+    handleThreeDSRedirectReturn();
   }
 
   window.HeylexPay = { open: openPaymentModal };

@@ -6,10 +6,98 @@ require_once __DIR__ . '/BaseModel.php';
 require_once __DIR__ . '/../utils/PaymentGatewayService.php';
 
 class PaymentGatewayModel extends BaseModel {
+    private const RATE_LIMIT_MAX_ATTEMPTS = 10;
+    private const RATE_LIMIT_WINDOW_MINUTES = 10;
+
+    /**
+     * Protección anti card-testing: limita la creación de sesiones/intents de pago por usuario en ventana móvil.
+     */
+    private function assertPaymentRateLimit(int $actorUserId): void {
+        if ($actorUserId <= 0) {
+            return;
+        }
+        $stmt = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM apppagos_intentos
+            WHERE id_u = ?
+              AND fechaalta_intent >= DATE_SUB(NOW(), INTERVAL " . self::RATE_LIMIT_WINDOW_MINUTES . " MINUTE)
+        ");
+        $stmt->execute([$actorUserId]);
+        $recent = (int)$stmt->fetchColumn();
+        if ($recent >= self::RATE_LIMIT_MAX_ATTEMPTS) {
+            throw new RuntimeException(
+                'Demasiados intentos de pago en poco tiempo. Espera unos minutos antes de intentar nuevamente.',
+                429
+            );
+        }
+    }
+
+    /**
+     * Reutiliza un PaymentIntent de Stripe pendiente y vigente para la misma obligación/monto (evita intents duplicados).
+     */
+    private function findReusableStripeIntent(string $tipoIntent, int $communityId, ?int $cuotaId, ?int $planId, float $amount): ?array {
+        if (PaymentGatewayService::getProvider() !== 'stripe') {
+            return null;
+        }
+        if ($tipoIntent === 'cuota' && $cuotaId) {
+            $stmt = $this->pdo->prepare("
+                SELECT session_id_intent, monto_intent
+                FROM apppagos_intentos
+                WHERE tipo_intent = 'cuota'
+                  AND id_cuo = ?
+                  AND proveedor_intent = 'stripe'
+                  AND estado_intent = 'pendiente'
+                  AND session_id_intent LIKE 'pi_%'
+                  AND fechaalta_intent >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+                ORDER BY id_intent DESC
+                LIMIT 1
+            ");
+            $stmt->execute([$cuotaId]);
+        } else {
+            $stmt = $this->pdo->prepare("
+                SELECT session_id_intent, monto_intent
+                FROM apppagos_intentos
+                WHERE tipo_intent = 'licencia'
+                  AND id_se = ?
+                  AND id_plan = ?
+                  AND proveedor_intent = 'stripe'
+                  AND estado_intent = 'pendiente'
+                  AND session_id_intent LIKE 'pi_%'
+                  AND fechaalta_intent >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)
+                ORDER BY id_intent DESC
+                LIMIT 1
+            ");
+            $stmt->execute([$communityId, (int)$planId]);
+        }
+
+        $row = $stmt->fetch();
+        if (!$row || abs((float)$row['monto_intent'] - $amount) > 0.009) {
+            return null;
+        }
+
+        $pi = PaymentGatewayService::retrievePaymentIntent((string)$row['session_id_intent']);
+        if (!$pi || empty($pi['client_secret'])) {
+            return null;
+        }
+        $reusableStatuses = ['requires_payment_method', 'requires_confirmation', 'requires_action'];
+        if (!in_array((string)($pi['status'] ?? ''), $reusableStatuses, true)) {
+            return null;
+        }
+
+        return [
+            'provider'       => 'stripe',
+            'intentId'       => (string)$pi['id'],
+            'clientSecret'   => (string)$pi['client_secret'],
+            'publishableKey' => PaymentGatewayService::getPublishableKey(),
+        ];
+    }
+
     /**
      * Inicia Checkout para pago individual de cuota de Residente (appcuotas).
      */
-    public function createCuotaCheckout(int $actorUserId, string $actorRole, int $cuotaId, string $returnBaseUrl): array {
+    public function createCuotaCheckout(int $actorUserId, string $actorRole, int $cuotaId, string $returnBaseUrl, bool $isGeneralAdmin = false, int $actorCommunityId = 0, array $audit = []): array {
+        $this->assertPaymentRateLimit($actorUserId);
+
         $stmt = $this->pdo->prepare("
             SELECT c.*, u.email_u, u.nombre_u, u.apaterno_u, s.nombre_se
             FROM appcuotas c
@@ -26,6 +114,9 @@ class PaymentGatewayModel extends BaseModel {
         $ownerId = (int)$cuota['id_u'];
         if ($actorRole === 'RESIDENTE' && $ownerId !== $actorUserId) {
             throw new RuntimeException('No tienes permiso para pagar la cuota de otro residente.', 403);
+        }
+        if ($actorRole !== 'RESIDENTE' && !$isGeneralAdmin && $actorCommunityId > 0 && (int)$cuota['id_se'] !== $actorCommunityId) {
+            throw new RuntimeException('No tienes permiso para cobrar cuotas de otro fraccionamiento.', 403);
         }
 
         $estado = strtolower((string)$cuota['estado_cuo']);
@@ -54,6 +145,7 @@ class PaymentGatewayModel extends BaseModel {
             'cuotaId'         => $cuotaId,
             'successUrl'      => $successUrl,
             'cancelUrl'       => $cancelUrl,
+            'idempotencyKey'  => 'chk_cuo_' . $cuotaId . '_' . $actorUserId . '_' . floor(time() / 30),
         ]);
 
         // En sandbox el placeholder {CHECKOUT_SESSION_ID} se reemplaza con el id generado
@@ -62,8 +154,8 @@ class PaymentGatewayModel extends BaseModel {
         $this->pdo->prepare("
             INSERT INTO apppagos_intentos (
                 tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
-                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
-            ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente')
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent, payload_json
+            ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente', ?)
         ")->execute([
             (int)$cuota['id_se'],
             $actorUserId,
@@ -71,6 +163,7 @@ class PaymentGatewayModel extends BaseModel {
             $session['provider'],
             $session['sessionId'],
             $amount,
+            json_encode(['audit' => $audit], JSON_UNESCAPED_UNICODE),
         ]);
 
         return [
@@ -86,7 +179,8 @@ class PaymentGatewayModel extends BaseModel {
     /**
      * Inicia Checkout para pago / renovación de Licencia SaaS del Fraccionamiento (applicencias + appplanes).
      */
-    public function createLicenseCheckout(int $actorUserId, string $actorEmail, int $communityId, ?int $planId, string $returnBaseUrl): array {
+    public function createLicenseCheckout(int $actorUserId, string $actorEmail, int $communityId, ?int $planId, string $returnBaseUrl, array $audit = []): array {
+        $this->assertPaymentRateLimit($actorUserId);
         $stmtLic = $this->pdo->prepare("
             SELECT s.id_se, s.nombre_se, l.id_lic, l.id_plan AS current_plan_id, l.estado_lic, l.fechavencimiento_lic
             FROM servicios s
@@ -137,6 +231,7 @@ class PaymentGatewayModel extends BaseModel {
             'planId'          => $targetPlanId,
             'successUrl'      => $successUrl,
             'cancelUrl'       => $cancelUrl,
+            'idempotencyKey'  => 'chk_lic_' . $communityId . '_' . $targetPlanId . '_' . floor(time() / 30),
         ]);
 
         $checkoutUrl = str_replace('{CHECKOUT_SESSION_ID}', urlencode($session['sessionId']), $session['checkoutUrl']);
@@ -144,8 +239,8 @@ class PaymentGatewayModel extends BaseModel {
         $this->pdo->prepare("
             INSERT INTO apppagos_intentos (
                 tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
-                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
-            ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente')
+                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent, payload_json
+            ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente', ?)
         ")->execute([
             $communityId,
             $actorUserId,
@@ -154,6 +249,7 @@ class PaymentGatewayModel extends BaseModel {
             $session['provider'],
             $session['sessionId'],
             $amount,
+            json_encode(['audit' => $audit], JSON_UNESCAPED_UNICODE),
         ]);
 
         return [
@@ -170,7 +266,9 @@ class PaymentGatewayModel extends BaseModel {
     /**
      * Crea un Stripe PaymentIntent (para modal propio de HEYLEX con Payment Element) para cuota individual.
      */
-    public function createCuotaPaymentIntent(int $actorUserId, string $actorRole, int $cuotaId): array {
+    public function createCuotaPaymentIntent(int $actorUserId, string $actorRole, int $cuotaId, bool $isGeneralAdmin = false, int $actorCommunityId = 0, array $audit = []): array {
+        $this->assertPaymentRateLimit($actorUserId);
+
         $stmt = $this->pdo->prepare("
             SELECT c.*, u.email_u, u.nombre_u, u.apaterno_u, s.nombre_se
             FROM appcuotas c
@@ -188,6 +286,9 @@ class PaymentGatewayModel extends BaseModel {
         if ($actorRole === 'RESIDENTE' && $ownerId !== $actorUserId) {
             throw new RuntimeException('No tienes permiso para pagar la cuota de otro residente.', 403);
         }
+        if ($actorRole !== 'RESIDENTE' && !$isGeneralAdmin && $actorCommunityId > 0 && (int)$cuota['id_se'] !== $actorCommunityId) {
+            throw new RuntimeException('No tienes permiso para cobrar cuotas de otro fraccionamiento.', 403);
+        }
 
         $estado = strtolower((string)$cuota['estado_cuo']);
         if (!in_array($estado, ['pendiente', 'vencida'], true)) {
@@ -202,30 +303,40 @@ class PaymentGatewayModel extends BaseModel {
         $title = 'Cuota Condominal: ' . (string)$cuota['concepto_cuo'];
         $description = trim(($cuota['nombre_se'] ?? 'HEYLEX') . ' · ' . $cuota['nombre_u'] . ' ' . $cuota['apaterno_u']);
 
-        $intent = PaymentGatewayService::createPaymentIntent([
-            'amount'        => $amount,
-            'customerEmail' => (string)$cuota['email_u'],
-            'title'         => $title,
-            'description'   => $description,
-            'tipoIntent'    => 'cuota',
-            'communityId'   => (int)$cuota['id_se'],
-            'userId'        => $actorUserId,
-            'cuotaId'       => $cuotaId,
-        ]);
+        $reused = $this->findReusableStripeIntent('cuota', (int)$cuota['id_se'], $cuotaId, null, $amount);
+        if ($reused) {
+            $intent = $reused;
+        } else {
+            $intent = PaymentGatewayService::createPaymentIntent([
+                'amount'         => $amount,
+                'customerEmail'  => (string)$cuota['email_u'],
+                'title'          => $title,
+                'description'    => $description,
+                'tipoIntent'     => 'cuota',
+                'communityId'    => (int)$cuota['id_se'],
+                'userId'         => $actorUserId,
+                'cuotaId'        => $cuotaId,
+                'clientIp'       => $audit['clientIp'] ?? '',
+                'userAgent'      => $audit['userAgent'] ?? '',
+                'idempotencyKey' => 'pi_cuo_' . $cuotaId . '_' . $actorUserId . '_' . floor(time() / 30),
+            ]);
 
-        $this->pdo->prepare("
-            INSERT INTO apppagos_intentos (
-                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
-                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
-            ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente')
-        ")->execute([
-            (int)$cuota['id_se'],
-            $actorUserId,
-            $cuotaId,
-            $intent['provider'],
-            $intent['intentId'],
-            $amount,
-        ]);
+            $this->pdo->prepare("
+                INSERT INTO apppagos_intentos (
+                    tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                    proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent, payload_json
+                ) VALUES ('cuota', ?, ?, ?, NULL, NULL, ?, ?, ?, 'MXN', 'pendiente', ?)
+                ON DUPLICATE KEY UPDATE monto_intent = VALUES(monto_intent)
+            ")->execute([
+                (int)$cuota['id_se'],
+                $actorUserId,
+                $cuotaId,
+                $intent['provider'],
+                $intent['intentId'],
+                $amount,
+                json_encode(['audit' => $audit], JSON_UNESCAPED_UNICODE),
+            ]);
+        }
 
         return [
             'provider'       => $intent['provider'],
@@ -244,7 +355,9 @@ class PaymentGatewayModel extends BaseModel {
     /**
      * Crea un Stripe PaymentIntent (para modal propio de HEYLEX) para Licencia SaaS del Fraccionamiento.
      */
-    public function createLicensePaymentIntent(int $actorUserId, string $actorEmail, int $communityId, ?int $planId): array {
+    public function createLicensePaymentIntent(int $actorUserId, string $actorEmail, int $communityId, ?int $planId, array $audit = []): array {
+        $this->assertPaymentRateLimit($actorUserId);
+
         $stmtLic = $this->pdo->prepare("
             SELECT s.id_se, s.nombre_se, l.id_lic, l.id_plan AS current_plan_id
             FROM servicios s
@@ -280,32 +393,42 @@ class PaymentGatewayModel extends BaseModel {
         $title = 'Licencia HEYLEX: ' . (string)$plan['nombre_plan'];
         $description = trim((string)$comm['nombre_se'] . ' · ' . (int)$plan['duracion_meses_plan'] . ' meses · Hasta ' . (int)$plan['max_activaciones_plan'] . ' residentes');
 
-        $intent = PaymentGatewayService::createPaymentIntent([
-            'amount'        => $amount,
-            'customerEmail' => $actorEmail,
-            'title'         => $title,
-            'description'   => $description,
-            'tipoIntent'    => 'licencia',
-            'communityId'   => $communityId,
-            'userId'        => $actorUserId,
-            'licenseId'     => $licId > 0 ? $licId : null,
-            'planId'        => $targetPlanId,
-        ]);
+        $reused = $this->findReusableStripeIntent('licencia', $communityId, null, $targetPlanId, $amount);
+        if ($reused) {
+            $intent = $reused;
+        } else {
+            $intent = PaymentGatewayService::createPaymentIntent([
+                'amount'         => $amount,
+                'customerEmail'  => $actorEmail,
+                'title'          => $title,
+                'description'    => $description,
+                'tipoIntent'     => 'licencia',
+                'communityId'    => $communityId,
+                'userId'         => $actorUserId,
+                'licenseId'      => $licId > 0 ? $licId : null,
+                'planId'         => $targetPlanId,
+                'clientIp'       => $audit['clientIp'] ?? '',
+                'userAgent'      => $audit['userAgent'] ?? '',
+                'idempotencyKey' => 'pi_lic_' . $communityId . '_' . $targetPlanId . '_' . floor(time() / 30),
+            ]);
 
-        $this->pdo->prepare("
-            INSERT INTO apppagos_intentos (
-                tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
-                proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent
-            ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente')
-        ")->execute([
-            $communityId,
-            $actorUserId,
-            $licId > 0 ? $licId : null,
-            $targetPlanId,
-            $intent['provider'],
-            $intent['intentId'],
-            $amount,
-        ]);
+            $this->pdo->prepare("
+                INSERT INTO apppagos_intentos (
+                    tipo_intent, id_se, id_u, id_cuo, id_lic, id_plan,
+                    proveedor_intent, session_id_intent, monto_intent, moneda_intent, estado_intent, payload_json
+                ) VALUES ('licencia', ?, ?, NULL, ?, ?, ?, ?, ?, 'MXN', 'pendiente', ?)
+                ON DUPLICATE KEY UPDATE monto_intent = VALUES(monto_intent)
+            ")->execute([
+                $communityId,
+                $actorUserId,
+                $licId > 0 ? $licId : null,
+                $targetPlanId,
+                $intent['provider'],
+                $intent['intentId'],
+                $amount,
+                json_encode(['audit' => $audit], JSON_UNESCAPED_UNICODE),
+            ]);
+        }
 
         return [
             'provider'       => $intent['provider'],
@@ -332,9 +455,10 @@ class PaymentGatewayModel extends BaseModel {
     }
 
     /**
-     * Procesa de forma idempotente la confirmación de pago (vía Webhook o Sandbox).
+     * Procesa de forma idempotente la confirmación de pago (vía Webhook o Sandbox)
+     * verificando estrictamente moneda y monto recibido cuando la pasarela los informa.
      */
-    public function fulfillIntent(string $sessionId, string $paymentRef, array $rawPayload = []): array {
+    public function fulfillIntent(string $sessionId, string $paymentRef, array $rawPayload = [], array $verification = []): array {
         $this->pdo->beginTransaction();
         try {
             $stmt = $this->pdo->prepare("SELECT * FROM apppagos_intentos WHERE session_id_intent = ? LIMIT 1 FOR UPDATE");
@@ -353,6 +477,18 @@ class PaymentGatewayModel extends BaseModel {
                     'type'             => $intent['tipo_intent'],
                     'sessionId'        => $sessionId,
                 ];
+            }
+
+            // Validación estricta de moneda y monto recibido para impedir liquidaciones parciales o alteradas
+            $expectedCurrency = strtolower((string)($intent['moneda_intent'] ?: 'mxn'));
+            if (!empty($verification['currency']) && strtolower((string)$verification['currency']) !== $expectedCurrency) {
+                $this->pdo->rollBack();
+                throw new RuntimeException("Divisa de pago inválida (esperada {$expectedCurrency}, recibida {$verification['currency']}).", 400);
+            }
+            $expectedCents = (int)round(((float)$intent['monto_intent']) * 100);
+            if (isset($verification['amountCents']) && $verification['amountCents'] !== null && (int)$verification['amountCents'] < $expectedCents) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('El monto recibido en la pasarela es menor al monto de la obligación.', 400);
             }
 
             $jsonPayload = json_encode($rawPayload, JSON_UNESCAPED_UNICODE);
@@ -457,7 +593,102 @@ class PaymentGatewayModel extends BaseModel {
         }
     }
 
-    public function getIntentStatus(string $sessionId, int $actorUserId, string $actorRole): array {
+    /**
+     * Revierte un pago confirmado cuando Stripe notifica reembolso (`charge.refunded`) o contracargo (`charge.dispute.created`).
+     */
+    public function reverseIntent(string $paymentIntentOrRef, string $reason = 'reembolso', array $rawPayload = []): array {
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare("
+                SELECT * FROM apppagos_intentos
+                WHERE session_id_intent = ? OR payment_ref_intent = ?
+                ORDER BY id_intent DESC
+                LIMIT 1 FOR UPDATE
+            ");
+            $stmt->execute([$paymentIntentOrRef, $paymentIntentOrRef]);
+            $intent = $stmt->fetch();
+            if (!$intent) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Intento de pago no encontrado para reversión.', 404);
+            }
+
+            if ($intent['estado_intent'] !== 'pagado') {
+                $this->pdo->commit();
+                return [
+                    'alreadyReversed' => true,
+                    'status'          => $intent['estado_intent'],
+                    'type'            => $intent['tipo_intent'],
+                ];
+            }
+
+            $prevPayload = json_decode((string)($intent['payload_json'] ?? '{}'), true);
+            if (!is_array($prevPayload)) $prevPayload = [];
+            $prevPayload['reversal'] = [
+                'reason' => $reason,
+                'at'     => gmdate('c'),
+                'event'  => $rawPayload['type'] ?? $reason,
+            ];
+
+            $this->pdo->prepare("
+                UPDATE apppagos_intentos
+                SET estado_intent = 'fallido', payload_json = ?
+                WHERE id_intent = ?
+            ")->execute([json_encode($prevPayload, JSON_UNESCAPED_UNICODE), (int)$intent['id_intent']]);
+
+            $result = [
+                'alreadyReversed' => false,
+                'reason'          => $reason,
+                'type'            => $intent['tipo_intent'],
+                'sessionId'       => $intent['session_id_intent'],
+            ];
+
+            if ($intent['tipo_intent'] === 'cuota' && !empty($intent['id_cuo'])) {
+                $cuotaId = (int)$intent['id_cuo'];
+                $noteSuffix = " [REVERTIDO POR " . strtoupper($reason) . " STRIPE " . date('Y-m-d H:i') . "]";
+                $this->pdo->prepare("
+                    UPDATE apppagos
+                    SET estado_pag = 'rechazado', notas_pag = CONCAT(COALESCE(notas_pag, ''), ?)
+                    WHERE id_cuo = ? AND estado_pag = 'verificado'
+                ")->execute([$noteSuffix, $cuotaId]);
+
+                $stmtCuo = $this->pdo->prepare("SELECT id_u, fechavencimiento_cuo FROM appcuotas WHERE id_cuo = ? LIMIT 1 FOR UPDATE");
+                $stmtCuo->execute([$cuotaId]);
+                $cuota = $stmtCuo->fetch();
+                if ($cuota) {
+                    $dueDate = (string)($cuota['fechavencimiento_cuo'] ?? '');
+                    $newStatus = ($dueDate !== '' && $dueDate < date('Y-m-d')) ? 'vencida' : 'pendiente';
+                    $this->pdo->prepare("UPDATE appcuotas SET estado_cuo = ? WHERE id_cuo = ?")->execute([$newStatus, $cuotaId]);
+
+                    $ownerId = (int)$cuota['id_u'];
+                    $stmtOverdue = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+                    $stmtOverdue->execute([$ownerId]);
+                    $hasOverdue = ((int)$stmtOverdue->fetchColumn() > 0);
+                    if ($hasOverdue) {
+                        $this->pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_u = ?")->execute([$ownerId]);
+                    }
+                    $result['cuotaStatus'] = $newStatus;
+                    $result['residentSuspended'] = $hasOverdue;
+                }
+            } elseif ($intent['tipo_intent'] === 'licencia' && !empty($intent['id_lic'])) {
+                $this->pdo->prepare("
+                    UPDATE applicencias
+                    SET estado_lic = 'inactivo', fechamodif_lic = NOW()
+                    WHERE id_lic = ?
+                ")->execute([(int)$intent['id_lic']]);
+                $result['licenseSuspended'] = true;
+            }
+
+            $this->pdo->commit();
+            return $result;
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function getIntentStatus(string $sessionId, int $actorUserId, string $actorRole, bool $isGeneralAdmin = false, int $actorCommunityId = 0): array {
         $stmt = $this->pdo->prepare("SELECT * FROM apppagos_intentos WHERE session_id_intent = ? LIMIT 1");
         $stmt->execute([$sessionId]);
         $row = $stmt->fetch();
@@ -467,12 +698,19 @@ class PaymentGatewayModel extends BaseModel {
         if ($actorRole === 'RESIDENTE' && (int)$row['id_u'] !== $actorUserId) {
             throw new RuntimeException('No autorizado para consultar esta sesión de pago.', 403);
         }
+        if ($actorRole !== 'RESIDENTE' && !$isGeneralAdmin && $actorCommunityId > 0 && (int)$row['id_se'] !== $actorCommunityId) {
+            throw new RuntimeException('No autorizado para consultar sesiones de pago de otro fraccionamiento.', 403);
+        }
 
         // Conciliación server-to-server con Stripe si el webhook aún está en tránsito
         if ($row['estado_intent'] === 'pendiente' && $row['proveedor_intent'] === 'stripe' && str_starts_with($sessionId, 'pi_')) {
             $pi = PaymentGatewayService::retrievePaymentIntent($sessionId);
             if ($pi && ($pi['status'] ?? '') === 'succeeded') {
-                $this->fulfillIntent($sessionId, $sessionId, ['reconciled_from_stripe_api' => true, 'status' => 'succeeded']);
+                $verification = [
+                    'amountCents' => isset($pi['amount_received']) ? (int)$pi['amount_received'] : (isset($pi['amount']) ? (int)$pi['amount'] : null),
+                    'currency'    => isset($pi['currency']) ? strtolower((string)$pi['currency']) : null,
+                ];
+                $this->fulfillIntent($sessionId, $sessionId, ['reconciled_from_stripe_api' => true, 'status' => 'succeeded'], $verification);
                 $stmt->execute([$sessionId]);
                 $row = $stmt->fetch();
             }
