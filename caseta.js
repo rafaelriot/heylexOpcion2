@@ -490,7 +490,7 @@
     // 3. Avatar, Role Chip & Plates
     el.resultAvatar.src = data.photo || (isResident ? 'avatars/male-1.png' : 'avatars/male-2.png');
     el.resultRoleChip.textContent = isResident ? 'RESIDENTE' : 'VISITA';
-    el.resultRoleChip.className = isResident 
+    el.resultRoleChip.className = isResident
       ? 'absolute -bottom-2 -right-2 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-brand-accent text-brand-navy shadow'
       : 'absolute -bottom-2 -right-2 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-400 text-slate-900 shadow';
 
@@ -543,12 +543,12 @@
   }
 
   // Funciones globales para disparo instantáneo desde atributos HTML onclick
-  window.quickVerify = function(code) {
+  window.quickVerify = function (code) {
     if (el.qrInput) el.qrInput.value = code;
     handleVerify(code);
   };
 
-  window.manualVerify = function() {
+  window.manualVerify = function () {
     handleVerify();
   };
 
@@ -769,7 +769,7 @@
           if (caps.torch && el.btnToggleTorch) {
             el.btnToggleTorch.classList.remove('hidden');
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       setCameraStatus('Cámara lista. Centra el código QR dentro del recuadro (15–25 cm).');
@@ -805,7 +805,7 @@
                   handleVerify(raw);
                   return;
                 }
-              } catch (_) {}
+              } catch (_) { }
             }
 
             // 2. Decodificación universal con jsQR (iOS Safari, Firefox, Android, Desktop)
@@ -835,7 +835,7 @@
               }
             }
           }
-        } catch (_) {}
+        } catch (_) { }
 
         if (cameraActive) {
           cameraScanTimer = setTimeout(scanFrame, 110);
@@ -897,7 +897,7 @@
           if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
             decodedText = barcodes[0].rawValue;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (!decodedText && typeof window.jsQR === 'function') {
@@ -950,7 +950,7 @@
     }
     if (cameraStream) {
       cameraStream.getTracks().forEach(track => {
-        try { track.stop(); } catch (_) {}
+        try { track.stop(); } catch (_) { }
       });
       cameraStream = null;
     }

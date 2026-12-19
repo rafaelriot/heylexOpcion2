@@ -45,7 +45,7 @@
     // Detectar iOS Safari (iPhone / iPad) si no está en modo standalone
     const isIos = /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase());
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-    
+
     if (isIos && !isStandalone) {
       const dismissed = localStorage.getItem('heylex_pwa_ios_dismissed');
       if (!dismissed) {
@@ -81,16 +81,16 @@
       </div>
 
       <div class="pt-1">
-        ${isIos 
-          ? `<div class="p-2.5 bg-white/5 rounded-xl text-[11px] text-gray-200 border border-white/10 flex items-center gap-2">
+        ${isIos
+        ? `<div class="p-2.5 bg-white/5 rounded-xl text-[11px] text-gray-200 border border-white/10 flex items-center gap-2">
                <span class="material-symbols-outlined text-secondary-fixed text-lg">ios_share</span>
                <span>Para instalar en iPhone: Pulsa <strong>Compartir</strong> y luego <strong>"Agregar al inicio" ➕</strong></span>
              </div>`
-          : `<button id="pwa-install-action-btn" class="w-full py-2.5 px-4 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center justify-center gap-2 shadow-lg shadow-secondary-fixed/20 transition-all">
+        : `<button id="pwa-install-action-btn" class="w-full py-2.5 px-4 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center justify-center gap-2 shadow-lg shadow-secondary-fixed/20 transition-all">
                <span class="material-symbols-outlined text-sm font-bold">download</span>
                <span>Instalar en Este Celular</span>
              </button>`
-        }
+      }
       </div>
     `;
 
@@ -156,7 +156,7 @@
     const roleBadge = isGeneralAdmin ? 'ADMIN GENERAL' : (isResident ? 'RESIDENTE' : (isGuard ? 'GUARDIA' : 'ADMINISTRADOR'));
 
     dock.className = 'fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 max-w-sm z-40 bg-primary/95 text-white p-3.5 rounded-2xl shadow-2xl border border-secondary-fixed/40 backdrop-blur-md flex items-center justify-between gap-3 transition-all duration-300';
-    
+
     dock.innerHTML = `
       <div class="flex items-center gap-2.5 min-w-0">
         <img src="${avatar}" alt="${user.name}" class="w-10 h-10 rounded-full object-cover border-2 border-secondary-fixed shrink-0 bg-primary">
@@ -169,16 +169,16 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        ${isResident 
-          ? `<button id="dock-open-qr-btn" class="px-3 py-1.5 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center gap-1 shadow transition-all">
+        ${isResident
+        ? `<button id="dock-open-qr-btn" class="px-3 py-1.5 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center gap-1 shadow transition-all">
                <span class="material-symbols-outlined text-sm">qr_code_2</span>
                <span>Mi QR</span>
              </button>`
-          : `<a href="admin.html" class="px-3 py-1.5 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center gap-1 shadow transition-all">
+        : `<a href="admin.html" class="px-3 py-1.5 rounded-xl bg-secondary-fixed hover:bg-secondary-fixed/90 text-primary font-bold text-xs uppercase flex items-center gap-1 shadow transition-all">
                <span class="material-symbols-outlined text-sm">dashboard</span>
                <span>Admin</span>
              </a>`
-        }
+      }
         <button id="dock-logout-btn" class="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-gray-300 hover:text-white transition-all" title="Cerrar Sesión">
           <span class="material-symbols-outlined text-sm">logout</span>
         </button>
@@ -993,7 +993,7 @@
       try {
         const fresh = await window.HeylexAPI.refreshSession();
         if (fresh?.user) session = fresh;
-      } catch (_) {}
+      } catch (_) { }
       showProfileDashboard(session.user);
     }
   }
@@ -1036,13 +1036,13 @@
     const membership = isGeneralAdmin
       ? null
       : (user.membership || {
-          status: 'ACTIVE',
-          canGenerateOwnQr: true,
-          canInviteVisitors: true,
-          licensePlan: 'Sin plan activo',
-          validUntil: 'Sin vigencia',
-          suspensionReason: null
-        });
+        status: 'ACTIVE',
+        canGenerateOwnQr: true,
+        canInviteVisitors: true,
+        licensePlan: 'Sin plan activo',
+        validUntil: 'Sin vigencia',
+        suspensionReason: null
+      });
 
     document.getElementById('profile-name').textContent = user.name || 'Usuario HEYLEX';
     document.getElementById('profile-role-badge').textContent = isGeneralAdmin ? 'ADMIN GENERAL' : (user.role || 'RESIDENTE');
