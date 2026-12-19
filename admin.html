@@ -24,6 +24,7 @@
   
   <!-- Compiled Tailwind CSS -->
   <link rel="stylesheet" href="dist/app.min.css?v=20261127l">
+  <link rel="stylesheet" href="admin-layout.css?v=20261219c">
   <style>
     body { font-family: 'Montserrat', sans-serif; }
     .badge-active { background-color: rgba(212, 240, 52, 0.25); color: #002546; border: 1px solid #b9d307; }
@@ -69,13 +70,11 @@
     }
   </style>
 </head>
-<body class="bg-surface text-[#191c1e] min-h-screen flex flex-col overflow-x-hidden">
+<body class="admin-body bg-surface text-[#191c1e] min-h-screen flex flex-col overflow-x-hidden">
 
-  <!-- TOP NAVBAR -->
-  <header class="bg-primary text-white shadow-lg sticky top-0 z-40">
+  <!-- LOGIN-ONLY TOP NAVBAR (oculto automáticamente al iniciar sesión) -->
+  <header id="admin-login-header" class="bg-primary text-white shadow-lg sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
-      
-      <!-- Brand & Title -->
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <a href="index.html" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-secondary-fixed text-primary flex items-center justify-center font-bold shadow-sm">
@@ -86,41 +85,27 @@
             <span class="text-[8px] sm:text-[9px] text-secondary-fixed font-bold uppercase tracking-wider">Admin</span>
           </div>
         </a>
-        <!-- Logged-in User Badge (Top-Left Standard) -->
-        <div id="admin-header-user-badge" class="hidden items-center gap-1 sm:gap-1.5 pl-2 sm:pl-3 border-l border-white/20 min-w-0">
-          <span class="material-symbols-outlined text-sm sm:text-base text-secondary-fixed shrink-0">account_circle</span>
-          <div class="flex flex-col min-w-0 leading-tight">
-            <span id="admin-header-user-name" class="text-[11px] sm:text-xs font-bold text-white truncate max-w-[90px] sm:max-w-[200px]"></span>
-            <span id="admin-header-user-role" class="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-secondary-fixed truncate"></span>
-          </div>
-        </div>
         <div class="hidden lg:block h-6 w-[1px] bg-white/20 mx-1"></div>
         <div class="hidden lg:flex items-center gap-2 text-xs text-white/80">
           <span class="material-symbols-outlined text-sm text-secondary-fixed">shield</span>
           <span>Gestión de Inmuebles, Cobranza & Licencias</span>
         </div>
       </div>
-
-      <!-- User Profile / Session Controls -->
-      <div class="flex items-center gap-1.5 sm:gap-3 shrink-0" id="admin-header-actions">
-        <a id="header-caseta-link" href="caseta.html" class="inline-flex items-center gap-1 sm:gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all shrink-0" title="Ir al Módulo de Guardia en Caseta">
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="caseta.html" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all">
           <span class="material-symbols-outlined text-sm font-bold">shield_person</span>
-          <span>Caseta<span class="hidden sm:inline"> Guardia</span></span>
+          <span>Caseta Guardia</span>
         </a>
-        <!-- Live DB Status Indicator -->
-        <div id="db-health-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-white/10 text-white/70 border border-white/10">
-          <span class="w-2 h-2 rounded-full bg-gray-400"></span>
-          <span>Verificando BD...</span>
-        </div>
       </div>
     </div>
   </header>
 
   <!-- MAIN CONTAINER -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 pb-24 md:pb-6 space-y-5 sm:space-y-6">
+  <main class="flex-1 w-full">
 
     <!-- LOGIN CARD (WHEN NOT AUTHENTICATED) -->
-    <div id="admin-login-view" class="max-w-md mx-auto my-12 bg-white p-8 rounded-2xl shadow-xl border border-gray-200">
+    <div id="admin-login-view" class="max-w-md mx-auto my-12 px-4">
+      <div class="bg-white p-8 rounded-2xl shadow-xl border border-gray-200">
       <div class="text-center mb-6">
         <div class="w-14 h-14 bg-primary text-secondary-fixed rounded-2xl flex items-center justify-center mx-auto mb-3 shadow">
           <span class="material-symbols-outlined text-3xl">lock</span>
@@ -171,37 +156,154 @@
           </button>
         </div>
       </form>
+      </div>
     </div>
 
-    <!-- DASHBOARD VIEW (WHEN AUTHENTICATED) -->
-    <div id="admin-dashboard-view" class="hidden space-y-6">
+    <!-- DASHBOARD VIEW (WHEN AUTHENTICATED — STRIPE-STYLE LEFT SIDEBAR LAYOUT) -->
+    <div id="admin-dashboard-view" class="hidden admin-shell">
 
-      <!-- TOP BAR: MULTITENANT SELECTOR & CONTROLS -->
-      <div class="bg-white p-3 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
-        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-primary-container text-secondary-fixed flex items-center justify-center font-bold shrink-0">
-            <span class="material-symbols-outlined text-lg sm:text-2xl">location_city</span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <label class="block text-[9px] sm:text-[10px] font-bold uppercase text-gray-400">Fraccionamiento Actual</label>
-            <select id="community-selector" class="w-full max-w-full font-bold text-primary text-xs sm:text-lg bg-transparent border-b border-primary/50 sm:border-b-2 sm:border-primary outline-none cursor-pointer py-0.5 truncate">
-              <!-- Dynamically populated -->
-            </select>
+      <!-- Sidebar Mobile Backdrop -->
+      <div id="admin-sidebar-backdrop" class="admin-sidebar-backdrop"></div>
+
+      <!-- LEFT SIDEBAR -->
+      <aside id="admin-sidebar" class="admin-sidebar" aria-label="Menú principal">
+        <!-- Account / Fraccionamiento Switcher -->
+        <div class="admin-sidebar-brand">
+          <div class="admin-switcher-box">
+            <div class="admin-brand-mark">HLX</div>
+            <div class="min-w-0 flex-1">
+              <label for="community-selector" class="block text-[9px] font-bold uppercase tracking-wider text-gray-400 leading-none mb-1">Fraccionamiento</label>
+              <select id="community-selector" class="admin-switcher-select">
+                <!-- Dynamically populated -->
+              </select>
+            </div>
           </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:ml-auto">
-          <span id="current-admin-name" class="text-xs font-semibold text-gray-600 hidden lg:inline"></span>
-          <a id="admin-landing-link" href="index.html" class="flex-1 sm:flex-none h-9 px-2.5 sm:px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 transition-all">
-            <span class="material-symbols-outlined text-sm sm:text-base">public</span>
-            <span><span class="sm:hidden">Landing</span><span class="hidden sm:inline">Ver Landing</span></span>
+        <!-- Navigation Groups -->
+        <nav class="admin-sidebar-nav" id="config-menu-wrapper">
+          <div>
+            <div class="sidebar-group-title">Operación</div>
+            <div class="sidebar-group-list">
+              <button type="button" class="sidebar-nav-item dash-tab-btn is-active" data-tab="residents">
+                <span class="material-symbols-outlined">group</span>
+                <span>Residentes</span>
+              </button>
+              <button type="button" class="sidebar-nav-item dash-tab-btn" data-tab="finance">
+                <span class="material-symbols-outlined">payments</span>
+                <span>Finanzas y Cobranza</span>
+              </button>
+              <button type="button" class="sidebar-nav-item dash-tab-btn" data-tab="visits">
+                <span class="material-symbols-outlined">qr_code_2</span>
+                <span>Visitas Programadas</span>
+              </button>
+              <button type="button" class="sidebar-nav-item dash-tab-btn" data-tab="access_logs">
+                <span class="material-symbols-outlined">history</span>
+                <span>Bitácora en Vivo</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="sidebar-group-title">Comunidad</div>
+            <div class="sidebar-group-list">
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="users" data-config-label="Usuarios y Personal">
+                <span class="material-symbols-outlined">manage_accounts</span>
+                <span>Usuarios y Personal</span>
+              </button>
+              <button id="config-item-enrollment" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="enrollment" data-config-label="Códigos de Invitación">
+                <span class="material-symbols-outlined">key</span>
+                <span>Códigos de Invitación</span>
+              </button>
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="comunicados" data-config-label="Comunicados Oficiales">
+                <span class="material-symbols-outlined">campaign</span>
+                <span>Comunicados y Avisos</span>
+              </button>
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="amenidades" data-config-label="Amenidades y Espacios">
+                <span class="material-symbols-outlined">deck</span>
+                <span>Amenidades y Espacios</span>
+              </button>
+              <button id="config-item-spei" type="button" class="sidebar-nav-item">
+                <span class="material-symbols-outlined">account_balance</span>
+                <span>Datos SPEI y Contacto</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="sidebar-group-platform" class="hidden">
+            <div class="sidebar-group-title">Plataforma Global</div>
+            <div class="sidebar-group-list">
+              <button id="config-item-licenses" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="licenses" data-config-label="Planes y Licencias">
+                <span class="material-symbols-outlined">workspace_premium</span>
+                <span>Planes y Licencias</span>
+              </button>
+              <button id="config-item-communities" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="communities" data-config-label="Fraccionamientos">
+                <span class="material-symbols-outlined">location_city</span>
+                <span>Fraccionamientos</span>
+              </button>
+              <button id="config-item-leads" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="leads" data-config-label="Cotizaciones B2B">
+                <span class="material-symbols-outlined">request_quote</span>
+                <span>Cotizaciones B2B</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        <!-- Sidebar Bottom Actions -->
+        <div class="admin-sidebar-footer">
+          <a id="header-caseta-link" href="caseta.html" class="sidebar-caseta-btn" title="Ir al Módulo de Guardia en Caseta">
+            <span class="material-symbols-outlined text-base">shield_person</span>
+            <span>Caseta Guardia</span>
           </a>
-          <button id="admin-logout-btn" class="flex-1 sm:flex-none h-9 px-2.5 sm:px-3 rounded-lg bg-error-container text-error hover:bg-error hover:text-white text-[11px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 transition-all">
-            <span class="material-symbols-outlined text-sm sm:text-base">logout</span>
-            <span>Salir</span>
+          <button id="config-item-account" type="button" class="sidebar-nav-item" style="padding:7px 10px;font-size:12px;">
+            <span class="material-symbols-outlined" style="font-size:17px;">lock_reset</span>
+            <span>Mi Perfil y Contraseña</span>
           </button>
+          <div class="sidebar-footer-row">
+            <a id="admin-landing-link" href="index.html" class="sidebar-footer-mini">
+              <span class="material-symbols-outlined text-sm">public</span>
+              <span>Landing</span>
+            </a>
+            <button id="admin-logout-btn" type="button" class="sidebar-footer-mini danger">
+              <span class="material-symbols-outlined text-sm">logout</span>
+              <span>Salir</span>
+            </button>
+          </div>
         </div>
-      </div>
+      </aside>
+
+      <!-- RIGHT MAIN COLUMN -->
+      <div class="admin-main-col">
+
+        <!-- MINIMAL TOPBAR -->
+        <header class="admin-topbar">
+          <div class="admin-topbar-left">
+            <button type="button" id="admin-sidebar-toggle" class="admin-sidebar-toggle-btn" aria-label="Abrir menú">
+              <span class="material-symbols-outlined text-xl">menu</span>
+            </button>
+            <h1 id="admin-page-title" class="admin-page-title">Residentes</h1>
+          </div>
+
+          <div class="admin-topbar-right">
+            <div id="db-health-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-gray-100 text-gray-500 border border-gray-200">
+              <span class="w-2 h-2 rounded-full bg-gray-400"></span>
+              <span>Verificando BD...</span>
+            </div>
+            <div id="admin-header-user-badge" class="hidden admin-user-chip">
+              <div class="admin-user-chip-avatar">
+                <span class="material-symbols-outlined text-base">person</span>
+              </div>
+              <div class="hidden sm:flex flex-col leading-tight min-w-0">
+                <span id="admin-header-user-name" class="text-[11px] font-bold text-primary truncate max-w-[160px]"></span>
+                <span id="admin-header-user-role" class="text-[9px] font-bold uppercase tracking-wider text-gray-500 truncate"></span>
+              </div>
+            </div>
+            <span id="current-admin-name" class="hidden"></span>
+          </div>
+        </header>
+
+        <!-- WORKSPACE CONTENT -->
+        <div class="admin-workspace">
 
       <!-- LICENSE INACTIVE / ACTIVATION BANNER -->
       <div id="license-inactive-banner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
@@ -229,6 +331,9 @@
           </button>
         </form>
       </div>
+
+      <!-- OVERVIEW WIDGETS (Plan + KPIs — visibles en vista principal Residentes para máxima amplitud en el resto) -->
+      <div id="admin-overview-widgets">
 
       <!-- PLAN & RESIDENT ACTIVATION QUOTA BANNER -->
       <div id="community-plan-banner" class="hidden bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -319,6 +424,7 @@
         </div>
 
       </div>
+      </div><!-- /#admin-overview-widgets -->
 
       <!-- MOBILE BOTTOM NAVIGATION BAR (App-like) -->
       <nav id="admin-mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-1 py-1.5">
@@ -327,131 +433,24 @@
             <span class="material-symbols-outlined text-xl">group</span>
             <span class="text-[10px] leading-none">Residentes</span>
           </button>
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="access_logs">
-            <span class="material-symbols-outlined text-xl">history</span>
-            <span class="text-[10px] leading-none">Bitácora</span>
+          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="finance">
+            <span class="material-symbols-outlined text-xl">payments</span>
+            <span class="text-[10px] leading-none">Finanzas</span>
           </button>
           <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="visits">
             <span class="material-symbols-outlined text-xl">qr_code_2</span>
             <span class="text-[10px] leading-none">Visitas</span>
           </button>
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="finance">
-            <span class="material-symbols-outlined text-xl">payments</span>
-            <span class="text-[10px] leading-none">Finanzas</span>
+          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="access_logs">
+            <span class="material-symbols-outlined text-xl">history</span>
+            <span class="text-[10px] leading-none">Bitácora</span>
           </button>
           <button type="button" id="mobile-config-btn" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold">
-            <span class="material-symbols-outlined text-xl">settings</span>
-            <span class="text-[10px] leading-none">Config</span>
+            <span class="material-symbols-outlined text-xl">menu</span>
+            <span class="text-[10px] leading-none">Menú</span>
           </button>
         </div>
       </nav>
-
-      <!-- MAIN NAVIGATION TABS (Escritorio; en móvil se usa la barra inferior + bottom-sheet Config) -->
-      <div class="md:flex flex-wrap items-center justify-between gap-2 md:border-b md:border-gray-200 md:pb-3">
-        <div class="hidden md:flex flex-wrap items-center gap-2">
-          <button class="dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0" data-tab="residents">
-            <span class="material-symbols-outlined text-lg">group</span>
-            <span>Residentes</span>
-          </button>
-          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="access_logs">
-            <span class="material-symbols-outlined text-lg text-secondary">history</span>
-            <span>Bitácora</span>
-          </button>
-          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="visits">
-            <span class="material-symbols-outlined text-lg text-primary">qr_code_2</span>
-            <span>Visitas</span>
-          </button>
-          <button class="dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0" data-tab="finance">
-            <span class="material-symbols-outlined text-lg text-emerald-600">payments</span>
-            <span>Finanzas</span>
-          </button>
-        </div>
-
-        <!-- Configuración Dropdown (Escritorio: popover | Móvil: bottom-sheet sobre barra inferior) -->
-        <div class="relative" id="config-menu-wrapper">
-          <button id="config-menu-btn" type="button" class="hidden md:flex px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0">
-            <span class="material-symbols-outlined text-lg text-primary">settings</span>
-            <span id="config-menu-label">Configuración</span>
-            <span class="material-symbols-outlined text-base">expand_more</span>
-          </button>
-
-          <div id="config-menu-dropdown" class="hidden fixed bottom-[68px] left-3 right-3 md:absolute md:bottom-auto md:left-auto md:right-0 md:mt-2 md:w-72 bg-white rounded-2xl shadow-2xl border border-gray-200 py-2 z-50">
-            <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-gray-400">Administración del Sistema</div>
-            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="users" data-config-label="Usuarios">
-              <span class="material-symbols-outlined text-indigo-600 text-xl mt-0.5 shrink-0">manage_accounts</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Usuarios y Personal</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Alta, edición y baja de residentes, guardias y admins.</div>
-              </div>
-            </button>
-            <button id="config-item-enrollment" type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="enrollment" data-config-label="Invitaciones">
-              <span class="material-symbols-outlined text-amber-600 text-xl mt-0.5 shrink-0">key</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Códigos de Invitación</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Claves INV- para residentes según el cupo de tu plan.</div>
-              </div>
-            </button>
-            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="comunicados" data-config-label="Comunicados">
-              <span class="material-symbols-outlined text-sky-600 text-xl mt-0.5 shrink-0">campaign</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Comunicados y Avisos</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Publica avisos oficiales para residentes y personal.</div>
-              </div>
-            </button>
-            <button type="button" class="config-menu-item w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="amenidades" data-config-label="Amenidades">
-              <span class="material-symbols-outlined text-teal-600 text-xl mt-0.5 shrink-0">deck</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Amenidades y Espacios</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Catálogo de áreas comunes, capacidad y estatus.</div>
-              </div>
-            </button>
-            <button id="config-item-spei" type="button" class="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors border-t border-gray-100 mt-1 pt-2.5">
-              <span class="material-symbols-outlined text-emerald-600 text-xl mt-0.5 shrink-0">account_balance</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Datos SPEI y Contacto</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Banco, CLABE, beneficiario y WhatsApp del fracc.</div>
-              </div>
-            </button>
-            <button id="config-item-account" type="button" class="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors">
-              <span class="material-symbols-outlined text-slate-600 text-xl mt-0.5 shrink-0">lock_reset</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Mi Perfil y Contraseña</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Actualiza tu teléfono o cambia tu contraseña.</div>
-              </div>
-            </button>
-            <button id="config-item-communities" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors border-t border-gray-100 mt-1 pt-2.5" data-config-tab="communities" data-config-label="Fraccionamientos">
-              <span class="material-symbols-outlined text-[#576500] text-xl mt-0.5 shrink-0">location_city</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Fraccionamientos</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Inmuebles, direcciones y datos bancarios SPEI.</div>
-              </div>
-            </button>
-            <button id="config-item-licenses" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="licenses" data-config-label="Licencias">
-              <span class="material-symbols-outlined text-emerald-700 text-xl mt-0.5 shrink-0">workspace_premium</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Planes y Licencias</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Agregar, modificar o dar de baja licencias SaaS.</div>
-              </div>
-            </button>
-            <button id="config-item-leads" type="button" class="config-menu-item hidden w-full text-left px-3.5 py-2.5 hover:bg-gray-50 flex items-start gap-3 transition-colors" data-config-tab="leads" data-config-label="Cotizaciones">
-              <span class="material-symbols-outlined text-purple-700 text-xl mt-0.5 shrink-0">request_quote</span>
-              <div>
-                <div class="text-xs font-bold text-primary">Cotizaciones B2B (Leads)</div>
-                <div class="text-[11px] text-gray-500 leading-snug">Solicitudes recibidas desde el sitio web.</div>
-              </div>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- MOBILE CONTEXTUAL SECTION HEADER (Breadcrumb) -->
-      <div id="mobile-section-header" class="md:hidden flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white rounded-xl border border-gray-200 shadow-sm">
-        <div class="flex items-center gap-2 min-w-0">
-          <span id="mobile-section-icon" class="material-symbols-outlined text-lg text-primary shrink-0">group</span>
-          <span id="mobile-section-title" class="text-xs font-extrabold text-primary uppercase tracking-wide truncate">Residentes</span>
-        </div>
-        <span id="mobile-section-badge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">Sección</span>
-      </div>
 
       <!-- ================= PANE 1: RESIDENTS TABLE ================= -->
       <div id="tab-pane-residents" class="dash-pane space-y-4">
@@ -1197,7 +1196,9 @@
         </div>
       </div>
 
-    </div>
+        </div><!-- /.admin-workspace -->
+      </div><!-- /.admin-main-col -->
+    </div><!-- /#admin-dashboard-view -->
 
   </main>
 
@@ -1240,9 +1241,9 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261219b"></script>
-  <script src="api.js?v=20261219b"></script>
-  <script src="payment-modal.js?v=20261219b"></script>
-  <script src="admin.js?v=20261219b"></script>
+  <script src="ui-dialogs.js?v=20261219c"></script>
+  <script src="api.js?v=20261219c"></script>
+  <script src="payment-modal.js?v=20261219c"></script>
+  <script src="admin.js?v=20261219c"></script>
 </body>
 </html>

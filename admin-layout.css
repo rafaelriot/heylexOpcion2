@@ -1,0 +1,400 @@
+/* admin-layout.css — Stripe-inspired Left Sidebar Layout for HEYLEX Admin */
+
+body.admin-body {
+  background: #f8fafc;
+  color: #1e293b;
+  min-height: 100vh;
+}
+
+/* Login-only top navbar: hidden once authenticated so the clean Stripe shell takes over */
+body.is-authenticated #admin-login-header {
+  display: none;
+}
+
+/* Main authenticated shell */
+#admin-dashboard-view.admin-shell {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  background: #f8fafc;
+}
+#admin-dashboard-view.admin-shell.hidden {
+  display: none !important;
+}
+
+/* Left Sidebar (Stripe-style white panel with crisp hairline border) */
+.admin-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-right: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 45;
+}
+
+.admin-sidebar-brand {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.admin-switcher-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.admin-switcher-box:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.admin-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #002546;
+  color: #d4f034;
+  font-weight: 900;
+  font-size: 12px;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 37, 70, 0.18);
+}
+
+.admin-switcher-select {
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #002546;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0;
+  text-overflow: ellipsis;
+}
+
+.admin-sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sidebar-group-title {
+  padding: 0 10px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.sidebar-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sidebar-nav-item:hover {
+  background: #f1f5f9;
+  color: #002546;
+}
+.sidebar-nav-item .material-symbols-outlined {
+  font-size: 19px;
+  color: #64748b;
+  transition: color 0.14s ease;
+  flex-shrink: 0;
+}
+.sidebar-nav-item:hover .material-symbols-outlined {
+  color: #002546;
+}
+.sidebar-nav-item.is-active {
+  background: #eff6ff;
+  color: #002546;
+  font-weight: 700;
+}
+.sidebar-nav-item.is-active .material-symbols-outlined {
+  color: #002546;
+}
+.sidebar-nav-item.hidden {
+  display: none !important;
+}
+
+.admin-sidebar-footer {
+  padding: 12px;
+  border-top: 1px solid #f1f5f9;
+  background: #fafbfc;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-caseta-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  border-radius: 9px;
+  background: #002546;
+  color: #d4f034;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  margin-bottom: 6px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.sidebar-caseta-btn:hover {
+  opacity: 0.92;
+}
+
+.sidebar-footer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sidebar-footer-mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.sidebar-footer-mini:hover {
+  background: #f1f5f9;
+  color: #002546;
+}
+.sidebar-footer-mini.danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.sidebar-footer-mini.danger:hover {
+  background: #fee2e2;
+}
+
+/* Right Main Column */
+.admin-main-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* Minimal Stripe-style Topbar */
+.admin-topbar {
+  height: 60px;
+  background: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.admin-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.admin-page-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.admin-user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 11px 5px 7px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.admin-user-chip-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #002546;
+  color: #d4f034;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Workspace canvas with generous breathing room */
+.admin-workspace {
+  padding: 28px 32px 56px;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Airy cards & spacious tables inside dash panes */
+.admin-workspace .dash-pane > div.bg-white {
+  border-radius: 16px;
+  border-color: #e5e7eb;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+@media (min-width: 768px) {
+  .admin-workspace .dash-pane > div.bg-white {
+    padding: 24px !important;
+  }
+  .admin-workspace .dash-pane table thead th {
+    padding: 13px 16px !important;
+    background: #f8fafc;
+    color: #64748b;
+  }
+  .admin-workspace .dash-pane table tbody td {
+    padding: 14px 16px !important;
+  }
+  .admin-workspace .dash-pane table tbody tr:hover {
+    background: #f8fafc;
+  }
+}
+
+@media (max-width: 480px) {
+  #finance-kpi-collected,
+  #finance-kpi-overdue,
+  #finance-kpi-pending {
+    font-size: 0.8125rem;
+    line-height: 1.2;
+  }
+}
+
+/* Overview widgets spacing */
+#admin-overview-widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+#admin-overview-widgets.hidden {
+  display: none !important;
+}
+
+/* Mobile & Tablet Responsive Drawer (< 1024px) */
+.admin-sidebar-toggle-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #002546;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.admin-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 55;
+}
+.admin-sidebar-backdrop.is-open {
+  display: block;
+}
+
+@media (max-width: 1023px) {
+  .admin-sidebar-toggle-btn {
+    display: inline-flex;
+  }
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+  }
+  .admin-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .admin-topbar {
+    padding: 0 16px;
+    height: 56px;
+  }
+  .admin-page-title {
+    font-size: 16px;
+  }
+  .admin-workspace {
+    padding: 16px 14px 92px;
+    gap: 16px;
+  }
+}

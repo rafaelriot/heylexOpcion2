@@ -209,54 +209,74 @@
     try {
       const health = await window.HeylexAPI.checkBackendHealth();
       if (health.available && health.dbConnected) {
-        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>BD MySQL: Conectada</span>`;
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span><span>BD MySQL: Conectada</span>`;
       } else if (health.available) {
-        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30';
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>API OK (MySQL Pausado)</span>`;
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-amber-50 text-amber-700 border border-amber-200';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>API OK (MySQL Pausado)</span>`;
       } else {
-        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-blue-500/20 text-blue-200 border border-blue-500/30';
-        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-400"></span><span>Modo Demostración</span>`;
+        badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500"></span><span>Modo Demostración</span>`;
       }
     } catch (e) {
-      badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-blue-500/20 text-blue-200 border border-blue-500/30';
-      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-400"></span><span>Modo Demostración</span>`;
+      badge.className = 'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-blue-50 text-blue-700 border border-blue-200';
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500"></span><span>Modo Demostración</span>`;
     }
   }
 
-  function activateTab(tabName, configLabel = null) {
-    const idleBtnCls = 'dash-tab-btn px-4 py-2 rounded-xl bg-white text-gray-600 hover:text-primary font-bold text-xs uppercase flex items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
-    const activeBtnCls = 'dash-tab-btn active px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase flex items-center gap-2 shadow transition-all shrink-0';
+  function setMobileSidebarOpen(open) {
+    const sidebar = document.getElementById('admin-sidebar');
+    const backdrop = document.getElementById('admin-sidebar-backdrop');
+    if (sidebar) sidebar.classList.toggle('is-open', Boolean(open));
+    if (backdrop) backdrop.classList.toggle('is-open', Boolean(open));
+  }
 
-    document.querySelectorAll('.dash-tab-btn').forEach((b) => {
-      b.className = (b.getAttribute('data-tab') === tabName && !configLabel) ? activeBtnCls : idleBtnCls;
+  function activateTab(tabName, configLabel = null) {
+    const pageTitles = {
+      residents: 'Residentes',
+      finance: 'Finanzas y Cobranza',
+      visits: 'Visitas Programadas',
+      access_logs: 'Bitácora en Vivo',
+      users: 'Usuarios y Personal',
+      enrollment: 'Códigos de Invitación',
+      comunicados: 'Comunicados Oficiales',
+      amenidades: 'Amenidades y Espacios',
+      licenses: 'Planes y Licencias',
+      communities: 'Fraccionamientos',
+      leads: 'Cotizaciones B2B (Leads)'
+    };
+
+    document.querySelectorAll('.sidebar-nav-item').forEach((btn) => {
+      const targetTab = btn.getAttribute('data-tab') || btn.getAttribute('data-config-tab');
+      btn.classList.toggle('is-active', targetTab === tabName);
     });
 
     document.querySelectorAll('.mobile-dash-tab-btn').forEach((b) => {
-      const isAct = b.getAttribute('data-tab') === tabName && !configLabel;
+      const isAct = b.getAttribute('data-tab') === tabName;
       b.className = isAct
         ? 'mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold'
         : 'mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold';
     });
     const mobCfg = document.getElementById('mobile-config-btn');
     if (mobCfg) {
-      mobCfg.className = configLabel
+      const isSecondary = !['residents', 'finance', 'visits', 'access_logs'].includes(tabName);
+      mobCfg.className = isSecondary
         ? 'min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold'
         : 'min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold';
     }
 
-    const configBtn = document.getElementById('config-menu-btn');
-    const configLabelEl = document.getElementById('config-menu-label');
-    if (configBtn && configLabelEl) {
-      if (configLabel) {
-        configBtn.className = 'hidden md:flex px-4 py-2 rounded-xl bg-primary text-secondary-fixed font-bold text-xs uppercase items-center gap-2 shadow transition-all shrink-0';
-        configLabelEl.textContent = `Configuración · ${configLabel}`;
-      } else {
-        configBtn.className = 'hidden md:flex px-4 py-2 rounded-xl bg-white text-gray-700 hover:text-primary font-bold text-xs uppercase items-center gap-2 border border-gray-200 shadow-sm transition-all shrink-0';
-        configLabelEl.textContent = 'Configuración';
-      }
+    const titleEl = document.getElementById('admin-page-title');
+    if (titleEl) {
+      titleEl.textContent = pageTitles[tabName] || configLabel || 'Panel Administrativo';
     }
 
+    // Mostrar Tarjeta de Plan + 4 KPIs solo en la vista principal (Residentes) para máxima amplitud en el resto
+    const overviewEl = document.getElementById('admin-overview-widgets');
+    if (overviewEl) {
+      overviewEl.classList.toggle('hidden', tabName !== 'residents');
+    }
+
+    setMobileSidebarOpen(false);
     currentTab = tabName;
     updateMobileSectionHeader(tabName, configLabel);
     document.querySelectorAll('.dash-pane').forEach((pane) => pane.classList.add('hidden'));
@@ -279,54 +299,49 @@
   }
 
   function bindEventListeners() {
-    // Navigation Tabs Controller (Desktop + Mobile Bottom Bar)
+    // Sidebar & Mobile Bottom Bar Navigation
     document.querySelectorAll('.dash-tab-btn, .mobile-dash-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         activateTab(btn.getAttribute('data-tab'), null);
       });
     });
 
+    const sidebarToggle = document.getElementById('admin-sidebar-toggle');
+    if (sidebarToggle) {
+      sidebarToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const sidebar = document.getElementById('admin-sidebar');
+        setMobileSidebarOpen(!(sidebar && sidebar.classList.contains('is-open')));
+      });
+    }
+
+    const sidebarBackdrop = document.getElementById('admin-sidebar-backdrop');
+    if (sidebarBackdrop) {
+      sidebarBackdrop.addEventListener('click', () => setMobileSidebarOpen(false));
+    }
+
     const mobileConfigBtn = document.getElementById('mobile-config-btn');
     if (mobileConfigBtn) {
       mobileConfigBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const dropdown = document.getElementById('config-menu-dropdown');
-        if (dropdown) dropdown.classList.toggle('hidden');
+        const sidebar = document.getElementById('admin-sidebar');
+        setMobileSidebarOpen(!(sidebar && sidebar.classList.contains('is-open')));
       });
     }
 
-    // Configuración Dropdown Controller (delegado para máxima resiliencia)
     const configWrapper = document.getElementById('config-menu-wrapper');
     if (configWrapper) {
       configWrapper.addEventListener('click', (e) => {
-        const btn = e.target.closest('#config-menu-btn');
-        const dropdown = document.getElementById('config-menu-dropdown');
-        if (btn && dropdown) {
-          e.stopPropagation();
-          dropdown.classList.toggle('hidden');
-          return;
-        }
         const item = e.target.closest('.config-menu-item');
-        if (item && dropdown) {
-          dropdown.classList.add('hidden');
+        if (item) {
           activateTab(item.getAttribute('data-config-tab'), item.getAttribute('data-config-label'));
         }
       });
-
-      document.addEventListener('click', (e) => {
-        const dropdown = document.getElementById('config-menu-dropdown');
-        if (dropdown && !configWrapper.contains(e.target)) {
-          dropdown.classList.add('hidden');
-        }
-      });
-
-      document.addEventListener('keydown', (e) => {
-        const dropdown = document.getElementById('config-menu-dropdown');
-        if (dropdown && e.key === 'Escape') {
-          dropdown.classList.add('hidden');
-        }
-      });
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setMobileSidebarOpen(false);
+    });
 
     window.addEventListener('heylex:session-expired', () => {
       showLoginView();
@@ -649,11 +664,11 @@
     }
 
     document.getElementById('config-item-spei')?.addEventListener('click', () => {
-      document.getElementById('config-menu-dropdown')?.classList.add('hidden');
+      setMobileSidebarOpen(false);
       openCommunitySpeiModal();
     });
     document.getElementById('config-item-account')?.addEventListener('click', () => {
-      document.getElementById('config-menu-dropdown')?.classList.add('hidden');
+      setMobileSidebarOpen(false);
       if (window.HeylexUI?.openAccountModal) {
         window.HeylexUI.openAccountModal((updated) => {
           const s = window.HeylexAPI.getCurrentSession();
@@ -748,6 +763,7 @@
     isDashboardLicenseLocked = false;
     applyLicenseLockState(false);
     updateAdminHeaderUser(null);
+    document.body.classList.remove('is-authenticated');
     document.getElementById('admin-login-view').classList.remove('hidden');
     document.getElementById('admin-dashboard-view').classList.add('hidden');
   }
@@ -910,12 +926,17 @@
   }
 
   async function showDashboardView(adminUser) {
+    document.body.classList.add('is-authenticated');
     document.getElementById('admin-login-view').classList.add('hidden');
     document.getElementById('admin-dashboard-view').classList.remove('hidden');
     document.getElementById('current-admin-name').textContent = adminUser.name;
     updateAdminHeaderUser(adminUser);
 
     const isGeneral = adminUser.role === 'ADMINISTRADOR_GENERAL';
+    const platformGroup = document.getElementById('sidebar-group-platform');
+    if (platformGroup) {
+      platformGroup.classList.toggle('hidden', !isGeneral);
+    }
     // Códigos de Invitación: visible para Admin General (INV- y ADM-) y Admin Local (solo INV-)
     const configEnrollItem = document.getElementById('config-item-enrollment');
     if (configEnrollItem) {
