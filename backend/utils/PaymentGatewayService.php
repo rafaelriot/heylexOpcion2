@@ -6,15 +6,19 @@ require_once __DIR__ . '/../config/env.php';
 
 class PaymentGatewayService {
     /**
-     * Retorna el proveedor activo: 'stripe' o 'sandbox'.
+     * Retorna el proveedor activo: 'stripe' (por defecto) o 'sandbox' (solo si se configura explícitamente).
      */
     public static function getProvider(): string {
         $provider = strtolower(trim((string)heylex_env('PAYMENT_PROVIDER', 'stripe')));
-        $secretKey = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
-        if ($provider === 'sandbox' || $secretKey === '' || str_contains($secretKey, 'reemplaza_con_tu_llave')) {
-            return 'sandbox';
+        return $provider === 'sandbox' ? 'sandbox' : 'stripe';
+    }
+
+    public static function getSecretKey(): string {
+        $sk = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
+        if ($sk === '' || str_contains($sk, 'reemplaza_con_tu_llave')) {
+            return '';
         }
-        return 'stripe';
+        return $sk;
     }
 
     public static function getPublishableKey(): string {
@@ -34,20 +38,48 @@ class PaymentGatewayService {
     }
 
     /**
-     * Crea un Stripe PaymentIntent (para Stripe Payment Element incrustado) o un intent Sandbox.
+     * Diagnóstico seguro (solo booleanos, nunca expone llaves) para ?action=status.
+     */
+    public static function getConfigDiagnostics(): array {
+        $provider = self::getProvider();
+        $pk = self::getPublishableKey();
+        $sk = self::getSecretKey();
+        $whRaw = trim((string)heylex_env('STRIPE_WEBHOOK_SECRET', ''));
+        $whOk = ($whRaw !== '' && !str_contains($whRaw, 'reemplaza_con_tu_secreto'));
+
+        $mode = 'sandbox';
+        if ($provider === 'stripe') {
+            if ($pk === '' || $sk === '') {
+                $mode = 'misconfigured';
+            } elseif (str_starts_with($sk, 'sk_live_') && str_starts_with($pk, 'pk_live_')) {
+                $mode = 'live';
+            } else {
+                $mode = 'test';
+            }
+        }
+
+        return [
+            'provider'              => $provider,
+            'mode'                  => $mode,
+            'publishableConfigured' => $pk !== '',
+            'secretConfigured'      => $sk !== '',
+            'webhookConfigured'     => $whOk,
+        ];
+    }
+
+    /**
+     * Crea un Stripe PaymentIntent (para Stripe Payment Element incrustado) o un intent Sandbox explícito.
      *
      * @return array{provider: string, intentId: string, clientSecret: string, publishableKey: string}
      */
     public static function createPaymentIntent(array $params): array {
         $provider = self::getProvider();
-        $publishableKey = self::getPublishableKey();
         $amountCents = (int)round(((float)$params['amount']) * 100);
         if ($amountCents < 100) {
             throw new InvalidArgumentException('El monto mínimo para pago en línea es $1.00 MXN.');
         }
 
-        // Si estamos en sandbox o no se ha configurado STRIPE_PUBLISHABLE_KEY aún, usar sandbox embebido
-        if ($provider === 'sandbox' || $publishableKey === '') {
+        if ($provider === 'sandbox') {
             $intentId = 'pi_sandbox_' . bin2hex(random_bytes(12));
             return [
                 'provider'       => 'sandbox',
@@ -57,7 +89,14 @@ class PaymentGatewayService {
             ];
         }
 
-        $secretKey = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
+        $secretKey = self::getSecretKey();
+        $publishableKey = self::getPublishableKey();
+        if ($secretKey === '') {
+            throw new RuntimeException('Configuración de Stripe incompleta: falta STRIPE_SECRET_KEY en heylex.env.php o env.local.php.', 503);
+        }
+        if ($publishableKey === '') {
+            throw new RuntimeException('Configuración de Stripe incompleta: falta STRIPE_PUBLISHABLE_KEY (pk_test_... o pk_live_...) en heylex.env.php o env.local.php.', 503);
+        }
         $fields = [
             'amount'                                        => $amountCents,
             'currency'                                      => 'mxn',
@@ -158,7 +197,10 @@ class PaymentGatewayService {
             ];
         }
 
-        $secretKey = trim((string)heylex_env('STRIPE_SECRET_KEY', ''));
+        $secretKey = self::getSecretKey();
+        if ($secretKey === '') {
+            throw new RuntimeException('Configuración de Stripe incompleta: falta STRIPE_SECRET_KEY en heylex.env.php o env.local.php.', 503);
+        }
         $postFields = http_build_query([
             'mode'                               => 'payment',
             'success_url'                        => $params['successUrl'],

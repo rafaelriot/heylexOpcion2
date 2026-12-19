@@ -102,13 +102,22 @@
       const intent = await window.HeylexAPI.createPaymentIntent({ type, cuotaId, communityId, planId });
       const amountLabel = formatMxn(intent.amount);
       const isSandbox = intent.provider === 'sandbox';
+      const isLiveStripe = !isSandbox && String(intent.publishableKey || '').startsWith('pk_live_');
+      const modeBadge = isSandbox
+        ? '<span style="padding:2px 8px;border-radius:999px;background:#fef08a;color:#854d0e;font-size:9px;font-weight:800;text-transform:uppercase;">Sandbox Local</span>'
+        : (isLiveStripe
+          ? '<span style="padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:9px;font-weight:800;text-transform:uppercase;">Stripe · En Vivo</span>'
+          : '<span style="padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1e40af;font-size:9px;font-weight:800;text-transform:uppercase;">Stripe · Prueba</span>');
 
       bodyEl.innerHTML = `
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
             <div style="min-width:0;">
-              <div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#0f766e;margin-bottom:3px;">
-                ${intent.type === 'licencia' ? 'Licencia SaaS del Fraccionamiento' : 'Cuota Condominal Individual'}
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                <span style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#0f766e;">
+                  ${intent.type === 'licencia' ? 'Licencia SaaS del Fraccionamiento' : 'Cuota Condominal Individual'}
+                </span>
+                ${modeBadge}
               </div>
               <div style="font-size:13px;font-weight:800;color:#002546;line-height:1.3;">${esc(intent.title)}</div>
               <div style="font-size:11px;color:#64748b;margin-top:3px;">${esc(intent.description)}</div>
