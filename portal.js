@@ -2248,7 +2248,13 @@
         return;
       }
 
-      listEl.innerHTML = cuotas.map(c => {
+      const overdueAlertHtml = overdueCuotas.length > 0
+        ? `<div class="p-3 rounded-lg bg-error-container border border-error/30 text-[11px] text-error mb-2">
+             Tienes <strong>${overdueCuotas.length} cuota${overdueCuotas.length > 1 ? 's' : ''} vencida${overdueCuotas.length > 1 ? 's' : ''}</strong> ($${overdueCuotas.reduce((s, x) => s + (x.amount || 0), 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN). Al liquidar${overdueCuotas.length > 1 ? 'las' : 'la'}, tu QR propio y tus invitaciones se reactivan automáticamente.
+           </div>`
+        : '';
+
+      listEl.innerHTML = overdueAlertHtml + cuotas.map(c => {
         let badgeColor = 'bg-amber-100 text-amber-800';
         let label = 'Pendiente';
         if (c.status === 'pagada') {

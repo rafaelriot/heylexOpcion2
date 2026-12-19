@@ -65,7 +65,9 @@ class FinanceModel extends BaseModel {
                 u.numero_u,
                 u.numerointerior_u,
                 u.id_eu,
-                u.qractivo_u
+                u.qractivo_u,
+                (SELECT COUNT(*) FROM appcuotas c2 WHERE c2.id_u = c.id_u AND c2.estado_cuo = 'vencida') AS resident_overdue_count,
+                (SELECT COALESCE(SUM(c2.monto_cuo), 0) FROM appcuotas c2 WHERE c2.id_u = c.id_u AND c2.estado_cuo = 'vencida') AS resident_overdue_amount
             FROM appcuotas c
             INNER JOIN usuarios u ON c.id_u = u.id_u
             WHERE c.id_se = :id_se
@@ -102,7 +104,9 @@ class FinanceModel extends BaseModel {
                 'dueDate' => $r['fechavencimiento_cuo'],
                 'status' => $r['estado_cuo'],
                 'createdAt' => $r['fechageneracion_cuo'],
-                'residentAccessStatus' => ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y') ? 'ACTIVO' : 'SUSPENDIDO'
+                'residentAccessStatus' => ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y') ? 'ACTIVO' : 'SUSPENDIDO',
+                'residentOverdueCount' => (int)($r['resident_overdue_count'] ?? 0),
+                'residentOverdueAmount' => (float)($r['resident_overdue_amount'] ?? 0)
             ];
         }, $rows);
     }

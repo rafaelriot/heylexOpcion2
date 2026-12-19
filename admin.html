@@ -858,6 +858,12 @@
               </div>
             </div>
 
+            <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-[11px] text-gray-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span><strong class="text-amber-700">Pendiente:</strong> en tiempo (no bloquea QR)</span>
+              <span class="text-gray-300">·</span>
+              <span><strong class="text-rose-700">Vencida (Mora):</strong> pasó fecha límite (bloquea QR hasta liquidar todas las cuotas vencidas)</span>
+            </div>
+
             <!-- Cuotas Table -->
             <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
               <table id="cuotas-table" class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[780px]">
@@ -867,8 +873,8 @@
                     <th class="py-3 px-3">Concepto & Tipo</th>
                     <th class="py-3 px-3 whitespace-nowrap">Monto</th>
                     <th class="py-3 px-3 whitespace-nowrap">Vencimiento</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Estado Cuota</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Estatus Caseta</th>
+                    <th class="py-3 px-3 whitespace-nowrap">Estado de esta Cuota</th>
+                    <th class="py-3 px-3 whitespace-nowrap">Acceso Actual del Residente</th>
                     <th class="py-3 px-3 text-right whitespace-nowrap">Acción</th>
                   </tr>
                 </thead>
@@ -1234,9 +1240,9 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261219a"></script>
-  <script src="api.js?v=20261219a"></script>
-  <script src="payment-modal.js?v=20261219a"></script>
-  <script src="admin.js?v=20261219a"></script>
+  <script src="ui-dialogs.js?v=20261219b"></script>
+  <script src="api.js?v=20261219b"></script>
+  <script src="payment-modal.js?v=20261219b"></script>
+  <script src="admin.js?v=20261219b"></script>
 </body>
 </html>

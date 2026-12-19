@@ -1557,10 +1557,26 @@
           statusLabel = 'Cancelada';
         }
 
-        const accessClass = (c.residentAccessStatus === 'SUSPENDIDO')
+        const isSuspended = (c.residentAccessStatus === 'SUSPENDIDO');
+        const ovCount = Number(c.residentOverdueCount || 0);
+        const ovAmt = Number(c.residentOverdueAmount || 0);
+        const accessClass = isSuspended
           ? 'bg-red-50 text-red-600 border border-red-200'
           : 'bg-emerald-50 text-emerald-600 border border-emerald-200';
-        const accessLabel = (c.residentAccessStatus === 'SUSPENDIDO') ? 'QR Bloqueado' : 'Acceso Autorizado';
+        const accessLabel = isSuspended ? 'QR Bloqueado' : 'Acceso Autorizado';
+
+        let accessReasonHtml = '';
+        if (isSuspended) {
+          if (ovCount > 0 && c.status !== 'vencida') {
+            const plural = ovCount === 1 ? 'otra cuota vencida' : 'otras cuotas vencidas';
+            const amtFmt = ovAmt.toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+            accessReasonHtml = `<button type="button" class="jump-resident-overdue-btn block mt-1 text-[10px] font-bold text-rose-700 hover:underline text-left" data-resident-name="${String(c.residentName || '').replace(/"/g, '&quot;')}">Ver ${ovCount} ${plural} ($${amtFmt}) →</button>`;
+          } else if (ovCount > 0 && c.status === 'vencida') {
+            accessReasonHtml = `<div class="mt-0.5 text-[10px] text-rose-600 font-medium">Bloqueado por mora (${ovCount} vencida${ovCount > 1 ? 's' : ''})</div>`;
+          } else {
+            accessReasonHtml = `<div class="mt-0.5 text-[10px] text-amber-700 font-medium">Suspendido manualmente</div>`;
+          }
+        }
 
         const actionHtml = (c.status === 'pagada')
           ? `<button class="view-receipt-by-cuota-btn px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold flex items-center gap-1 transition-all ml-auto" data-cuota-id="${c.id}">
@@ -1602,6 +1618,7 @@
           </td>
           <td class="py-3 px-3 whitespace-nowrap">
             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${accessClass} whitespace-nowrap">${accessLabel}</span>
+            ${accessReasonHtml}
           </td>
           <td class="py-3 px-3 text-right whitespace-nowrap">
             ${actionHtml}
@@ -1612,6 +1629,21 @@
       hydrateMobileTableLabels(tbody);
 
       // Bind direct payment buttons
+      tbody.querySelectorAll('.jump-resident-overdue-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rName = btn.getAttribute('data-resident-name') || '';
+          const searchInput = document.getElementById('cuotas-search-input');
+          if (searchInput) searchInput.value = rName;
+          const overdueFilterBtn = document.querySelector('.cuotas-filter-btn[data-filter="vencida"]');
+          if (overdueFilterBtn) {
+            overdueFilterBtn.click();
+          } else {
+            cuotasFilter = 'vencida';
+            loadFinanceCuotas();
+          }
+        });
+      });
+
       tbody.querySelectorAll('.register-payment-direct-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const cuotaId = btn.getAttribute('data-cuota-id');
