@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 require_once __DIR__ . '/LicenseModel.php';
 require_once __DIR__ . '/FinanceModel.php';
 require_once __DIR__ . '/VehicleModel.php';
@@ -480,6 +481,35 @@ class GuardModel extends BaseModel {
         if ($visitId > 0 && $result === 'permitido') {
             $stmtUpd = $this->pdo->prepare("UPDATE appvisitasprogramadas SET estado_vp = 'usado' WHERE id_vp = ? AND tipovisita_vp = 'unica'");
             $stmtUpd->execute([$visitId]);
+        }
+
+        // Notificar automáticamente al residente anfitrión cuando su visitante o paquetería ingresa/sale por Caseta
+        if ($type === 'visita' && $result === 'permitido') {
+            $notifyResidentId = $residentId;
+            $visitorLabel = trim((string)($data['visitorName'] ?? ''));
+            if ($visitId > 0 && ($notifyResidentId <= 0 || $visitorLabel === '')) {
+                $stmtV = $this->pdo->prepare("SELECT id_u, nombre_vp FROM appvisitasprogramadas WHERE id_vp = ? LIMIT 1");
+                $stmtV->execute([$visitId]);
+                $vRow = $stmtV->fetch();
+                if ($vRow) {
+                    if ($notifyResidentId <= 0) {
+                        $notifyResidentId = (int)($vRow['id_u'] ?? 0);
+                    }
+                    if ($visitorLabel === '') {
+                        $visitorLabel = trim((string)($vRow['nombre_vp'] ?? ''));
+                    }
+                }
+            }
+            if ($notifyResidentId > 0) {
+                NotificationService::notifyVisitorArrival(
+                    $this->pdo,
+                    $id_se,
+                    $notifyResidentId,
+                    $visitorLabel !== '' ? $visitorLabel : 'Visitante / Paquetería',
+                    $movement,
+                    $reason
+                );
+            }
         }
 
         return [

@@ -2814,6 +2814,68 @@ const HeylexAPI = (function () {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la incidencia.');
       return data.incident;
+    },
+
+    async getFinanceHistory(communityId = null, months = 6) {
+      const qs = new URLSearchParams({ action: 'finance_history', months: String(months || 6) });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cargar la gráfica financiera.');
+      return data;
+    },
+
+    async getMonthlyCuotaConfig(communityId = null) {
+      const qs = new URLSearchParams({ action: 'generate_monthly_cuotas' });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cargar la configuración mensual.');
+      return data;
+    },
+
+    async generateMonthlyCuotas(payload) {
+      const body = { ...payload };
+      if (body.communityId) body.communityId = resolveServiceId(body.communityId);
+      const resp = await apiFetch('backend/api.php?action=generate_monthly_cuotas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron emitir las mensualidades.');
+      return data;
+    },
+
+    async getNotifications(communityId = null, limit = 30) {
+      const qs = new URLSearchParams({ action: 'notifications', limit: String(limit || 30) });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las notificaciones.');
+      return data;
+    },
+
+    async markNotificationsRead({ id = null, markAllRead = false } = {}) {
+      const resp = await apiFetch('backend/api.php?action=notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(markAllRead ? { markAllRead: true } : { id })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar notificaciones.');
+      return data;
+    },
+
+    async testSmtp(toEmail = '') {
+      const resp = await apiFetch('backend/api.php?action=test_smtp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ toEmail })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo probar el servidor SMTP.');
+      return data;
     }
   };
 })();

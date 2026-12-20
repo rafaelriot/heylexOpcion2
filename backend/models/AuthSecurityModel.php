@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 require_once __DIR__ . '/../config/env.php';
 
 class AuthSecurityModel extends BaseModel {
@@ -188,7 +189,13 @@ class AuthSecurityModel extends BaseModel {
             VALUES (?, ?, ?, ?, 'n', ?, NOW())
         ")->execute([(int)$user['id_u'], $email, $hash, $expiresAt, self::getClientIp()]);
 
-        $sent = $this->dispatchResetEmail($email, (string)$user['nombre_u'], $plainCode);
+        $sent = NotificationService::notifyPasswordReset(
+            $this->pdo,
+            (int)$user['id_u'],
+            $email,
+            (string)$user['nombre_u'],
+            $plainCode
+        );
 
         $pubUrl = strtolower((string)heylex_env('APP_PUBLIC_URL', ''));
         $isLocalDev = str_contains($pubUrl, 'localhost') || str_contains($pubUrl, '127.0.0.1')

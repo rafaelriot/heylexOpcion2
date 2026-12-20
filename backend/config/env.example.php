@@ -25,5 +25,19 @@ return [
     'STRIPE_SECRET_KEY'      => 'sk_test_reemplaza_con_tu_llave_secreta',
     'STRIPE_WEBHOOK_SECRET'  => 'whsec_reemplaza_con_tu_secreto_webhook',
     'APP_PUBLIC_URL'         => 'http://localhost/heylexOpcion2',
+
+    // Notificaciones SMTP (Opcional — si SMTP_HOST queda vacío, solo registra alertas in-app sin fallar)
+    // Ejemplo Hostinger: smtp.hostinger.com | puerto 465 (ssl) o 587 (tls)
+    'SMTP_HOST'        => '',
+    'SMTP_PORT'        => '587',
+    'SMTP_SECURE'      => 'tls', // 'tls' (STARTTLS 587), 'ssl' (SMTPS 465), o 'none'
+    'SMTP_USER'        => '',
+    'SMTP_PASS'        => '',
+    'SMTP_FROM_EMAIL'  => 'no-reply@heylex.mx',
+    'SMTP_FROM_NAME'   => 'HEYLEX Residencial',
+    'SMTP_ADMIN_EMAIL' => '', // Correo para recibir alertas de nuevos Leads B2B
+
+    // Secreto para ejecutar cron_monthly_cuotas.php por HTTP (opcional; por CLI no es necesario)
+    'CRON_SECRET'      => 'cambia-esto-por-un-token-cron-seguro',
 ];
 

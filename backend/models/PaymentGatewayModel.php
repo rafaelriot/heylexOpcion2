@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 require_once __DIR__ . '/../utils/PaymentGatewayService.php';
 
 class PaymentGatewayModel extends BaseModel {
@@ -539,6 +540,14 @@ class PaymentGatewayModel extends BaseModel {
 
                     $result['folio'] = $folio;
                     $result['residentReactivated'] = ($overdue === 0);
+                    $result['_notifyCuota'] = [
+                        'idSe'       => (int)$cuota['id_se'],
+                        'residentId' => $ownerId,
+                        'folio'      => $folio,
+                        'concept'    => (string)$cuota['concepto_cuo'],
+                        'amount'     => (float)$intent['monto_intent'],
+                        'method'     => 'tarjeta (' . strtoupper((string)$intent['proveedor_intent']) . ')',
+                    ];
                 }
             } elseif ($intent['tipo_intent'] === 'licencia') {
                 $commId = (int)$intent['id_se'];
@@ -584,6 +593,19 @@ class PaymentGatewayModel extends BaseModel {
             }
 
             $this->pdo->commit();
+            if (!empty($result['_notifyCuota'])) {
+                $nc = $result['_notifyCuota'];
+                unset($result['_notifyCuota']);
+                NotificationService::notifyPaymentReceipt(
+                    $this->pdo,
+                    (int)$nc['idSe'],
+                    (int)$nc['residentId'],
+                    (string)$nc['folio'],
+                    (string)$nc['concept'],
+                    (float)$nc['amount'],
+                    (string)$nc['method']
+                );
+            }
             return $result;
         } catch (Throwable $e) {
             if ($this->pdo->inTransaction()) {

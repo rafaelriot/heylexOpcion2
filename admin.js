@@ -551,6 +551,35 @@
     document.getElementById('incidents-type-filter')?.addEventListener('change', () => loadIncidentsTable());
     document.getElementById('incidents-status-filter')?.addEventListener('change', () => loadIncidentsTable());
 
+    // Paquete C: Emitir Mensualidad + Campana de Notificaciones y Prueba SMTP
+    document.getElementById('btn-monthly-cuotas-modal')?.addEventListener('click', () => openMonthlyCuotasModal());
+    const adminNotifBtn = document.getElementById('admin-notif-btn');
+    const adminNotifDrop = document.getElementById('admin-notif-dropdown');
+    if (adminNotifBtn && adminNotifDrop) {
+      adminNotifBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const opening = adminNotifDrop.classList.contains('hidden');
+        adminNotifDrop.classList.toggle('hidden', !opening);
+        if (opening) loadAdminNotifications();
+      });
+      document.addEventListener('click', (e) => {
+        const wrap = document.getElementById('admin-notif-wrap');
+        if (wrap && !wrap.contains(e.target)) {
+          adminNotifDrop.classList.add('hidden');
+        }
+      });
+    }
+    document.getElementById('admin-notif-mark-all-btn')?.addEventListener('click', async () => {
+      try {
+        await window.HeylexAPI.markNotificationsRead({ markAllRead: true });
+        await loadAdminNotifications();
+        showToast('Notificaciones marcadas como leídas');
+      } catch (err) {
+        showToast(err.message || 'Error al actualizar notificaciones');
+      }
+    });
+    document.getElementById('admin-notif-test-smtp-btn')?.addEventListener('click', () => handleAdminTestSmtp());
+
     // Finanzas: Filtros de cuotas (Todas, Pendientes, Vencidas, Pagadas)
     document.querySelectorAll('.cuotas-filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -965,7 +994,9 @@
       'admin-logout-btn',
       'activate-license-submit-btn',
       'btn-pay-license-banner',
-      'admin-sidebar-toggle'
+      'admin-sidebar-toggle',
+      'admin-notif-btn',
+      'admin-notif-mark-all-btn'
     ]);
     const buttons = dash.querySelectorAll('button');
     buttons.forEach(btn => {
@@ -1100,7 +1131,7 @@
       renderCommunityPlanBanner();
     } catch (e) {}
 
-    const tasks = [loadMetrics(), loadResidentsTable()];
+    const tasks = [loadMetrics(), loadResidentsTable(), loadAdminNotifications()];
     if (currentTab === 'users') {
       tasks.push(loadUsersTable());
     } else if (currentTab === 'communities') {
@@ -1586,13 +1617,279 @@
   // PANE 5: MÓDULO CONTABLE Y FINANZAS (appcuotas / apppagos)
   // ==============================================================
   async function loadFinanceModule() {
-    await updateFinanceKPIs();
+    await Promise.all([updateFinanceKPIs(), loadFinanceChart()]);
     if (financeView === 'cuotas') {
       await loadCuotasTable();
     } else if (financeView === 'proofs') {
       await loadProofsTable();
     } else {
       await loadPagosTable();
+    }
+  }
+
+  async function loadFinanceChart() {
+    const container = document.getElementById('finance-chart-container');
+    const pill = document.getElementById('finance-chart-summary-pill');
+    if (!container) return;
+
+    try {
+      const data = await window.HeylexAPI.getFinanceHistory(currentCommunityId, 6);
+      const series = Array.isArray(data.series) ? data.series : [];
+      const summary = data.summary || {};
+
+      if (pill) {
+        pill.textContent = `Efectividad 6m: ${summary.avgRate ?? 0}% · Recaudado: $${Number(summary.totalCollected || 0).toLocaleString('es-MX', { minimumFractionDigits: 0 })}`;
+      }
+
+      if (!series.length) {
+        container.innerHTML = '<div class="text-center py-6 text-xs text-gray-400">Sin datos históricos todavía.</div>';
+        return;
+      }
+
+      const maxVal = Math.max(
+        1000,
+        ...series.flatMap(s => [Number(s.collected || 0), Number(s.overdue || 0), Number(s.pending || 0)])
+      );
+      const niceMax = Math.ceil(maxVal / 1000) * 1000;
+
+      const svgW = 760;
+      const svgH = 225;
+      const padL = 62;
+      const padR = 18;
+      const padT = 18;
+      const padB = 38;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+      const groupW = plotW / series.length;
+      const barW = Math.min(22, Math.max(10, Math.floor((groupW - 26) / 3)));
+      const gap = 4;
+
+      const fmtShort = (v) => v >= 1000 ? `$${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `$${Math.round(v)}`;
+      const yFor = (val) => padT + plotH - (Math.max(0, val) / niceMax) * plotH;
+
+      let gridHtml = '';
+      for (let step = 0; step <= 4; step++) {
+        const val = (niceMax / 4) * step;
+        const y = yFor(val);
+        gridHtml += `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgW - padR}" y2="${y.toFixed(1)}" stroke="#e5e7eb" stroke-dasharray="${step === 0 ? '' : '3 3'}" />
+          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#6b7280" font-size="10" font-weight="600">${fmtShort(val)}</text>
+        `;
+      }
+
+      let barsHtml = '';
+      series.forEach((item, idx) => {
+        const cx = padL + idx * groupW + groupW / 2;
+        const totalBarsW = barW * 3 + gap * 2;
+        const x0 = cx - totalBarsW / 2;
+
+        const vals = [
+          { v: Number(item.collected || 0), color: '#10b981', name: 'Recaudado' },
+          { v: Number(item.overdue || 0),   color: '#f43f5e', name: 'Cartera Vencida' },
+          { v: Number(item.pending || 0),   color: '#fbbf24', name: 'Pendiente' }
+        ];
+
+        vals.forEach((b, bi) => {
+          const x = x0 + bi * (barW + gap);
+          const h = Math.max(b.v > 0 ? 3 : 0, (b.v / niceMax) * plotH);
+          const y = padT + plotH - h;
+          const money = `$${b.v.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
+          barsHtml += `
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="4" fill="${b.color}">
+              <title>${item.label} · ${b.name}: ${money}</title>
+            </rect>
+          `;
+        });
+
+        barsHtml += `
+          <text x="${cx.toFixed(1)}" y="${svgH - 18}" text-anchor="middle" fill="#1e293b" font-size="11" font-weight="700">${item.label}</text>
+          <text x="${cx.toFixed(1)}" y="${svgH - 5}" text-anchor="middle" fill="#64748b" font-size="9.5" font-weight="600">${item.collectionRate ?? 0}% cobro</text>
+        `;
+      });
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full min-w-[540px] h-auto select-none" role="img" aria-label="Gráfica mensual comparativa de recaudación vs cartera vencida">
+          ${gridHtml}
+          ${barsHtml}
+        </svg>
+      `;
+    } catch (err) {
+      container.innerHTML = `<div class="text-center py-6 text-xs text-rose-500">${err.message || 'No se pudo renderizar la gráfica.'}</div>`;
+    }
+  }
+
+  async function openMonthlyCuotasModal() {
+    try {
+      const cfgResp = await window.HeylexAPI.getMonthlyCuotaConfig(currentCommunityId);
+      const cfg = cfgResp.config || {};
+      const defPeriod = cfgResp.defaultPeriod || new Date().toISOString().slice(0, 7);
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+      const html = `
+        <div class="space-y-4 text-left">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+            <strong>Emisión Inteligente Sin Duplicados:</strong> genera automáticamente la mensualidad ordinaria del periodo seleccionado para todos los residentes activos que aún no la tengan.
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Periodo (Mes / Año) *</label>
+              <input type="month" id="mc-period" value="${esc(defPeriod)}" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Monto Mensual (MXN) *</label>
+              <input type="number" id="mc-amount" min="1" step="0.01" value="${esc(cfg.defaultAmount || 1850)}" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-bold text-primary bg-white box-border">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Concepto Base *</label>
+              <input type="text" id="mc-concept" value="${esc(cfg.conceptBase || 'Mantenimiento Mensual')}" placeholder="Ej. Mantenimiento Mensual" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Día Límite (1-28)</label>
+              <input type="number" id="mc-dueday" min="1" max="28" value="${esc(cfg.dueDay || 10)}" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs bg-white box-border">
+            </div>
+          </div>
+          <div class="space-y-2 p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="mc-save-cfg" checked class="w-4 h-4 rounded border-gray-300">
+              <span class="font-semibold text-gray-700">Guardar estos valores como predeterminados del fraccionamiento</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="mc-auto-cron" ${cfg.autoGenerate ? 'checked' : ''} class="w-4 h-4 rounded border-gray-300">
+              <span class="text-gray-700">Habilitar emisión automática mensual vía <strong>Cron de Hostinger</strong> (<code class="text-[10px]">cron_monthly_cuotas.php</code>)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="mc-notify-email" ${cfg.notifyEmail !== false ? 'checked' : ''} class="w-4 h-4 rounded border-gray-300">
+              <span class="text-gray-700">Notificar a cada residente en su portal y por correo SMTP (si está activo)</span>
+            </label>
+          </div>
+        </div>
+      `;
+
+      const ok = await window.HeylexUI.modal({
+        title: 'Emitir Mensualidades del Periodo',
+        content: html,
+        confirmText: 'Emitir Mensualidad Ahora',
+        cancelText: 'Cancelar',
+        maxWidth: 'max-w-lg'
+      });
+      if (!ok) return;
+
+      const payload = {
+        communityId: currentCommunityId,
+        period: (document.getElementById('mc-period')?.value || defPeriod).trim(),
+        conceptBase: (document.getElementById('mc-concept')?.value || '').trim(),
+        amount: Number(document.getElementById('mc-amount')?.value || 0),
+        dueDay: Number(document.getElementById('mc-dueday')?.value || 10),
+        saveConfig: Boolean(document.getElementById('mc-save-cfg')?.checked),
+        autoGenerate: Boolean(document.getElementById('mc-auto-cron')?.checked),
+        notifyEmail: Boolean(document.getElementById('mc-notify-email')?.checked)
+      };
+
+      const res = await window.HeylexAPI.generateMonthlyCuotas(payload);
+      window.HeylexUI.alert({
+        title: res.createdCount > 0 ? 'Mensualidad Emitida' : 'Sin Cuotas Nuevas',
+        message: `${res.message || ''}\n• Concepto: ${res.concept}\n• Vencimiento: ${res.dueDate}\n• Creadas: ${res.createdCount} | Omitidas (ya existían): ${res.skippedCount}`,
+        type: res.createdCount > 0 ? 'success' : 'info'
+      });
+      await loadDashboardData();
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error al emitir mensualidad', message: err.message, type: 'error' });
+    }
+  }
+
+  async function loadAdminNotifications() {
+    const badge = document.getElementById('admin-notif-badge');
+    const listEl = document.getElementById('admin-notif-list');
+    const smtpPill = document.getElementById('admin-smtp-pill');
+    if (!badge && !listEl) return;
+
+    try {
+      const data = await window.HeylexAPI.getNotifications(currentCommunityId, 25);
+      const unread = Number(data.unreadCount || 0);
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread <= 0);
+      }
+      if (smtpPill) {
+        if (data.smtpConfigured) {
+          smtpPill.textContent = 'SMTP Activo';
+          smtpPill.className = 'px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-emerald-100 text-emerald-700 whitespace-nowrap shrink-0';
+        } else {
+          smtpPill.textContent = 'In-App';
+          smtpPill.className = 'px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gray-200 text-gray-600 whitespace-nowrap shrink-0';
+        }
+      }
+      if (!listEl) return;
+
+      const items = data.notifications || [];
+      if (!items.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-gray-400 text-xs">Sin notificaciones recientes.</div>';
+        return;
+      }
+
+      const iconMap = {
+        pago: 'payments',
+        visita: 'directions_car',
+        lead: 'request_quote',
+        cuota: 'receipt_long',
+        seguridad: 'shield',
+        sistema: 'notifications'
+      };
+      listEl.innerHTML = items.map(n => `
+        <div class="p-3 ${n.read ? 'bg-white' : 'bg-blue-50/50'} hover:bg-gray-50 transition-colors">
+          <div class="flex items-start gap-2.5">
+            <span class="material-symbols-outlined text-base ${n.read ? 'text-gray-400' : 'text-primary'} shrink-0 mt-0.5">${iconMap[n.type] || 'notifications'}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-primary text-xs truncate">${n.title}</span>
+                ${!n.read ? '<span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>' : ''}
+              </div>
+              <p class="text-[11px] text-gray-600 mt-0.5 leading-snug">${n.message}</p>
+              <div class="flex items-center justify-between text-[10px] text-gray-400 mt-1">
+                <span>${n.createdAt || ''}</span>
+                <span class="uppercase font-bold">${n.deliveryStatus === 'enviado' ? 'Email enviado' : 'In-app'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      // Silencioso en polling/carga inicial
+    }
+  }
+
+  async function handleAdminTestSmtp() {
+    const session = window.HeylexAPI.getCurrentSession();
+    const defaultEmail = session?.user?.email || '';
+    const html = `
+      <div class="space-y-3 text-left text-xs">
+        <p class="text-gray-600">Envía un correo de prueba para verificar que <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code> y <code>SMTP_PASS</code> en <code>heylex.env.php</code> estén activos.</p>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Correo destino</label>
+          <input type="email" id="smtp-test-email" value="${defaultEmail}" class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs">
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({
+      title: 'Diagnóstico de Notificaciones SMTP',
+      content: html,
+      confirmText: 'Enviar Correo de Prueba',
+      cancelText: 'Cerrar',
+      maxWidth: 'max-w-md'
+    });
+    if (!ok) return;
+    try {
+      const toEmail = (document.getElementById('smtp-test-email')?.value || defaultEmail).trim();
+      const res = await window.HeylexAPI.testSmtp(toEmail);
+      window.HeylexUI.alert({
+        title: res.sent ? 'Correo SMTP Enviado' : 'Estado SMTP',
+        message: res.message,
+        type: res.sent ? 'success' : 'info'
+      });
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error SMTP', message: err.message, type: 'error' });
     }
   }
 

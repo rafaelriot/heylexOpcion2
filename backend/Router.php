@@ -24,6 +24,7 @@ require_once __DIR__ . '/controllers/AuditController.php';
 require_once __DIR__ . '/controllers/ReservationController.php';
 require_once __DIR__ . '/controllers/VehicleController.php';
 require_once __DIR__ . '/controllers/IncidentController.php';
+require_once __DIR__ . '/controllers/NotificationController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -74,7 +75,11 @@ class Router {
             'review_payment_proof'   => [FinanceController::class, 'reviewPaymentProof', $admin],
             'payment_proof_file'     => [FinanceController::class, 'paymentProofFile', [...$admin, $resident]],
             'finance_metrics'        => [FinanceController::class, 'metrics', $admin],
+            'finance_history'        => [FinanceController::class, 'history', $admin],
+            'generate_monthly_cuotas'=> [FinanceController::class, 'generateMonthlyCuotas', $admin],
             'audit_logs'             => [AuditController::class, 'list', $admin],
+            'notifications'          => [NotificationController::class, 'notifications', self::ANY],
+            'test_smtp'              => [NotificationController::class, 'testSmtp', $admin],
 
             'community_info'         => [CommunityController::class, 'info', self::ANY],
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],
@@ -136,6 +141,7 @@ class Router {
                     'activate_license',
                     'change_password',
                     'my_profile',
+                    'notifications',
                     'create_payment_intent',
                     'create_checkout',
                     'checkout_status',

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/LeadModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 
 class LeadController extends BaseController {
     private LeadModel $leadModel;
@@ -26,6 +27,10 @@ class LeadController extends BaseController {
                 $lead = $this->leadModel->createLead($input);
             } catch (InvalidArgumentException $e) {
                 Response::error($e->getMessage(), 400);
+            }
+            $pdo = Database::getConnection();
+            if ($pdo) {
+                NotificationService::notifyNewB2BLead($pdo, $lead);
             }
             Response::success(['lead' => $lead, 'folio' => $lead['folio']], 'Solicitud de cotización registrada exitosamente.');
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FinanceModel.php';
 require_once __DIR__ . '/../models/AuditModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 
 class FinanceController extends BaseController {
     private FinanceModel $financeModel;
@@ -195,6 +196,10 @@ class FinanceController extends BaseController {
         try {
             $result = $this->financeModel->registerPayment($id_cuo, $monto, $metodo, $referencia, $notas, $id_ua);
             AuditModel::record((int)$cuota['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'register_payment', (string)$id_cuo, "Cobro manual registrado (\${$monto} MXN, {$metodo}) · Folio {$result['folio']}");
+            $pdo = Database::getConnection();
+            if ($pdo) {
+                NotificationService::notifyPaymentReceipt($pdo, (int)$cuota['id_se'], (int)$cuota['id_u'], (string)$result['folio'], (string)$cuota['concepto_cuo'], $monto, $metodo);
+            }
             Response::success($result, 'Pago registrado correctamente.');
         } catch (InvalidArgumentException $e) {
             Response::error($e->getMessage(), 404);
@@ -315,6 +320,21 @@ class FinanceController extends BaseController {
             (string)$res['paymentId'],
             "Comprobante SPEI subido para cuota #{$cuotaId} (Ref: {$res['reference']})"
         );
+        $pdo = Database::getConnection();
+        if ($pdo) {
+            NotificationModel::record(
+                $pdo,
+                (int)$cuota['id_se'],
+                0,
+                'pago',
+                'Nuevo comprobante SPEI por validar',
+                "Se recibió un comprobante SPEI para \"{$cuota['concepto_cuo']}\" (Ref: {$res['reference']}).",
+                null,
+                'app',
+                'omitido',
+                ['paymentId' => $res['paymentId'], 'cuotaId' => $cuotaId]
+            );
+        }
 
         Response::success($res, 'Comprobante SPEI enviado correctamente. La administración lo revisará para aprobar tu pago.');
     }
@@ -359,6 +379,34 @@ class FinanceController extends BaseController {
             ? "Comprobante SPEI #{$paymentId} aprobado · Folio oficial {$res['folio']}"
             : "Comprobante SPEI #{$paymentId} rechazado ({$res['reason']})";
         AuditModel::record((int)$pago['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'review_spei_' . $decision, (string)$paymentId, $summary);
+
+        $pdo = Database::getConnection();
+        if ($pdo) {
+            if ($decision === 'approve') {
+                NotificationService::notifyPaymentReceipt(
+                    $pdo,
+                    (int)$pago['id_se'],
+                    (int)$pago['id_u'],
+                    (string)$res['folio'],
+                    (string)($pago['concepto_cuo'] ?? 'Cuota Condominal'),
+                    (float)($pago['monto_pag'] ?? $pago['monto_cuo'] ?? 0),
+                    'transferencia SPEI'
+                );
+            } else {
+                NotificationModel::record(
+                    $pdo,
+                    (int)$pago['id_se'],
+                    (int)$pago['id_u'],
+                    'pago',
+                    'Comprobante SPEI rechazado',
+                    "Tu comprobante para \"" . ($pago['concepto_cuo'] ?? 'Cuota') . "\" fue rechazado: {$res['reason']}. Puedes subir un nuevo comprobante desde tu estado de cuenta.",
+                    null,
+                    'app',
+                    'omitido',
+                    ['paymentId' => $paymentId, 'cuotaId' => (int)$pago['id_cuo']]
+                );
+            }
+        }
 
         $msg = $decision === 'approve'
             ? 'Comprobante SPEI aprobado, recibo emitido y acceso actualizado.'
@@ -415,5 +463,100 @@ class FinanceController extends BaseController {
         $id_se = $this->resolveCommunityId($this->requestedCommunityId());
         $metrics = $this->financeModel->getMetrics($id_se);
         Response::success($metrics);
+    }
+
+    /**
+     * Endpoint GET ?action=finance_history&months=6:
+     * Serie comparativa mensual (Recaudado vs Cartera Vencida vs Pendiente) + config recurrente.
+     */
+    public function history(): void {
+        $this->requireMethod('GET');
+        if (!$this->isAdmin()) {
+            Response::error('Solo administradores pueden consultar el historial financiero.', 403);
+        }
+        $id_se = $this->resolveCommunityId($this->requestedCommunityId());
+        $months = $this->getQueryInt('months', 6);
+        $data = $this->financeModel->getFinanceHistory($id_se, $months);
+        Response::success($data);
+    }
+
+    /**
+     * Endpoint GET/POST ?action=generate_monthly_cuotas:
+     * - GET: devuelve configuración recurrente actual del fraccionamiento y periodo sugerido (YYYY-MM).
+     * - POST: guarda configuración (si se solicita) y emite idempotentemente las mensualidades del periodo.
+     */
+    public function generateMonthlyCuotas(): void {
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if (!$this->isAdmin()) {
+            Response::error('Solo administradores pueden emitir cuotas mensuales.', 403);
+        }
+
+        if ($method === 'GET') {
+            $id_se = $this->resolveCommunityId($this->requestedCommunityId());
+            $cfg = $this->financeModel->getMonthlyConfig($id_se);
+            Response::success([
+                'config'        => $cfg,
+                'defaultPeriod' => date('Y-m'),
+            ]);
+        }
+
+        if ($method !== 'POST') {
+            Response::error('Method Not Allowed', 405);
+        }
+
+        $input = $this->getJsonInput();
+        $id_se = $this->resolveCommunityId(isset($input['communityId']) ? (int)$input['communityId'] : null);
+        $period = trim((string)($input['period'] ?? date('Y-m')));
+        $conceptBase = isset($input['conceptBase']) ? trim((string)$input['conceptBase']) : null;
+        $amount = isset($input['amount']) && is_numeric($input['amount']) ? (float)$input['amount'] : null;
+        $dueDay = isset($input['dueDay']) && is_numeric($input['dueDay']) ? (int)$input['dueDay'] : null;
+        $autoGenerate = isset($input['autoGenerate']) ? (bool)$input['autoGenerate'] : null;
+        $notifyEmail = isset($input['notifyEmail']) ? (bool)$input['notifyEmail'] : null;
+        $saveOnly = !empty($input['saveConfigOnly']);
+
+        try {
+            $curCfg = $this->financeModel->getMonthlyConfig($id_se);
+            if (!empty($input['saveConfig']) || $saveOnly) {
+                $curCfg = $this->financeModel->saveMonthlyConfig(
+                    $id_se,
+                    $conceptBase !== null && $conceptBase !== '' ? $conceptBase : $curCfg['conceptBase'],
+                    $amount !== null && $amount > 0 ? $amount : (float)$curCfg['defaultAmount'],
+                    $dueDay !== null ? $dueDay : (int)$curCfg['dueDay'],
+                    $autoGenerate !== null ? $autoGenerate : (bool)$curCfg['autoGenerate'],
+                    $notifyEmail !== null ? $notifyEmail : (bool)$curCfg['notifyEmail']
+                );
+                if ($saveOnly) {
+                    AuditModel::record($id_se, $this->authUserId(), $this->authRole(), 'finanzas', 'save_monthly_config', (string)$id_se, "Configuración mensual guardada (\${$curCfg['defaultAmount']} MXN, día {$curCfg['dueDay']})");
+                    Response::success(['config' => $curCfg], 'Configuración de mensualidades guardada.');
+                }
+            }
+
+            $res = $this->financeModel->generateMonthlyCuotas(
+                $id_se,
+                $period,
+                $amount,
+                $dueDay,
+                $conceptBase,
+                $notifyEmail
+            );
+            $res['config'] = $curCfg;
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        }
+
+        AuditModel::record(
+            $id_se,
+            $this->authUserId(),
+            $this->authRole(),
+            'finanzas',
+            'generate_monthly_cuotas',
+            $period,
+            "Emisión mensual {$period} ({$res['concept']}): {$res['createdCount']} creadas, {$res['skippedCount']} omitidas"
+        );
+
+        $msg = $res['createdCount'] > 0
+            ? "Mensualidad {$period} emitida: {$res['createdCount']} cuota(s) generada(s), {$res['skippedCount']} omitida(s) por duplicidad."
+            : "No se generaron cuotas nuevas: los {$res['skippedCount']} residente(s) activos ya contaban con mensualidad para {$period}.";
+        Response::success($res, $msg);
     }
 }

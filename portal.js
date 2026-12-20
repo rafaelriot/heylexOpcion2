@@ -477,6 +477,10 @@
             </div>
 
             <div class="flex items-center gap-2 ml-auto shrink-0">
+              <button id="portal-notif-btn" title="Notificaciones y avisos de Caseta / Pagos" class="relative h-11 w-11 sm:h-9 sm:w-9 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-all">
+                <span class="material-symbols-outlined text-lg sm:text-base">notifications</span>
+                <span id="portal-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-secondary-fixed text-primary text-[10px] font-black flex items-center justify-center shadow">0</span>
+              </button>
               <button id="portal-sos-btn" title="Enviar Alerta de Emergencia SOS a Caseta" class="h-11 px-2.5 sm:h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase flex items-center gap-1 shadow-md transition-all">
                 <span class="material-symbols-outlined text-base">emergency_share</span>
                 <span>SOS</span>
@@ -497,6 +501,23 @@
           <!-- License Alert Banner (Dynamic) -->
           <div id="license-status-banner" class="p-3 text-xs font-semibold flex items-center justify-between border-b">
             <!-- Will be filled dynamically -->
+          </div>
+
+          <!-- Inline Notifications Drawer (toggled by #portal-notif-btn) -->
+          <div id="portal-notif-tray" class="hidden bg-surface-container-low border-b border-outline-variant/30 px-4 py-3 space-y-2 max-h-60 overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-primary flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-sm text-secondary">notifications_active</span>
+                <span>Mis Notificaciones</span>
+              </span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="portal-notif-mark-all" class="text-[11px] font-bold text-primary hover:underline">Marcar todo leído</button>
+                <button type="button" id="portal-notif-close" class="text-on-surface-variant hover:text-primary"><span class="material-symbols-outlined text-base">close</span></button>
+              </div>
+            </div>
+            <div id="portal-notif-list" class="space-y-1.5 text-xs">
+              <div class="text-on-surface-variant text-[11px]">Cargando notificaciones...</div>
+            </div>
           </div>
 
           <!-- Navigation Tabs -->
@@ -971,6 +992,22 @@
       loadPortalCommunityExtras();
     });
     document.getElementById('portal-sos-btn')?.addEventListener('click', handlePortalSosAlert);
+    document.getElementById('portal-notif-btn')?.addEventListener('click', () => {
+      const tray = document.getElementById('portal-notif-tray');
+      if (!tray) return;
+      const opening = tray.classList.contains('hidden');
+      tray.classList.toggle('hidden', !opening);
+      if (opening) loadPortalNotifications();
+    });
+    document.getElementById('portal-notif-close')?.addEventListener('click', () => {
+      document.getElementById('portal-notif-tray')?.classList.add('hidden');
+    });
+    document.getElementById('portal-notif-mark-all')?.addEventListener('click', async () => {
+      try {
+        await window.HeylexAPI.markNotificationsRead({ markAllRead: true });
+        await loadPortalNotifications();
+      } catch (e) {}
+    });
     document.getElementById('portal-add-vehicle-btn')?.addEventListener('click', openAddVehicleModal);
     document.getElementById('portal-new-incident-btn')?.addEventListener('click', openCreateIncidentModal);
     document.getElementById('portal-account-btn')?.addEventListener('click', () => {
@@ -1128,6 +1165,7 @@
     const finCard = document.getElementById('det-finance-card');
     const vehCard = document.getElementById('det-vehicles-card');
     const sosBtn = document.getElementById('portal-sos-btn');
+    const notifBtn = document.getElementById('portal-notif-btn');
     const helpCard = document.getElementById('det-resident-help-card');
     if (propGrid) propGrid.classList.toggle('hidden', isGeneralAdmin);
     if (genAdminCard) genAdminCard.classList.toggle('hidden', !isGeneralAdmin);
@@ -1135,6 +1173,7 @@
     if (finCard) finCard.classList.toggle('hidden', isGeneralAdmin);
     if (vehCard) vehCard.classList.toggle('hidden', isGeneralAdmin);
     if (sosBtn) sosBtn.classList.toggle('hidden', isGeneralAdmin);
+    if (notifBtn) notifBtn.classList.toggle('hidden', isGeneralAdmin);
     if (helpCard) helpCard.classList.toggle('hidden', isGeneralAdmin);
 
     if (!isGeneralAdmin && membership) {
@@ -1154,6 +1193,7 @@
       refreshInvitationsList(membership);
       loadResidentFinanceDetails(user);
       loadResidentVehicles();
+      loadPortalNotifications();
       switchTab('access');
     } else {
       if (qrCountdownInterval) clearInterval(qrCountdownInterval);
@@ -2946,6 +2986,37 @@
         window.HeylexUI.alert({ title: 'Verificación de Pago', message: err.message, type: 'warning' });
       }
     }
+  }
+
+  async function loadPortalNotifications() {
+    const badge = document.getElementById('portal-notif-badge');
+    const list = document.getElementById('portal-notif-list');
+    if (!badge && !list) return;
+    try {
+      const data = await window.HeylexAPI.getNotifications(null, 20);
+      const unread = Number(data.unreadCount || 0);
+      if (badge) {
+        badge.textContent = unread > 99 ? '99+' : String(unread);
+        badge.classList.toggle('hidden', unread <= 0);
+      }
+      if (!list) return;
+      const items = data.notifications || [];
+      if (!items.length) {
+        list.innerHTML = '<div class="p-3 rounded-lg bg-white border border-outline-variant/20 text-on-surface-variant text-[11px] text-center">No tienes notificaciones nuevas.</div>';
+        return;
+      }
+      const icons = { pago: 'payments', visita: 'directions_car', cuota: 'receipt_long', seguridad: 'shield', sistema: 'notifications' };
+      list.innerHTML = items.map(n => `
+        <div class="p-2.5 rounded-xl border ${n.read ? 'bg-white border-outline-variant/20' : 'bg-blue-50/70 border-blue-200'} flex items-start gap-2">
+          <span class="material-symbols-outlined text-base ${n.read ? 'text-gray-400' : 'text-primary'} shrink-0 mt-0.5">${icons[n.type] || 'notifications'}</span>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-primary text-[11px]">${n.title}</div>
+            <div class="text-[11px] text-on-surface-variant leading-snug">${n.message}</div>
+            <div class="text-[10px] text-gray-400 mt-0.5">${n.createdAt || ''}</div>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {}
   }
 
   document.addEventListener('DOMContentLoaded', () => {

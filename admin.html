@@ -309,6 +309,30 @@
               <span class="w-2 h-2 rounded-full bg-gray-400"></span>
               <span>Verificando BD...</span>
             </div>
+            <!-- Notification Bell Popover -->
+            <div id="admin-notif-wrap" class="relative">
+              <button type="button" id="admin-notif-btn" title="Notificaciones y alertas SMTP" class="relative w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary flex items-center justify-center transition-all">
+                <span class="material-symbols-outlined text-lg">notifications</span>
+                <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
+              </button>
+              <div id="admin-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
+                <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="material-symbols-outlined text-primary text-base">notifications_active</span>
+                    <span class="font-bold text-xs text-primary">Notificaciones</span>
+                    <span id="admin-smtp-pill" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gray-200 text-gray-600 whitespace-nowrap shrink-0">In-App</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" id="admin-notif-test-smtp-btn" class="text-[10px] font-bold text-blue-700 hover:underline">SMTP</button>
+                    <span class="text-gray-300">·</span>
+                    <button type="button" id="admin-notif-mark-all-btn" class="text-[10px] font-bold text-primary hover:underline">Marcar leídas</button>
+                  </div>
+                </div>
+                <div id="admin-notif-list" class="max-h-80 overflow-y-auto divide-y divide-gray-100 text-xs">
+                  <div class="p-4 text-center text-gray-400">Cargando alertas...</div>
+                </div>
+              </div>
+            </div>
             <div id="admin-header-user-badge" class="hidden admin-user-chip">
               <div class="admin-user-chip-avatar">
                 <span class="material-symbols-outlined text-base">person</span>
@@ -816,6 +840,30 @@
           </div>
         </div>
 
+        <!-- Executive 6-Month Comparative Chart Card -->
+        <div id="finance-chart-card" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-lg">bar_chart</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Desempeño Financiero — Últimos 6 Meses</h3>
+                <p class="text-[11px] text-gray-500">Comparativa mensual de Recaudación Verificada vs. Cartera Vencida y Pendiente para juntas de comité.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+              <span class="inline-flex items-center gap-1.5 text-emerald-700"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Recaudado</span>
+              <span class="inline-flex items-center gap-1.5 text-rose-700"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Vencida</span>
+              <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Pendiente</span>
+              <span id="finance-chart-summary-pill" class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-black">Efectividad 6m: --%</span>
+            </div>
+          </div>
+          <div id="finance-chart-container" class="w-full overflow-x-auto">
+            <div class="text-center py-8 text-xs text-gray-400">Cargando gráfica financiera...</div>
+          </div>
+        </div>
+
         <!-- Main Finance Container -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden p-3 sm:p-5 space-y-4">
           <!-- Header and Action Buttons -->
@@ -851,6 +899,11 @@
               <button type="button" id="btn-export-finance-csv" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all" title="Exportar vista financiera actual a CSV (Excel)">
                 <span class="material-symbols-outlined text-sm">download</span>
                 <span>CSV</span>
+              </button>
+
+              <button type="button" id="btn-monthly-cuotas-modal" class="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-secondary-fixed text-xs font-bold uppercase flex items-center gap-1.5 shadow-sm transition-all" title="Emitir mensualidades automáticas sin duplicados por periodo YYYY-MM">
+                <span class="material-symbols-outlined text-sm">event_repeat</span>
+                <span>Emitir Mensualidad</span>
               </button>
 
               <button id="btn-generate-cuota" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-all">
@@ -1493,9 +1546,9 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261219g"></script>
-  <script src="api.js?v=20261219g"></script>
-  <script src="payment-modal.js?v=20261219g"></script>
-  <script src="admin.js?v=20261219g"></script>
+  <script src="ui-dialogs.js?v=20261219h"></script>
+  <script src="api.js?v=20261219h"></script>
+  <script src="payment-modal.js?v=20261219h"></script>
+  <script src="admin.js?v=20261219h"></script>
 </body>
 </html>

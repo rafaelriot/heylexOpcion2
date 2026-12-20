@@ -935,6 +935,106 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
             $resSos = apiCall('PUT', 'incidents', ['id' => $sosId, 'status' => 'resuelto', 'response' => 'Atendido QA en Caseta'], $grdToken);
             testAssert($resSos['code'] === 200 && ($resSos['data']['incident']['status'] ?? '') === 'resuelto', 'Paquete B (#8): Guardia atiende y resuelve alerta SOS -> 200');
         }
+
+        // ==================== PAQUETE C (#6 NOTIFICACIONES SMTP/IN-APP · #7 MENSUALIDADES + GRÁFICAS) ====================
+        $histRes = apiCall('GET', 'finance_history', null, $admToken, '&months=6');
+        testAssert(
+            $histRes['code'] === 200 && count($histRes['data']['series'] ?? []) === 6 && isset($histRes['data']['summary']['avgRate']),
+            'Paquete C (#7): GET finance_history devuelve serie de 6 meses y resumen ejecutivo -> 200'
+        );
+        testAssert(apiCall('GET', 'finance_history', null, $resToken)['code'] === 403, 'Paquete C (#7): Residente bloqueado en finance_history -> 403');
+        testAssert(apiCall('POST', 'generate_monthly_cuotas', ['period' => '2028-04'], $resToken)['code'] === 403, 'Paquete C (#7): Residente bloqueado en generate_monthly_cuotas -> 403');
+
+        $cfgGet = apiCall('GET', 'generate_monthly_cuotas', null, $admToken);
+        testAssert($cfgGet['code'] === 200 && !empty($cfgGet['data']['defaultPeriod']), 'Paquete C (#7): GET generate_monthly_cuotas devuelve configuracion mensual -> 200');
+
+        $qaPeriod = '2028-04';
+        $mc1 = apiCall('POST', 'generate_monthly_cuotas', [
+            'period' => $qaPeriod,
+            'conceptBase' => 'Mantenimiento QA Mensual',
+            'amount' => 1950,
+            'dueDay' => 15,
+            'saveConfig' => false,
+            'notifyEmail' => false
+        ], $admToken);
+        testAssert(
+            $mc1['code'] === 200 && (int)($mc1['data']['createdCount'] ?? 0) >= 1,
+            'Paquete C (#7): Emision mensual genera cuotas para residentes activos -> 200'
+        );
+
+        $mc2 = apiCall('POST', 'generate_monthly_cuotas', [
+            'period' => $qaPeriod,
+            'conceptBase' => 'Mantenimiento QA Mensual',
+            'amount' => 1950,
+            'dueDay' => 15,
+            'saveConfig' => false,
+            'notifyEmail' => false
+        ], $admToken);
+        testAssert(
+            $mc2['code'] === 200 && (int)($mc2['data']['createdCount'] ?? -1) === 0 && (int)($mc2['data']['skippedCount'] ?? 0) >= 1,
+            'Paquete C (#7): Segunda emision del mismo periodo YYYY-MM es 100% idempotente (0 duplicados) -> 200'
+        );
+
+        // Limpiar cuotas QA del periodo futuro 2028-04
+        $cuotasAll = apiCall('GET', 'cuotas', null, $admToken);
+        foreach (($cuotasAll['data']['cuotas'] ?? []) as $cq) {
+            if (($cq['dueDate'] ?? '') === '2028-04-15' && str_contains((string)($cq['concept'] ?? ''), 'Mantenimiento QA Mensual')) {
+                apiCall('DELETE', 'cuotas', ['id' => (int)$cq['id']], $admToken, '&id=' . (int)$cq['id']);
+            }
+        }
+
+        // #6 Notificaciones in-app + SMTP: residente recibe alerta de cuota emitida y puede marcarla leida
+        $notRes1 = apiCall('GET', 'notifications', null, $resToken);
+        $hasCuotaNotif = false;
+        foreach (($notRes1['data']['notifications'] ?? []) as $nt) {
+            if (($nt['type'] ?? '') === 'cuota' && str_contains((string)($nt['title'] ?? ''), 'Mantenimiento QA Mensual')) {
+                $hasCuotaNotif = true;
+                break;
+            }
+        }
+        testAssert($notRes1['code'] === 200 && $hasCuotaNotif, 'Paquete C (#6): Residente recibe notificacion automatica al emitirse su mensualidad -> 200');
+
+        $markRead = apiCall('POST', 'notifications', ['markAllRead' => true], $resToken);
+        $notRes2 = apiCall('GET', 'notifications', null, $resToken);
+        testAssert($markRead['code'] === 200 && (int)($notRes2['data']['unreadCount'] ?? -1) === 0, 'Paquete C (#6): Residente marca notificaciones como leidas (unreadCount = 0) -> 200');
+
+        // #6 Caseta: ingreso de visitante genera notificacion automatica al residente anfitrion
+        $resUid = (int)($resLogin['data']['user']['id'] ?? 0);
+        if ($resUid > 0) {
+            $recVis = apiCall('POST', 'record_access', [
+                'type' => 'VISITANTE',
+                'residentId' => $resUid,
+                'visitorName' => "Paqueteria QA {$ts}",
+                'direction' => 'ENTRADA',
+                'result' => 'PERMITTED',
+                'reason' => 'Entrega QA Paquete C'
+            ], $grdToken);
+            $notResVis = apiCall('GET', 'notifications', null, $resToken);
+            $hasVisNotif = false;
+            foreach (($notResVis['data']['notifications'] ?? []) as $nt) {
+                if (($nt['type'] ?? '') === 'visita' && str_contains((string)($nt['title'] ?? ''), "Paqueteria QA {$ts}")) {
+                    $hasVisNotif = true;
+                    break;
+                }
+            }
+            testAssert($recVis['code'] === 200 && $hasVisNotif, 'Paquete C (#6): Cruce de visitante en Caseta notifica automaticamente al residente anfitrion -> 200');
+        }
+
+        // #6 Lead B2B genera notificacion automatica para Admin General
+        $notGen = apiCall('GET', 'notifications', null, $genToken);
+        $hasLeadNotif = false;
+        foreach (($notGen['data']['notifications'] ?? []) as $nt) {
+            if (($nt['type'] ?? '') === 'lead') {
+                $hasLeadNotif = true;
+                break;
+            }
+        }
+        testAssert($notGen['code'] === 200 && $hasLeadNotif, 'Paquete C (#6): Admin General recibe notificacion de Lead B2B -> 200');
+
+        // #6 Diagnostico SMTP protegido por RBAC
+        testAssert(apiCall('POST', 'test_smtp', ['toEmail' => 'residente@heylex.mx'], $resToken)['code'] === 403, 'Paquete C (#6): Residente bloqueado en test_smtp -> 403');
+        $smtpTest = apiCall('POST', 'test_smtp', ['toEmail' => 'admin@heylex.mx'], $admToken);
+        testAssert($smtpTest['code'] === 200 && array_key_exists('configured', $smtpTest['data'] ?? []), 'Paquete C (#6): Admin puede consultar/probar diagnostico SMTP -> 200');
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);

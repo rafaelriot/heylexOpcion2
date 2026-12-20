@@ -3,8 +3,35 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/BaseModel.php';
+require_once __DIR__ . '/../services/NotificationService.php';
 
 class FinanceModel extends BaseModel {
+    private static bool $configSchemaChecked = false;
+
+    public static function ensureConfigSchema(PDO $pdo): void {
+        if (self::$configSchemaChecked) {
+            return;
+        }
+        self::$configSchemaChecked = true;
+        try {
+            $pdo->exec("
+                CREATE TABLE IF NOT EXISTS `appcuotas_config` (
+                  `id_cfg` INT NOT NULL AUTO_INCREMENT,
+                  `id_se` INT NOT NULL,
+                  `concepto_base_cfg` VARCHAR(140) NOT NULL DEFAULT 'Mantenimiento Mensual',
+                  `monto_default_cfg` DECIMAL(10,2) NOT NULL DEFAULT 1850.00,
+                  `dia_vencimiento_cfg` TINYINT NOT NULL DEFAULT 10,
+                  `auto_generar_cfg` CHAR(1) NOT NULL DEFAULT 'n',
+                  `notificar_email_cfg` CHAR(1) NOT NULL DEFAULT 'y',
+                  `fechamodif_cfg` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                  PRIMARY KEY (`id_cfg`),
+                  UNIQUE KEY `uq_cuotas_cfg_comm` (`id_se`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+            ");
+        } catch (Throwable $e) {
+            error_log('[HEYLEX FinanceModel::ensureConfigSchema] ' . $e->getMessage());
+        }
+    }
     /**
      * Transiciona automáticamente cuotas 'pendiente' cuya fecha límite ya venció (< CURDATE())
      * a estado 'vencida' y suspende el acceso QR de los residentes afectados (RN-07).
@@ -635,6 +662,325 @@ class FinanceModel extends BaseModel {
             'pendingProofsCount' => $pendingProofsCount,
             'collectionRate' => $tasaCobranza
         ];
+    }
+
+    /**
+     * Obtiene la configuración de cuotas mensuales recurrentes para un fraccionamiento.
+     */
+    public function getMonthlyConfig(int $id_se): array {
+        $this->requireConnection();
+        self::ensureConfigSchema($this->pdo);
+        $stmt = $this->pdo->prepare("SELECT * FROM appcuotas_config WHERE id_se = ? LIMIT 1");
+        $stmt->execute([$id_se]);
+        $row = $stmt->fetch();
+        if ($row) {
+            return [
+                'communityId'  => (int)$row['id_se'],
+                'conceptBase'  => (string)$row['concepto_base_cfg'],
+                'defaultAmount'=> (float)$row['monto_default_cfg'],
+                'dueDay'       => max(1, min(28, (int)$row['dia_vencimiento_cfg'])),
+                'autoGenerate' => (($row['auto_generar_cfg'] ?? 'n') === 'y'),
+                'notifyEmail'  => (($row['notificar_email_cfg'] ?? 'y') === 'y'),
+                'updatedAt'    => (string)$row['fechamodif_cfg'],
+            ];
+        }
+
+        // Estimar monto promedio más reciente si no existe configuración guardada aún
+        $stmtAvg = $this->pdo->prepare("
+            SELECT monto_cuo FROM appcuotas
+            WHERE id_se = ? AND tipo_cuo = 'ordinaria' AND estado_cuo <> 'cancelada'
+            ORDER BY id_cuo DESC LIMIT 1
+        ");
+        $stmtAvg->execute([$id_se]);
+        $lastAmt = (float)($stmtAvg->fetchColumn() ?: 1850.00);
+
+        return [
+            'communityId'  => $id_se,
+            'conceptBase'  => 'Mantenimiento Mensual',
+            'defaultAmount'=> $lastAmt > 0 ? $lastAmt : 1850.00,
+            'dueDay'       => 10,
+            'autoGenerate' => false,
+            'notifyEmail'  => true,
+            'updatedAt'    => null,
+        ];
+    }
+
+    /**
+     * Guarda o actualiza la configuración de cuotas mensuales del fraccionamiento.
+     */
+    public function saveMonthlyConfig(
+        int $id_se,
+        string $conceptBase,
+        float $defaultAmount,
+        int $dueDay,
+        bool $autoGenerate,
+        bool $notifyEmail
+    ): array {
+        $this->requireConnection();
+        self::ensureConfigSchema($this->pdo);
+        $conceptBase = trim($conceptBase) !== '' ? mb_substr(trim($conceptBase), 0, 140) : 'Mantenimiento Mensual';
+        if ($defaultAmount <= 0) {
+            throw new InvalidArgumentException('El monto mensual debe ser mayor a $0.');
+        }
+        $dueDay = max(1, min(28, $dueDay));
+
+        $stmt = $this->pdo->prepare("
+            INSERT INTO appcuotas_config (id_se, concepto_base_cfg, monto_default_cfg, dia_vencimiento_cfg, auto_generar_cfg, notificar_email_cfg)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                concepto_base_cfg = VALUES(concepto_base_cfg),
+                monto_default_cfg = VALUES(monto_default_cfg),
+                dia_vencimiento_cfg = VALUES(dia_vencimiento_cfg),
+                auto_generar_cfg = VALUES(auto_generar_cfg),
+                notificar_email_cfg = VALUES(notificar_email_cfg)
+        ");
+        $stmt->execute([
+            $id_se,
+            $conceptBase,
+            round($defaultAmount, 2),
+            $dueDay,
+            $autoGenerate ? 'y' : 'n',
+            $notifyEmail ? 'y' : 'n',
+        ]);
+        return $this->getMonthlyConfig($id_se);
+    }
+
+    /**
+     * Emisión inteligente e idempotente de mensualidades para un periodo YYYY-MM.
+     * Nunca duplica cuotas ordinarias ya emitidas para el mismo residente en ese mismo periodo.
+     */
+    public function generateMonthlyCuotas(
+        int $id_se,
+        string $period,
+        ?float $overrideAmount = null,
+        ?int $overrideDueDay = null,
+        ?string $overrideConceptBase = null,
+        ?bool $overrideNotifyEmail = null
+    ): array {
+        $this->requireConnection();
+        self::ensureConfigSchema($this->pdo);
+
+        if (!preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $period, $m)) {
+            throw new InvalidArgumentException('Periodo inválido. Usa formato AAAA-MM (ej. 2026-12).');
+        }
+        $year  = (int)$m[1];
+        $month = (int)$m[2];
+
+        $cfg = $this->getMonthlyConfig($id_se);
+        $conceptBase = ($overrideConceptBase !== null && trim($overrideConceptBase) !== '')
+            ? trim($overrideConceptBase)
+            : $cfg['conceptBase'];
+        $amount = ($overrideAmount !== null && $overrideAmount > 0)
+            ? round($overrideAmount, 2)
+            : (float)$cfg['defaultAmount'];
+        $dueDay = ($overrideDueDay !== null && $overrideDueDay >= 1)
+            ? max(1, min(28, $overrideDueDay))
+            : (int)$cfg['dueDay'];
+        $notifyEmail = ($overrideNotifyEmail !== null)
+            ? $overrideNotifyEmail
+            : (bool)$cfg['notifyEmail'];
+
+        if ($amount <= 0) {
+            throw new InvalidArgumentException('El monto de la mensualidad debe ser mayor a $0.');
+        }
+
+        $monthsEs = [
+            1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+            5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+            9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre',
+        ];
+        $concept = trim("{$conceptBase} {$monthsEs[$month]} {$year}");
+        $dueDate = sprintf('%04d-%02d-%02d', $year, $month, $dueDay);
+        $status  = (strtotime($dueDate . ' 23:59:59') < strtotime(date('Y-m-d 00:00:00'))) ? 'vencida' : 'pendiente';
+
+        $stmtRes = $this->pdo->prepare("
+            SELECT DISTINCT u.id_u
+            FROM usuarios u
+            INNER JOIN serviciosusuarios su ON su.id_u = u.id_u
+            WHERE su.id_se = ? AND u.id_ro = 5 AND u.activo_u = 'y'
+        ");
+        $stmtRes->execute([$id_se]);
+        $residentIds = array_map('intval', $stmtRes->fetchAll(PDO::FETCH_COLUMN));
+        if (!$residentIds) {
+            throw new InvalidArgumentException('No hay residentes activos en este fraccionamiento para emitir mensualidades.');
+        }
+
+        // Prevención estricta de duplicados por periodo YYYY-MM (ordinaria no cancelada) o mismo concepto exacto
+        $stmtDup = $this->pdo->prepare("
+            SELECT id_cuo FROM appcuotas
+            WHERE id_se = ? AND id_u = ? AND estado_cuo <> 'cancelada'
+              AND (
+                (tipo_cuo = 'ordinaria' AND DATE_FORMAT(fechavencimiento_cuo, '%Y-%m') = ?)
+                OR LOWER(concepto_cuo) = LOWER(?)
+              )
+            LIMIT 1
+        ");
+        $stmtIns = $this->pdo->prepare("
+            INSERT INTO appcuotas (id_se, id_u, concepto_cuo, tipo_cuo, monto_cuo, fechavencimiento_cuo, estado_cuo, fechageneracion_cuo)
+            VALUES (?, ?, ?, 'ordinaria', ?, ?, ?, NOW())
+        ");
+
+        $createdIds = [];
+        $skipped = 0;
+
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($residentIds as $rid) {
+                $stmtDup->execute([$id_se, $rid, $period, $concept]);
+                if ($stmtDup->fetchColumn()) {
+                    $skipped++;
+                    continue;
+                }
+                $stmtIns->execute([$id_se, $rid, $concept, $amount, $dueDate, $status]);
+                if ($status === 'vencida') {
+                    $this->pdo->prepare("UPDATE usuarios SET id_eu = 3, qractivo_u = 'n' WHERE id_ro = 5 AND id_u = ?")->execute([$rid]);
+                }
+                $createdIds[] = $rid;
+            }
+            $this->pdo->commit();
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        // Notificaciones in-app + SMTP fuera de la transacción para no bloquear la BD
+        $emailedCount = 0;
+        foreach ($createdIds as $rid) {
+            if (NotificationService::notifyMonthlyCuotaIssued($this->pdo, $id_se, $rid, $concept, $amount, $dueDate, $notifyEmail)) {
+                $emailedCount++;
+            }
+        }
+
+        return [
+            'period'         => $period,
+            'concept'        => $concept,
+            'amount'         => $amount,
+            'dueDate'        => $dueDate,
+            'status'         => $status,
+            'createdCount'   => count($createdIds),
+            'skippedCount'   => $skipped,
+            'totalResidents' => count($residentIds),
+            'emailedCount'   => $emailedCount,
+        ];
+    }
+
+    /**
+     * Serie histórica mensual de los últimos N meses (default 6):
+     * Compara Recaudado vs Cartera Vencida vs Pendiente para la gráfica ejecutiva en Finanzas.
+     */
+    public function getFinanceHistory(int $id_se, int $months = 6): array {
+        $this->requireConnection();
+        self::syncOverdueCuotas($this->pdo, $id_se);
+        $months = max(3, min(12, $months));
+
+        $shortEs = [
+            1 => 'Ene', 2 => 'Feb', 3 => 'Mar', 4 => 'Abr',
+            5 => 'May', 6 => 'Jun', 7 => 'Jul', 8 => 'Ago',
+            9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dic',
+        ];
+
+        $buckets = [];
+        $baseDate = new DateTimeImmutable(date('Y-m-01'));
+        for ($i = $months - 1; $i >= 0; $i--) {
+            $dt = $baseDate->modify("-{$i} months");
+            $ym = $dt->format('Y-m');
+            $mNum = (int)$dt->format('n');
+            $yShort = $dt->format('y');
+            $buckets[$ym] = [
+                'period'         => $ym,
+                'label'          => "{$shortEs[$mNum]} {$yShort}",
+                'collected'      => 0.0,
+                'overdue'        => 0.0,
+                'pending'        => 0.0,
+                'billed'         => 0.0,
+                'collectionRate' => 0.0,
+            ];
+        }
+
+        $startPeriod = array_key_first($buckets);
+        $startDate = $startPeriod . '-01';
+
+        // 1. Recaudado mensual por fecha real de pago verificado
+        $stmtCol = $this->pdo->prepare("
+            SELECT DATE_FORMAT(p.fechapago_pag, '%Y-%m') AS ym, COALESCE(SUM(p.monto_pag), 0) AS total
+            FROM apppagos p
+            INNER JOIN appcuotas c ON c.id_cuo = p.id_cuo
+            WHERE c.id_se = ? AND p.estado_pag = 'verificado' AND p.fechapago_pag >= ?
+            GROUP BY ym
+        ");
+        $stmtCol->execute([$id_se, $startDate]);
+        foreach ($stmtCol->fetchAll() as $row) {
+            $ym = (string)$row['ym'];
+            if (isset($buckets[$ym])) {
+                $buckets[$ym]['collected'] = round((float)$row['total'], 2);
+            }
+        }
+
+        // 2. Cuotas emitidas (vencidas, pendientes, pagadas) por mes de vencimiento
+        $stmtCuo = $this->pdo->prepare("
+            SELECT
+                DATE_FORMAT(fechavencimiento_cuo, '%Y-%m') AS ym,
+                SUM(CASE WHEN estado_cuo = 'vencida' THEN monto_cuo ELSE 0 END) AS overdue_sum,
+                SUM(CASE WHEN estado_cuo = 'pendiente' THEN monto_cuo ELSE 0 END) AS pending_sum,
+                SUM(CASE WHEN estado_cuo <> 'cancelada' THEN monto_cuo ELSE 0 END) AS billed_sum
+            FROM appcuotas
+            WHERE id_se = ? AND fechavencimiento_cuo >= ?
+            GROUP BY ym
+        ");
+        $stmtCuo->execute([$id_se, $startDate]);
+        foreach ($stmtCuo->fetchAll() as $row) {
+            $ym = (string)$row['ym'];
+            if (isset($buckets[$ym])) {
+                $buckets[$ym]['overdue'] = round((float)$row['overdue_sum'], 2);
+                $buckets[$ym]['pending'] = round((float)$row['pending_sum'], 2);
+                $buckets[$ym]['billed']  = round((float)$row['billed_sum'], 2);
+            }
+        }
+
+        $totalCollected = 0.0;
+        $totalOverdue   = 0.0;
+        $totalPending   = 0.0;
+        $series = [];
+        foreach ($buckets as $b) {
+            $denom = max($b['billed'], $b['collected'] + $b['overdue'] + $b['pending']);
+            $b['collectionRate'] = $denom > 0 ? round(min(100.0, ($b['collected'] / $denom) * 100), 1) : 0.0;
+            $totalCollected += $b['collected'];
+            $totalOverdue   += $b['overdue'];
+            $totalPending   += $b['pending'];
+            $series[] = $b;
+        }
+
+        $denomAll = $totalCollected + $totalOverdue + $totalPending;
+        $avgRate = $denomAll > 0 ? round(($totalCollected / $denomAll) * 100, 1) : 100.0;
+
+        return [
+            'months'  => $months,
+            'series'  => $series,
+            'summary' => [
+                'totalCollected' => round($totalCollected, 2),
+                'totalOverdue'   => round($totalOverdue, 2),
+                'totalPending'   => round($totalPending, 2),
+                'avgRate'        => $avgRate,
+            ],
+            'monthlyConfig' => $this->getMonthlyConfig($id_se),
+        ];
+    }
+
+    /**
+     * Lista comunidades con auto_generar_cfg = 'y' para ejecución automática por Cron.
+     */
+    public function getAutoGenerateCommunityIds(): array {
+        $this->requireConnection();
+        self::ensureConfigSchema($this->pdo);
+        $stmt = $this->pdo->query("
+            SELECT cfg.id_se
+            FROM appcuotas_config cfg
+            INNER JOIN servicios s ON s.id_se = cfg.id_se
+            WHERE cfg.auto_generar_cfg = 'y' AND s.activo_se = 'y'
+        ");
+        return $stmt ? array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN)) : [];
     }
 }
 
