@@ -65,6 +65,9 @@
     enrollment: { title: 'Configuración › Códigos', icon: 'key', group: 'Config' },
     comunicados: { title: 'Configuración › Comunicados', icon: 'campaign', group: 'Config' },
     amenidades: { title: 'Configuración › Amenidades', icon: 'deck', group: 'Config' },
+    reservations: { title: 'Comunidad › Reservaciones', icon: 'event_available', group: 'Config' },
+    vehicles: { title: 'Comunidad › Vehículos', icon: 'directions_car', group: 'Config' },
+    incidents: { title: 'Comunidad › Incidencias y SOS', icon: 'emergency_share', group: 'Config' },
     audit: { title: 'Configuración › Auditoría', icon: 'policy', group: 'Config' },
     communities: { title: 'Configuración › Fraccionamientos', icon: 'location_city', group: 'Config' },
     licenses: { title: 'Configuración › Licencias', icon: 'workspace_premium', group: 'Config' },
@@ -239,6 +242,9 @@
       enrollment: 'Códigos de Invitación',
       comunicados: 'Comunicados Oficiales',
       amenidades: 'Amenidades y Espacios',
+      reservations: 'Reservaciones de Amenidades',
+      vehicles: 'Padrón de Vehículos y Placas',
+      incidents: 'Incidencias y Alertas SOS',
       audit: 'Auditoría Administrativa',
       licenses: 'Planes y Licencias',
       communities: 'Fraccionamientos',
@@ -296,6 +302,9 @@
     else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
     else if (currentTab === 'finance') loadFinanceModule();
     else if (currentTab === 'audit') loadAuditLogsTable();
+    else if (currentTab === 'reservations') loadReservationsTable();
+    else if (currentTab === 'vehicles') loadVehiclesTable();
+    else if (currentTab === 'incidents') loadIncidentsTable();
   }
 
   function bindEventListeners() {
@@ -532,6 +541,15 @@
     document.getElementById('audit-module-filter')?.addEventListener('change', () => loadAuditLogsTable());
     document.getElementById('audit-search-input')?.addEventListener('input', () => loadAuditLogsTable());
     document.getElementById('btn-export-audit-csv')?.addEventListener('click', () => exportTableToCsv('audit-table', 'auditoria_administrativa'));
+
+    // Paquete B: Reservaciones, Vehículos e Incidencias
+    document.getElementById('reservations-status-filter')?.addEventListener('change', () => loadReservationsTable());
+    document.getElementById('btn-refresh-reservations')?.addEventListener('click', () => loadReservationsTable());
+    document.getElementById('vehicles-search-input')?.addEventListener('input', () => loadVehiclesTable());
+    document.getElementById('btn-export-vehicles-csv')?.addEventListener('click', () => exportTableToCsv('vehicles-table', 'padron_vehiculos'));
+    document.getElementById('btn-open-create-vehicle-modal')?.addEventListener('click', () => openAdminCreateVehicleModal());
+    document.getElementById('incidents-type-filter')?.addEventListener('change', () => loadIncidentsTable());
+    document.getElementById('incidents-status-filter')?.addEventListener('change', () => loadIncidentsTable());
 
     // Finanzas: Filtros de cuotas (Todas, Pendientes, Vencidas, Pagadas)
     document.querySelectorAll('.cuotas-filter-btn').forEach((btn) => {
@@ -1095,6 +1113,12 @@
       tasks.push(loadFinanceModule());
     } else if (currentTab === 'audit') {
       tasks.push(loadAuditLogsTable());
+    } else if (currentTab === 'reservations') {
+      tasks.push(loadReservationsTable());
+    } else if (currentTab === 'vehicles') {
+      tasks.push(loadVehiclesTable());
+    } else if (currentTab === 'incidents') {
+      tasks.push(loadIncidentsTable());
     }
     await Promise.all(tasks);
     if (isDashboardLicenseLocked) {
@@ -1785,6 +1809,255 @@
       hydrateMobileTableLabels(tbody);
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
+    }
+  }
+
+  // ==============================================================
+  // PAQUETE B: RESERVACIONES, VEHÍCULOS E INCIDENCIAS / SOS
+  // ==============================================================
+  async function loadReservationsTable() {
+    const tbody = document.getElementById('reservations-table-body');
+    const empty = document.getElementById('reservations-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 6, 3);
+    try {
+      const status = document.getElementById('reservations-status-filter')?.value || 'todas';
+      const rows = await window.HeylexAPI.getReservations(currentCommunityId, { status });
+      tbody.innerHTML = '';
+      if (rows.length === 0) {
+        if (empty) empty.classList.remove('hidden');
+        return;
+      }
+      if (empty) empty.classList.add('hidden');
+
+      const stBadge = {
+        confirmada: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        pendiente_pago: 'bg-amber-50 text-amber-800 border-amber-200',
+        cancelada: 'bg-gray-100 text-gray-500 border-gray-200',
+        completada: 'bg-blue-50 text-blue-700 border-blue-200'
+      };
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-bold text-primary">${r.amenidadName}</td>
+          <td class="py-3 px-4"><div class="font-bold text-gray-900">${r.residentName}</div><div class="text-[11px] text-gray-500">${r.unit}</div></td>
+          <td class="py-3 px-4 font-mono text-[11px]">${r.date}<div class="text-gray-500">${r.startTime} – ${r.endTime}</div></td>
+          <td class="py-3 px-4"><div class="font-bold text-gray-800">${r.cost > 0 ? '$' + Number(r.cost).toFixed(2) + ' MXN' : 'Sin costo'}</div><div class="text-[10px] text-gray-500">${r.guests} pers.</div></td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${stBadge[r.status] || 'bg-gray-100'}">${r.status.replace('_', ' ')}</span></td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              ${r.status === 'pendiente_pago' ? `<button type="button" class="res-act-btn h-7 px-2.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold uppercase" data-id="${r.id}" data-st="confirmada">Confirmar</button>` : ''}
+              ${(r.status === 'confirmada' || r.status === 'pendiente_pago') ? `<button type="button" class="res-act-btn h-7 px-2.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold uppercase" data-id="${r.id}" data-st="cancelada">Cancelar</button>` : ''}
+            </div>
+          </td>
+        `;
+        tr.querySelectorAll('.res-act-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            try {
+              await window.HeylexAPI.updateReservationStatus(btn.getAttribute('data-id'), btn.getAttribute('data-st'));
+              showToast('Reservación actualizada');
+              loadReservationsTable();
+            } catch (err) {
+              window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+            }
+          });
+        });
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
+    }
+  }
+
+  async function loadVehiclesTable() {
+    const tbody = document.getElementById('vehicles-table-body');
+    const empty = document.getElementById('vehicles-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 5, 3);
+    try {
+      const search = document.getElementById('vehicles-search-input')?.value || '';
+      const rows = await window.HeylexAPI.getVehicles(currentCommunityId, search);
+      tbody.innerHTML = '';
+      if (rows.length === 0) {
+        if (empty) empty.classList.remove('hidden');
+        return;
+      }
+      if (empty) empty.classList.add('hidden');
+
+      rows.forEach(v => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-4"><span class="font-mono font-black text-primary px-2 py-0.5 rounded bg-blue-50 border border-blue-200">${v.plate}</span>${v.tag ? `<div class="text-[10px] font-mono text-gray-500 mt-0.5">TAG: ${v.tag}</div>` : ''}</td>
+          <td class="py-3 px-4"><div class="font-bold text-gray-900">${v.brand} ${v.model}</div><div class="text-[11px] text-gray-500">${v.color || '—'}${v.year ? ' · ' + v.year : ''}</div></td>
+          <td class="py-3 px-4"><div class="font-bold text-gray-800">${v.residentName}</div><div class="text-[11px] text-gray-500">${v.unit}</div></td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${v.residentActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">${v.residentActive ? 'Autorizado' : 'Suspendido'}</span></td>
+          <td class="py-3 px-4 text-right">
+            <button type="button" class="del-veh-btn h-7 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-bold uppercase">Eliminar</button>
+          </td>
+        `;
+        tr.querySelector('.del-veh-btn').addEventListener('click', async () => {
+          const ok = await window.HeylexUI.confirm({ title: 'Eliminar Vehículo', message: `¿Dar de baja el vehículo placas ${v.plate} de ${v.residentName}?`, confirmText: 'Eliminar', cancelText: 'Cancelar', isDestructive: true });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.deleteVehicle(v.id);
+            showToast(`Vehículo ${v.plate} eliminado`);
+            loadVehiclesTable();
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
+        });
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
+    }
+  }
+
+  async function openAdminCreateVehicleModal() {
+    let residents = [];
+    try { residents = await window.HeylexAPI.getCommunityResidents(currentCommunityId, 'ALL', ''); } catch (_) {}
+    if (residents.length === 0) {
+      window.HeylexUI.alert({ title: 'Sin Residentes', message: 'Registra al menos un residente antes de dar de alta un vehículo.', type: 'warning' });
+      return;
+    }
+    const resOpts = residents.map(r => `<option value="${r.id}">${r.name} (${r.unit})</option>`).join('');
+    const html = `
+      <div class="space-y-3 text-left">
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Residente Propietario *</label>
+          <select id="adm-veh-res" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold">${resOpts}</select>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Placas *</label><input type="text" id="adm-veh-plate" placeholder="WLA-458-A" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-mono uppercase"></div>
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Año</label><input type="text" id="adm-veh-year" placeholder="2024" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Marca *</label><input type="text" id="adm-veh-brand" placeholder="Honda" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs"></div>
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Modelo *</label><input type="text" id="adm-veh-model" placeholder="Civic" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Color</label><input type="text" id="adm-veh-color" placeholder="Gris" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs"></div>
+          <div><label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">TAG</label><input type="text" id="adm-veh-tag" placeholder="Opcional" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-mono"></div>
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({ title: 'Registrar Vehículo en Padrón', content: html, confirmText: 'Guardar Vehículo', cancelText: 'Cancelar', maxWidth: 'max-w-md' });
+    if (!ok) return;
+    try {
+      await window.HeylexAPI.createVehicle({
+        communityId: currentCommunityId,
+        residentId: Number(document.getElementById('adm-veh-res')?.value || 0),
+        plate: document.getElementById('adm-veh-plate')?.value || '',
+        brand: document.getElementById('adm-veh-brand')?.value || '',
+        model: document.getElementById('adm-veh-model')?.value || '',
+        color: document.getElementById('adm-veh-color')?.value || '',
+        year: document.getElementById('adm-veh-year')?.value || '',
+        tag: document.getElementById('adm-veh-tag')?.value || ''
+      });
+      showToast('Vehículo registrado en el padrón');
+      loadVehiclesTable();
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+    }
+  }
+
+  async function loadIncidentsTable() {
+    const tbody = document.getElementById('incidents-table-body');
+    const empty = document.getElementById('incidents-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 5, 3);
+    try {
+      const type = document.getElementById('incidents-type-filter')?.value || 'todos';
+      const status = document.getElementById('incidents-status-filter')?.value || 'todos';
+      const rows = await window.HeylexAPI.getIncidents(currentCommunityId, { type, status });
+      tbody.innerHTML = '';
+      if (rows.length === 0) {
+        if (empty) empty.classList.remove('hidden');
+        return;
+      }
+      if (empty) empty.classList.add('hidden');
+
+      const stBadge = {
+        abierto: 'bg-amber-50 text-amber-800 border-amber-200',
+        en_proceso: 'bg-blue-50 text-blue-700 border-blue-200',
+        resuelto: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        cerrado: 'bg-gray-100 text-gray-500 border-gray-200'
+      };
+
+      rows.forEach(inc => {
+        const isSos = inc.type === 'emergencia';
+        const tr = document.createElement('tr');
+        tr.className = isSos ? 'bg-rose-50/40 hover:bg-rose-50 transition-colors' : 'hover:bg-gray-50/80 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-4 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${isSos ? 'bg-rose-600 text-white border-rose-700' : 'bg-slate-100 text-slate-700 border-slate-200'}">${isSos ? 'SOS EMERGENCIA' : inc.type}</span>
+            <div class="text-[10px] font-bold uppercase text-gray-500 mt-1">Prioridad: ${inc.priority}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-gray-900">${inc.title}</div>
+            <div class="text-[11px] text-gray-600 mt-0.5">${inc.description}</div>
+            <div class="text-[10px] font-mono text-gray-400 mt-0.5">${inc.createdAt}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-gray-800">${inc.residentName}</div>
+            <div class="text-[11px] text-gray-500">${inc.unit}${inc.phone ? ' · ' + inc.phone : ''}</div>
+          </td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${stBadge[inc.status] || 'bg-gray-100'}">${inc.status.replace('_', ' ')}</span>
+            ${inc.response ? `<div class="text-[11px] text-gray-600 mt-1">${inc.response}</div>` : ''}
+          </td>
+          <td class="py-3 px-4 text-right">
+            <button type="button" class="respond-inc-btn h-8 px-3 rounded-lg bg-primary text-secondary-fixed text-[10px] font-bold uppercase">Atender</button>
+          </td>
+        `;
+        tr.querySelector('.respond-inc-btn').addEventListener('click', () => openRespondIncidentModal(inc));
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
+    }
+  }
+
+  async function openRespondIncidentModal(inc) {
+    const html = `
+      <div class="space-y-3 text-left">
+        <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+          <div class="font-bold text-primary">${inc.title}</div>
+          <div class="text-gray-600 mt-0.5">${inc.description}</div>
+          <div class="text-[11px] text-gray-500 mt-1">Reporta: <strong>${inc.residentName}</strong> (${inc.unit})</div>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Nuevo Estatus</label>
+          <select id="adm-inc-status" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold">
+            <option value="abierto" ${inc.status === 'abierto' ? 'selected' : ''}>Abierto</option>
+            <option value="en_proceso" ${inc.status === 'en_proceso' ? 'selected' : ''}>En Proceso</option>
+            <option value="resuelto" ${inc.status === 'resuelto' ? 'selected' : ''}>Resuelto</option>
+            <option value="cerrado" ${inc.status === 'cerrado' ? 'selected' : ''}>Cerrado</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Respuesta al Residente</label>
+          <textarea id="adm-inc-resp" rows="3" placeholder="Indica las acciones tomadas..." class="w-full p-2.5 rounded-lg border border-gray-300 text-xs">${inc.response || ''}</textarea>
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({ title: `Atender Reporte #${inc.id}`, content: html, confirmText: 'Guardar Seguimiento', cancelText: 'Cancelar', maxWidth: 'max-w-md' });
+    if (!ok) return;
+    try {
+      await window.HeylexAPI.updateIncident(inc.id, {
+        status: document.getElementById('adm-inc-status')?.value || inc.status,
+        response: document.getElementById('adm-inc-resp')?.value || ''
+      });
+      showToast('Seguimiento actualizado');
+      loadIncidentsTable();
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
     }
   }
 

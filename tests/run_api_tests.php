@@ -861,6 +861,80 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         if ($altToken !== '') {
             testAssert(apiCall('GET', 'audit_logs', null, $altToken, '&id_se=2')['code'] === 403, 'Paquete A (#2): Admin de otro fraccionamiento bloqueado en audit_logs -> 403');
         }
+
+        // 11) Paquete B (#4 Reservaciones, #5 Padrón Vehículos en Caseta, #8 Incidencias y SOS)
+        $ameBookRes = apiCall('POST', 'amenidades', [
+            'communityId' => 2,
+            'name'        => "Palapa Reservas QA {$ts}",
+            'type'        => 'Inmueble',
+            'capacity'    => 20,
+            'cost'        => 350.00,
+            'status'      => 'disponible'
+        ], $admToken);
+        $ameBookId = (int)($ameBookRes['data']['amenidad']['id_rec'] ?? 0);
+        if ($ameBookId > 0) {
+            $resDate = date('Y-m-d', strtotime('+3 days'));
+            testAssert(
+                apiCall('POST', 'reservations', ['amenidadId' => $ameBookId, 'date' => $resDate, 'startTime' => '14:00', 'endTime' => '18:00', 'guests' => 5], $suspToken)['code'] === 403,
+                'Paquete B (#4): Residente moroso/suspendido bloqueado para reservar amenidades -> 403'
+            );
+            $bookOk = apiCall('POST', 'reservations', ['amenidadId' => $ameBookId, 'date' => $resDate, 'startTime' => '14:00', 'endTime' => '18:00', 'guests' => 10, 'notes' => 'QA Reserva'], $resToken);
+            $bookId = (int)($bookOk['data']['reservation']['id'] ?? 0);
+            $bookCuotaId = (int)($bookOk['data']['reservation']['cuotaId'] ?? 0);
+            testAssert(
+                $bookOk['code'] === 200 && $bookId > 0 && $bookCuotaId > 0 && ($bookOk['data']['reservation']['status'] ?? '') === 'pendiente_pago',
+                'Paquete B (#4): Residente reserva amenidad con costo -> pendiente_pago y genera cuota automatica'
+            );
+            testAssert(
+                apiCall('POST', 'reservations', ['amenidadId' => $ameBookId, 'date' => $resDate, 'startTime' => '16:00', 'endTime' => '19:00', 'guests' => 4], $resToken)['code'] === 409,
+                'Paquete B (#4): Anti-traslape rechaza reserva empalmada en mismo horario -> 409'
+            );
+            $slotsRes = apiCall('GET', 'reservations', null, $resToken, "&slots=1&amenidadId={$ameBookId}&date={$resDate}");
+            testAssert($slotsRes['code'] === 200 && count($slotsRes['data']['slots'] ?? []) === 1, 'Paquete B (#4): Consulta de disponibilidad devuelve bloque ocupado -> 200');
+            if ($bookId > 0) {
+                $canBook = apiCall('PUT', 'reservations', ['id' => $bookId, 'status' => 'cancelada'], $resToken, "&id={$bookId}");
+                testAssert($canBook['code'] === 200 && ($canBook['data']['reservation']['status'] ?? '') === 'cancelada', 'Paquete B (#4): Residente cancela su reservacion y libera horario -> 200');
+            }
+            apiCall('DELETE', 'amenidades', ['id' => $ameBookId], $admToken, "&id={$ameBookId}");
+        }
+
+        // #5 Padron de Vehiculos + Verificacion por placa en Caseta
+        $plateQa = 'QA-' . substr((string)$ts, -4) . '-B';
+        $vehOk = apiCall('POST', 'vehicles', ['plate' => $plateQa, 'brand' => 'Toyota', 'model' => 'Corolla', 'color' => 'Blanco', 'year' => '2025'], $resToken);
+        $vehId = (int)($vehOk['data']['vehicle']['id'] ?? 0);
+        testAssert($vehOk['code'] === 200 && $vehId > 0, 'Paquete B (#5): Residente registra vehiculo con placas en padron -> 200');
+        testAssert(
+            apiCall('POST', 'vehicles', ['plate' => $plateQa, 'brand' => 'Nissan', 'model' => 'Versa'], $resToken)['code'] === 409,
+            'Paquete B (#5): Bloquea placa duplicada activa en el mismo fraccionamiento -> 409'
+        );
+        if ($vehId > 0) {
+            $plateVerify = apiCall('POST', 'verify_pass', ['qrPayload' => $plateQa], $grdToken);
+            testAssert(
+                $plateVerify['code'] === 200 && ($plateVerify['data']['permitted'] ?? false) === true && !empty($plateVerify['data']['vehicles']),
+                'Paquete B (#5): Caseta verifica acceso buscando directamente por placa registrada y lista vehiculos -> 200'
+            );
+            testAssert(apiCall('DELETE', 'vehicles', ['id' => $vehId], $suspToken, "&id={$vehId}")['code'] === 403, 'Paquete B (#5): Otro residente bloqueado al eliminar vehiculo ajeno -> 403');
+            testAssert(apiCall('DELETE', 'vehicles', ['id' => $vehId], $resToken, "&id={$vehId}")['code'] === 200, 'Paquete B (#5): Residente elimina su vehiculo -> 200');
+        }
+
+        // #8 Incidencias y Boton de Emergencia SOS a Caseta (nunca bloqueado por mora)
+        $sosRes = apiCall('POST', 'incidents', ['type' => 'emergencia', 'title' => "SOS QA {$ts}", 'description' => 'Prueba alerta emergencia a Caseta'], $suspToken);
+        $sosId = (int)($sosRes['data']['incident']['id'] ?? 0);
+        testAssert(
+            $sosRes['code'] === 200 && $sosId > 0 && ($sosRes['data']['incident']['priority'] ?? '') === 'critica',
+            'Paquete B (#8): Alerta SOS funciona incluso para residente suspendido (prioridad critica) -> 200'
+        );
+        if ($sosId > 0) {
+            $grdSos = apiCall('GET', 'incidents', null, $grdToken, '&onlyActiveEmergencies=1');
+            $foundSos = false;
+            foreach (($grdSos['data']['incidents'] ?? []) as $it) {
+                if ((int)($it['id'] ?? 0) === $sosId) $foundSos = true;
+            }
+            testAssert($grdSos['code'] === 200 && $foundSos, 'Paquete B (#8): Caseta recibe alerta SOS activa en tiempo real -> 200');
+            testAssert(apiCall('PUT', 'incidents', ['id' => $sosId, 'status' => 'resuelto'], $suspToken)['code'] === 403, 'Paquete B (#8): Residente no puede cerrar su propia incidencia -> 403');
+            $resSos = apiCall('PUT', 'incidents', ['id' => $sosId, 'status' => 'resuelto', 'response' => 'Atendido QA en Caseta'], $grdToken);
+            testAssert($resSos['code'] === 200 && ($resSos['data']['incident']['status'] ?? '') === 'resuelto', 'Paquete B (#8): Guardia atiende y resuelve alerta SOS -> 200');
+        }
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);

@@ -223,6 +223,18 @@
                 <span class="material-symbols-outlined">deck</span>
                 <span>Amenidades y Espacios</span>
               </button>
+              <button id="config-item-reservations" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="reservations" data-config-label="Reservaciones">
+                <span class="material-symbols-outlined">event_available</span>
+                <span>Reservaciones</span>
+              </button>
+              <button id="config-item-vehicles" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="vehicles" data-config-label="Padrón de Vehículos">
+                <span class="material-symbols-outlined">directions_car</span>
+                <span>Vehículos y Placas</span>
+              </button>
+              <button id="config-item-incidents" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="incidents" data-config-label="Incidencias y SOS">
+                <span class="material-symbols-outlined">emergency_share</span>
+                <span>Incidencias y SOS</span>
+              </button>
               <button id="config-item-spei" type="button" class="sidebar-nav-item">
                 <span class="material-symbols-outlined">account_balance</span>
                 <span>Datos SPEI y Contacto</span>
@@ -1019,6 +1031,152 @@
         </div>
       </div>
 
+      <!-- ================= PANE 5C: RESERVACIONES DE AMENIDADES ================= -->
+      <div id="tab-pane-reservations" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
+                <span class="material-symbols-outlined text-xl">event_available</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Reservaciones de Amenidades</h3>
+                <p class="text-[11px] text-gray-500">Calendario con control anti-traslape y generación automática de cuotas para espacios con costo.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="reservations-status-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                <option value="todas">Todos los estatus</option>
+                <option value="confirmada">Confirmadas</option>
+                <option value="pendiente_pago">Pendiente de Pago</option>
+                <option value="cancelada">Canceladas</option>
+                <option value="completada">Completadas</option>
+              </select>
+              <button type="button" id="btn-refresh-reservations" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
+                <span class="material-symbols-outlined text-base">refresh</span>
+                <span>Actualizar</span>
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="reservations-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Amenidad</th>
+                  <th class="py-3 px-4">Residente / Unidad</th>
+                  <th class="py-3 px-4">Fecha y Horario</th>
+                  <th class="py-3 px-4">Costo / Aforo</th>
+                  <th class="py-3 px-4">Estatus</th>
+                  <th class="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="reservations-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+          <div id="reservations-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No hay reservaciones registradas con este filtro.
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PANE 5D: PADRÓN DE VEHÍCULOS Y PLACAS ================= -->
+      <div id="tab-pane-vehicles" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-primary flex items-center justify-center font-bold shrink-0">
+                <span class="material-symbols-outlined text-xl">directions_car</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Padrón de Vehículos y Placas Autorizadas</h3>
+                <p class="text-[11px] text-gray-500">Sincronizado en tiempo real con el verificador QR y buscador de placas en Caseta.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 sm:w-60">
+                <span class="material-symbols-outlined absolute left-2.5 top-2 text-gray-400 text-base">search</span>
+                <input type="text" id="vehicles-search-input" placeholder="Buscar por placa, marca o residente..." class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              </div>
+              <button type="button" id="btn-export-vehicles-csv" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
+                <span class="material-symbols-outlined text-base">download</span>
+                <span>CSV</span>
+              </button>
+              <button type="button" id="btn-open-create-vehicle-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center gap-1.5 shadow shrink-0">
+                <span class="material-symbols-outlined text-base">add</span>
+                <span>Registrar Vehículo</span>
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="vehicles-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Placas / TAG</th>
+                  <th class="py-3 px-4">Vehículo</th>
+                  <th class="py-3 px-4">Residente / Unidad</th>
+                  <th class="py-3 px-4">Estatus Caseta</th>
+                  <th class="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="vehicles-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+          <div id="vehicles-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No hay vehículos registrados en el padrón todavía.
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= PANE 5E: INCIDENCIAS, MANTENIMIENTO Y EMERGENCIAS SOS ================= -->
+      <div id="tab-pane-incidents" class="dash-pane hidden space-y-4">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold shrink-0">
+                <span class="material-symbols-outlined text-xl">emergency_share</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-primary text-sm">Incidencias, Mantenimiento y Alertas SOS</h3>
+                <p class="text-[11px] text-gray-500">Seguimiento centralizado de reportes ciudadanos y alertas de emergencia disparadas a Caseta.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="incidents-type-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                <option value="todos">Todos los tipos</option>
+                <option value="emergencia">Emergencia SOS</option>
+                <option value="seguridad">Seguridad</option>
+                <option value="mantenimiento">Mantenimiento</option>
+                <option value="ruido">Ruido / Convivencia</option>
+              </select>
+              <select id="incidents-status-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                <option value="todos">Todos los estatus</option>
+                <option value="abierto">Abiertos</option>
+                <option value="en_proceso">En Proceso</option>
+                <option value="resuelto">Resueltos</option>
+                <option value="cerrado">Cerrados</option>
+              </select>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="incidents-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                <tr>
+                  <th class="py-3 px-4">Tipo / Prioridad</th>
+                  <th class="py-3 px-4">Reporte / Detalle</th>
+                  <th class="py-3 px-4">Residente / Unidad</th>
+                  <th class="py-3 px-4">Estatus / Respuesta</th>
+                  <th class="py-3 px-4 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="incidents-table-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+          </div>
+          <div id="incidents-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+            No hay incidencias ni alertas registradas con estos filtros.
+          </div>
+        </div>
+      </div>
+
       <!-- ================= PANE 6: FRACCIONAMIENTOS Y LICENCIAS (ADMIN GENERAL) ================= -->
       <div id="tab-pane-communities" class="dash-pane hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
@@ -1335,9 +1493,9 @@
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
 
-  <script src="ui-dialogs.js?v=20261219f"></script>
-  <script src="api.js?v=20261219f"></script>
-  <script src="payment-modal.js?v=20261219f"></script>
-  <script src="admin.js?v=20261219f"></script>
+  <script src="ui-dialogs.js?v=20261219g"></script>
+  <script src="api.js?v=20261219g"></script>
+  <script src="payment-modal.js?v=20261219g"></script>
+  <script src="admin.js?v=20261219g"></script>
 </body>
 </html>

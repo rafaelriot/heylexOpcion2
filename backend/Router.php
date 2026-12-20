@@ -21,6 +21,9 @@ require_once __DIR__ . '/controllers/PlanController.php';
 require_once __DIR__ . '/controllers/LeadController.php';
 require_once __DIR__ . '/controllers/PaymentController.php';
 require_once __DIR__ . '/controllers/AuditController.php';
+require_once __DIR__ . '/controllers/ReservationController.php';
+require_once __DIR__ . '/controllers/VehicleController.php';
+require_once __DIR__ . '/controllers/IncidentController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -92,6 +95,9 @@ class Router {
 
             'comunicados'            => [ComunicadoController::class, 'list', self::ANY],
             'amenidades'             => [AmenidadController::class, 'list', self::ANY],
+            'reservations'           => [ReservationController::class, 'reservations', [...$admin, $resident]],
+            'vehicles'               => [VehicleController::class, 'vehicles', [...$admin, $guard, $resident]],
+            'incidents'              => [IncidentController::class, 'incidents', [...$admin, $guard, $resident]],
 
             // Caseta y control de acceso operativo (Guardia y Admin)
             'verify_qr_link'         => [GuardController::class, 'verifyQrLink', self::PUBLIC],

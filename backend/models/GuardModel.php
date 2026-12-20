@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseModel.php';
 require_once __DIR__ . '/LicenseModel.php';
 require_once __DIR__ . '/FinanceModel.php';
+require_once __DIR__ . '/VehicleModel.php';
 
 class GuardModel extends BaseModel {
 
@@ -50,6 +51,27 @@ class GuardModel extends BaseModel {
         $visit = $this->findVisitByToken($payload, $payload);
         if ($visit) {
             return $this->evaluateVisitorAccess($visit, $id_se);
+        }
+
+        // 5. Búsqueda directa por placa de vehículo registrada en appvehiculos (dentro del fraccionamiento)
+        $normPlate = str_replace('-', '', VehicleModel::normalizePlate($payload));
+        if (strlen($normPlate) >= 4 && $id_se > 0) {
+            VehicleModel::ensureSchema($this->pdo);
+            $stmtVeh = $this->pdo->prepare("
+                SELECT u.*, v.placas_veh
+                FROM appvehiculos v
+                INNER JOIN usuarios u ON u.id_u = v.id_u
+                WHERE v.id_se = ? AND v.activo_veh = 'y' AND u.activo_u = 'y'
+                  AND UPPER(REPLACE(v.placas_veh, '-', '')) = ?
+                LIMIT 1
+            ");
+            $stmtVeh->execute([$id_se, $normPlate]);
+            $vehUser = $stmtVeh->fetch();
+            if ($vehUser) {
+                $res = $this->evaluateResidentAccess($vehUser, $id_se);
+                $res['matchedPlate'] = $vehUser['placas_veh'];
+                return $res;
+            }
         }
 
         return [
@@ -192,8 +214,9 @@ class GuardModel extends BaseModel {
         $totalVencidas = (int)($cuotas['total_vencidas'] ?? 0);
         $deudaTotal = (float)($cuotas['deuda_total'] ?? 0.00);
 
-        // 2. Verificar estatus de usuario y QR
+        // 2. Verificar estatus de usuario y QR + cargar vehículos autorizados en padrón
         $isUserSuspended = ((int)$user['id_eu'] === 3 || $user['qractivo_u'] === 'n' || $totalVencidas > 0);
+        $vehicles = VehicleModel::getByUser($this->pdo, $id_u);
 
         if ($isUserSuspended) {
             return [
@@ -205,6 +228,7 @@ class GuardModel extends BaseModel {
                 'unit' => $unit,
                 'zone' => $zone,
                 'phone' => $user['telefonomovil_u'] ?: $user['telefonocasa_u'],
+                'vehicles' => $vehicles,
                 'reason' => $totalVencidas > 0 
                     ? "Acceso Suspendido: Cuenta con {$totalVencidas} cuota(s) vencida(s) [\${$deudaTotal} MXN]." 
                     : "Acceso Suspendido por Administración.",
@@ -222,6 +246,7 @@ class GuardModel extends BaseModel {
             'unit' => $unit,
             'zone' => $zone,
             'phone' => $user['telefonomovil_u'] ?: $user['telefonocasa_u'],
+            'vehicles' => $vehicles,
             'reason' => 'Residente Al Corriente. Acceso Autorizado.',
             'debtAmount' => 0.00,
             'overdueCount' => 0

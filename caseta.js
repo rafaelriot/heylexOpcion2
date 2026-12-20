@@ -491,7 +491,24 @@
       ? 'absolute -bottom-2 -right-2 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-brand-accent text-brand-navy shadow'
       : 'absolute -bottom-2 -right-2 px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-400 text-slate-900 shadow';
 
-    el.resultPlate.textContent = data.vehiclePlate || 'SIN PLACAS / PEATONAL';
+    const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
+    const primaryPlate = data.matchedPlate || data.vehiclePlate || (vehicles[0]?.plate) || 'SIN PLACAS / PEATONAL';
+    el.resultPlate.textContent = primaryPlate;
+    const vehListEl = document.getElementById('result-vehicles-list');
+    if (vehListEl) {
+      if (vehicles.length > 0) {
+        vehListEl.innerHTML = vehicles.map(v => `
+          <div class="px-2 py-1 rounded bg-slate-800/90 border border-slate-700 text-[10px] text-slate-200 flex items-center justify-between gap-1">
+            <span class="font-mono font-bold text-brand-accent">${v.plate}</span>
+            <span class="truncate text-slate-300">${v.brand} ${v.model}${v.color ? ' · ' + v.color : ''}</span>
+          </div>
+        `).join('');
+        vehListEl.classList.remove('hidden');
+      } else {
+        vehListEl.innerHTML = '';
+        vehListEl.classList.add('hidden');
+      }
+    }
     el.resultName.textContent = data.name || data.visitorName || 'Usuario No Identificado';
     el.resultUnit.textContent = data.unit || data.hostUnit || 'General';
     el.resultZone.textContent = data.zone || data.hostZone || 'Residencial Cumbres';
@@ -1413,6 +1430,77 @@
     }
   }
 
+  // =========================================================================
+  // 13. MONITOREO EN VIVO DE ALERTAS DE EMERGENCIA (SOS) EN CASETA
+  // =========================================================================
+  let sosPollTimer = null;
+  let lastSeenSosIds = new Set();
+
+  async function pollCasetaEmergencies() {
+    if (!currentSession || !window.HeylexAPI?.getIncidents) return;
+    const banner = document.getElementById('caseta-sos-banner');
+    const listEl = document.getElementById('caseta-sos-list');
+    if (!banner || !listEl) return;
+
+    try {
+      const alerts = await window.HeylexAPI.getIncidents(currentCommunityId, { onlyActiveEmergencies: true });
+      if (!alerts || alerts.length === 0) {
+        banner.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      let hasNew = false;
+      alerts.forEach(a => {
+        if (!lastSeenSosIds.has(a.id)) {
+          lastSeenSosIds.add(a.id);
+          hasNew = true;
+        }
+      });
+      if (hasNew && typeof playDeniedSound === 'function') {
+        playDeniedSound();
+      }
+
+      listEl.innerHTML = alerts.map(a => `
+        <div class="p-2.5 rounded-xl bg-black/40 border border-rose-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div>
+            <div class="font-black text-white">${a.residentName} · ${a.unit}</div>
+            <div class="text-rose-200 text-[11px]">${a.description}${a.phone ? ' · Tel: ' + a.phone : ''}</div>
+            <div class="text-[10px] font-mono text-rose-300 mt-0.5">${a.createdAt} · Estado: ${a.status.toUpperCase()}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${a.status === 'abierto' ? `<button type="button" class="caseta-sos-act-btn px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-[11px] uppercase" data-id="${a.id}" data-st="en_proceso">En Camino</button>` : ''}
+            <button type="button" class="caseta-sos-act-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[11px] uppercase" data-id="${a.id}" data-st="resuelto">Resolver</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.caseta-sos-act-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          const st = btn.getAttribute('data-st');
+          try {
+            await window.HeylexAPI.updateIncident(id, {
+              status: st,
+              response: st === 'en_proceso' ? 'Oficial de Caseta en camino al domicilio.' : 'Emergencia atendida y controlada por Caseta.'
+            });
+            await pollCasetaEmergencies();
+          } catch (err) {
+            window.HeylexUI?.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
+        });
+      });
+
+      banner.classList.remove('hidden');
+    } catch (_) {}
+  }
+
+  function startSosMonitor() {
+    if (sosPollTimer) clearInterval(sosPollTimer);
+    pollCasetaEmergencies();
+    sosPollTimer = setInterval(pollCasetaEmergencies, 12000);
+  }
+
   // Inicialización robusta independientemente del ciclo de vida del DOM
   function init() {
     initDemoAndLoginHelpers();
@@ -1422,6 +1510,7 @@
     setupEventListeners();
     initDelivery();
     handleQrQueryParam();
+    startSosMonitor();
   }
 
   if (document.readyState === 'loading') {

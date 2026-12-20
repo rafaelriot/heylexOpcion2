@@ -477,6 +477,10 @@
             </div>
 
             <div class="flex items-center gap-2 ml-auto shrink-0">
+              <button id="portal-sos-btn" title="Enviar Alerta de Emergencia SOS a Caseta" class="h-11 px-2.5 sm:h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase flex items-center gap-1 shadow-md transition-all">
+                <span class="material-symbols-outlined text-base">emergency_share</span>
+                <span>SOS</span>
+              </button>
               <button id="portal-account-btn" title="Mi Perfil y Contraseña" class="h-11 px-2.5 sm:h-9 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold uppercase flex items-center gap-1 transition-all">
                 <span class="material-symbols-outlined text-base">lock_reset</span>
                 <span class="hidden sm:inline">Mi Cuenta</span>
@@ -722,6 +726,22 @@
                 </div>
               </div>
 
+              <div id="det-vehicles-card" class="p-4 bg-surface-container-low rounded-xl border border-outline-variant/30 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-primary">directions_car</span>
+                    <span class="font-label-sm text-[11px] font-bold uppercase text-primary tracking-wider">Mis Vehículos y Placas (Caseta)</span>
+                  </div>
+                  <button type="button" id="portal-add-vehicle-btn" class="px-2.5 py-1 rounded-lg bg-primary text-secondary-fixed text-[10px] font-bold uppercase flex items-center gap-1 hover:opacity-95">
+                    <span class="material-symbols-outlined text-xs">add</span>
+                    <span>Agregar Auto</span>
+                  </button>
+                </div>
+                <div id="portal-vehicles-list" class="space-y-2 text-xs">
+                  <div class="text-on-surface-variant text-[11px]">Cargando vehículos registrados...</div>
+                </div>
+              </div>
+
               <div id="det-resident-help-card" class="p-4 bg-surface-container rounded-xl text-xs text-on-surface-variant flex items-center justify-between">
                 <div>
                   <strong>¿Necesitas actualizar tus datos de residente o vehículo?</strong>
@@ -750,10 +770,32 @@
               <div class="space-y-3 pt-3 border-t border-outline-variant/30">
                 <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-base text-emerald-600">deck</span>
-                  <span>Amenidades y Espacios del Fraccionamiento</span>
+                  <span>Amenidades y Reservaciones</span>
                 </h4>
                 <div id="portal-amenidades-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div class="p-4 text-center text-on-surface-variant col-span-full">Cargando amenidades...</div>
+                </div>
+                <div class="pt-2 space-y-2">
+                  <div class="text-[11px] font-bold text-primary uppercase tracking-wider">Mis Reservaciones</div>
+                  <div id="portal-reservations-list" class="space-y-2 text-xs">
+                    <div class="text-on-surface-variant text-[11px]">Sin reservaciones activas.</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-3 pt-3 border-t border-outline-variant/30">
+                <div class="flex items-center justify-between gap-2">
+                  <h4 class="font-headline-sm text-xs font-bold text-primary uppercase tracking-wider flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-base text-amber-600">report_problem</span>
+                    <span>Reportes de Mantenimiento e Incidencias</span>
+                  </h4>
+                  <button type="button" id="portal-new-incident-btn" class="px-2.5 py-1 rounded-lg bg-primary text-secondary-fixed text-[10px] font-bold uppercase flex items-center gap-1">
+                    <span class="material-symbols-outlined text-xs">add</span>
+                    <span>Nuevo Reporte</span>
+                  </button>
+                </div>
+                <div id="portal-incidents-list" class="space-y-2 text-xs">
+                  <div class="text-on-surface-variant text-[11px]">Sin reportes registrados.</div>
                 </div>
               </div>
             </div>
@@ -928,6 +970,9 @@
       switchTab('community');
       loadPortalCommunityExtras();
     });
+    document.getElementById('portal-sos-btn')?.addEventListener('click', handlePortalSosAlert);
+    document.getElementById('portal-add-vehicle-btn')?.addEventListener('click', openAddVehicleModal);
+    document.getElementById('portal-new-incident-btn')?.addEventListener('click', openCreateIncidentModal);
     document.getElementById('portal-account-btn')?.addEventListener('click', () => {
       if (window.HeylexUI?.openAccountModal) {
         window.HeylexUI.openAccountModal((updated) => {
@@ -1081,11 +1126,15 @@
     const genAdminCard = document.getElementById('det-general-admin-card');
     const licBanner = document.getElementById('license-status-banner');
     const finCard = document.getElementById('det-finance-card');
+    const vehCard = document.getElementById('det-vehicles-card');
+    const sosBtn = document.getElementById('portal-sos-btn');
     const helpCard = document.getElementById('det-resident-help-card');
     if (propGrid) propGrid.classList.toggle('hidden', isGeneralAdmin);
     if (genAdminCard) genAdminCard.classList.toggle('hidden', !isGeneralAdmin);
     if (licBanner) licBanner.classList.toggle('hidden', isGeneralAdmin);
     if (finCard) finCard.classList.toggle('hidden', isGeneralAdmin);
+    if (vehCard) vehCard.classList.toggle('hidden', isGeneralAdmin);
+    if (sosBtn) sosBtn.classList.toggle('hidden', isGeneralAdmin);
     if (helpCard) helpCard.classList.toggle('hidden', isGeneralAdmin);
 
     if (!isGeneralAdmin && membership) {
@@ -1104,6 +1153,7 @@
       updateAccessQrState(membership);
       refreshInvitationsList(membership);
       loadResidentFinanceDetails(user);
+      loadResidentVehicles();
       switchTab('access');
     } else {
       if (qrCountdownInterval) clearInterval(qrCountdownInterval);
@@ -2174,22 +2224,359 @@
           const disp = String(a.estado_rec || 'disponible').toLowerCase() === 'disponible';
           const cost = Number(a.costo_rec || 0);
           return `
-            <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-2 shadow-sm">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-bold text-primary text-xs">${a.nombre_rec}</span>
-                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} shrink-0">${a.estado_rec}</span>
+            <div class="p-4 rounded-xl bg-surface-container-low border border-outline-variant/30 space-y-2 shadow-sm flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-primary text-xs">${a.nombre_rec}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${disp ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} shrink-0">${a.estado_rec}</span>
+                </div>
+                <p class="text-[11px] text-on-surface-variant leading-relaxed">${a.descripcion_rec || a.tipo_rec || 'Amenidad residencial'}</p>
               </div>
-              <p class="text-[11px] text-on-surface-variant leading-relaxed">${a.descripcion_rec || a.tipo_rec || 'Amenidad residencial'}</p>
-              <div class="text-[10px] font-semibold text-primary pt-1 border-t border-outline-variant/20 flex items-center justify-between">
-                <span>Capacidad: ${a.capacidad_rec || 1} pers.</span>
-                <span>${cost > 0 ? `$${cost.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN` : 'Sin costo'}</span>
+              <div class="text-[10px] font-semibold text-primary pt-2 border-t border-outline-variant/20 flex items-center justify-between gap-2">
+                <span>Capacidad: ${a.capacidad_rec || 1} pers. · ${cost > 0 ? `$${cost.toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN` : 'Sin costo'}</span>
+                ${disp ? `<button type="button" class="portal-book-amenity-btn px-2.5 py-1 rounded-lg bg-primary text-secondary-fixed font-bold uppercase text-[10px] hover:opacity-95 shrink-0" data-am-id="${a.id_rec}">Reservar</button>` : ''}
               </div>
             </div>
           `;
         }).join('');
+        ameEl.querySelectorAll('.portal-book-amenity-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const am = amenidades.find(x => String(x.id_rec) === String(btn.getAttribute('data-am-id')));
+            if (am) openBookAmenityModal(am);
+          });
+        });
       }
+
+      await Promise.all([loadResidentReservations(), loadResidentIncidents()]);
     } catch (err) {
       comEl.innerHTML = `<div class="p-3 text-error text-xs">No se pudieron cargar los avisos: ${err.message}</div>`;
+    }
+  }
+
+  async function loadResidentReservations() {
+    const el = document.getElementById('portal-reservations-list');
+    if (!el) return;
+    try {
+      const rows = await window.HeylexAPI.getReservations();
+      if (rows.length === 0) {
+        el.innerHTML = `<div class="p-3 text-center text-on-surface-variant bg-surface-container-low rounded-xl text-[11px]">Aún no tienes reservaciones registradas.</div>`;
+        return;
+      }
+      const badgeMap = {
+        confirmada: 'bg-emerald-100 text-emerald-800',
+        pendiente_pago: 'bg-amber-100 text-amber-800',
+        cancelada: 'bg-gray-200 text-gray-600',
+        completada: 'bg-blue-100 text-blue-800'
+      };
+      el.innerHTML = rows.map(r => `
+        <div class="p-3 rounded-xl bg-white border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-primary text-xs">${r.amenidadName}</div>
+            <div class="text-[11px] text-gray-600 font-mono">${r.date} · ${r.startTime}–${r.endTime} · ${r.guests} pers.</div>
+            ${r.cost > 0 ? `<div class="text-[10px] font-bold text-emerald-700">$${Number(r.cost).toFixed(2)} MXN</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 justify-end">
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${badgeMap[r.status] || 'bg-gray-100 text-gray-700'}">${r.status.replace('_', ' ')}</span>
+            ${(r.status === 'pendiente_pago' && r.cuotaId) ? `<button type="button" class="portal-pay-res-btn px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-bold" data-cuota-id="${r.cuotaId}">Pagar</button>` : ''}
+            ${(r.status === 'confirmada' || r.status === 'pendiente_pago') ? `<button type="button" class="portal-cancel-res-btn px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold" data-res-id="${r.id}">Cancelar</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      el.querySelectorAll('.portal-pay-res-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cid = Number(btn.getAttribute('data-cuota-id') || 0);
+          if (cid && window.HeylexPay) {
+            window.HeylexPay.open({ type: 'cuota', cuotaId: cid, onSuccess: () => loadResidentReservations() });
+          }
+        });
+      });
+      el.querySelectorAll('.portal-cancel-res-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-res-id');
+          const ok = await window.HeylexUI.confirm({ title: 'Cancelar Reservación', message: '¿Deseas cancelar esta reservación?', confirmText: 'Sí, Cancelar', cancelText: 'Volver', isDestructive: true });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.updateReservationStatus(id, 'cancelada');
+            await loadResidentReservations();
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
+        });
+      });
+    } catch (e) {
+      el.innerHTML = `<div class="text-rose-600 text-[11px]">${e.message}</div>`;
+    }
+  }
+
+  async function openBookAmenityModal(amenidad) {
+    const today = new Date().toISOString().slice(0, 10);
+    const cost = Number(amenidad.costo_rec || 0);
+    const html = `
+      <div class="space-y-3 text-left">
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+          <div class="font-bold text-primary">${amenidad.nombre_rec}</div>
+          <div class="text-[11px] text-gray-600">Capacidad máx: <strong>${amenidad.capacidad_rec || 10} personas</strong> · ${cost > 0 ? `Costo: <strong>$${cost.toFixed(2)} MXN</strong> (genera cuota automática)` : '<strong>Uso gratuito</strong>'}</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Fecha *</label>
+            <input type="date" id="modal-res-date" value="${today}" min="${today}" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Hora Inicio *</label>
+            <input type="time" id="modal-res-start" value="14:00" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Hora Fin *</label>
+            <input type="time" id="modal-res-end" value="18:00" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs">
+          </div>
+        </div>
+        <div id="modal-res-slots-box" class="p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-[11px] text-gray-600">Consultando horarios ocupados...</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Asistentes</label>
+            <input type="number" id="modal-res-guests" value="8" min="1" max="${amenidad.capacidad_rec || 100}" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Motivo / Notas</label>
+            <input type="text" id="modal-res-notes" placeholder="Ej. Reunión familiar" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs">
+          </div>
+        </div>
+      </div>
+    `;
+
+    const loadSlots = async (modalEl) => {
+      const dateVal = modalEl.querySelector('#modal-res-date')?.value;
+      const box = modalEl.querySelector('#modal-res-slots-box');
+      if (!dateVal || !box) return;
+      try {
+        const slots = await window.HeylexAPI.getReservationSlots(amenidad.id_rec, dateVal);
+        box.innerHTML = slots.length === 0
+          ? `<span class="text-emerald-700 font-semibold">✓ Todos los horarios disponibles para ${dateVal}.</span>`
+          : `<strong class="text-amber-800">Horarios ocupados (${dateVal}):</strong> ` + slots.map(s => `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-mono mr-1">${s.startTime}–${s.endTime}</span>`).join('');
+      } catch (e) {
+        box.textContent = e.message;
+      }
+    };
+
+    const confirmed = await window.HeylexUI.modal({
+      title: `Reservar: ${amenidad.nombre_rec}`,
+      content: html,
+      confirmText: cost > 0 ? 'Reservar y Generar Cuota' : 'Confirmar Reservación',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-lg',
+      onOpen: (modalEl) => {
+        loadSlots(modalEl);
+        modalEl.querySelector('#modal-res-date')?.addEventListener('change', () => loadSlots(modalEl));
+      }
+    });
+    if (!confirmed) return;
+
+    try {
+      const res = await window.HeylexAPI.createReservation({
+        amenidadId: amenidad.id_rec,
+        date: document.getElementById('modal-res-date')?.value,
+        startTime: document.getElementById('modal-res-start')?.value,
+        endTime: document.getElementById('modal-res-end')?.value,
+        guests: Number(document.getElementById('modal-res-guests')?.value || 1),
+        notes: document.getElementById('modal-res-notes')?.value || ''
+      });
+      window.HeylexUI.alert({ title: 'Reservación Registrada', message: res.message, type: 'success' });
+      await loadResidentReservations();
+      const s = window.HeylexAPI.getCurrentSession();
+      if (s?.user) loadResidentFinanceDetails(s.user);
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'No se pudo reservar', message: err.message, type: 'error' });
+    }
+  }
+
+  async function loadResidentVehicles() {
+    const el = document.getElementById('portal-vehicles-list');
+    if (!el) return;
+    try {
+      const list = await window.HeylexAPI.getVehicles();
+      if (list.length === 0) {
+        el.innerHTML = `<div class="text-[11px] text-on-surface-variant">No tienes vehículos registrados aún. Regístralos para identificación rápida en Caseta.</div>`;
+        return;
+      }
+      el.innerHTML = list.map(v => `
+        <div class="p-2.5 rounded-lg bg-white border border-gray-200 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-mono font-black text-primary px-2 py-0.5 rounded bg-blue-50 border border-blue-200 mr-1.5">${v.plate}</span>
+            <span class="font-bold text-gray-800">${v.brand} ${v.model}</span>
+            <span class="text-[11px] text-gray-500">${v.color ? ' · ' + v.color : ''}${v.year ? ' (' + v.year + ')' : ''}</span>
+          </div>
+          <button type="button" class="portal-del-veh-btn text-rose-600 hover:text-rose-800 p-1" data-veh-id="${v.id}" title="Eliminar vehículo">
+            <span class="material-symbols-outlined text-base">delete</span>
+          </button>
+        </div>
+      `).join('');
+      el.querySelectorAll('.portal-del-veh-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const ok = await window.HeylexUI.confirm({ title: 'Eliminar Vehículo', message: '¿Deseas dar de baja este vehículo de tu padrón?', confirmText: 'Eliminar', cancelText: 'Cancelar', isDestructive: true });
+          if (!ok) return;
+          try {
+            await window.HeylexAPI.deleteVehicle(btn.getAttribute('data-veh-id'));
+            await loadResidentVehicles();
+          } catch (err) {
+            window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+          }
+        });
+      });
+    } catch (e) {
+      el.innerHTML = `<div class="text-rose-600 text-[11px]">${e.message}</div>`;
+    }
+  }
+
+  async function openAddVehicleModal() {
+    const html = `
+      <div class="space-y-3 text-left">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Placas *</label>
+            <input type="text" id="modal-veh-plate" placeholder="Ej. WLA-458-A" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-mono uppercase">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Año</label>
+            <input type="text" id="modal-veh-year" placeholder="Ej. 2024" maxlength="4" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Marca *</label>
+            <input type="text" id="modal-veh-brand" placeholder="Ej. Toyota" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Modelo *</label>
+            <input type="text" id="modal-veh-model" placeholder="Ej. Corolla" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Color</label>
+            <input type="text" id="modal-veh-color" placeholder="Ej. Blanco" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">TAG / Calcomanía</label>
+            <input type="text" id="modal-veh-tag" placeholder="Opcional" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs font-mono">
+          </div>
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({ title: 'Registrar Vehículo Autorizado', content: html, confirmText: 'Guardar Vehículo', cancelText: 'Cancelar', maxWidth: 'max-w-md' });
+    if (!ok) return;
+    try {
+      await window.HeylexAPI.createVehicle({
+        plate: document.getElementById('modal-veh-plate')?.value || '',
+        brand: document.getElementById('modal-veh-brand')?.value || '',
+        model: document.getElementById('modal-veh-model')?.value || '',
+        color: document.getElementById('modal-veh-color')?.value || '',
+        year: document.getElementById('modal-veh-year')?.value || '',
+        tag: document.getElementById('modal-veh-tag')?.value || ''
+      });
+      await loadResidentVehicles();
+      window.HeylexUI.toast({ title: 'Vehículo Registrado', message: 'Tu placa ya es visible para los oficiales en Caseta.', type: 'success' });
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'No se pudo registrar', message: err.message, type: 'error' });
+    }
+  }
+
+  async function loadResidentIncidents() {
+    const el = document.getElementById('portal-incidents-list');
+    if (!el) return;
+    try {
+      const rows = await window.HeylexAPI.getIncidents();
+      if (rows.length === 0) {
+        el.innerHTML = `<div class="p-3 text-center text-on-surface-variant bg-surface-container-low rounded-xl text-[11px]">No has enviado reportes de incidencias.</div>`;
+        return;
+      }
+      const stCls = { abierto: 'bg-amber-100 text-amber-800', en_proceso: 'bg-blue-100 text-blue-800', resuelto: 'bg-emerald-100 text-emerald-800', cerrado: 'bg-gray-200 text-gray-600' };
+      el.innerHTML = rows.map(i => `
+        <div class="p-3 rounded-xl bg-white border ${i.type === 'emergencia' ? 'border-rose-300 bg-rose-50/40' : 'border-gray-200'} space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-xs ${i.type === 'emergencia' ? 'text-rose-700' : 'text-primary'}">${i.title}</span>
+            <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${stCls[i.status] || 'bg-gray-100'}">${i.status.replace('_', ' ')}</span>
+          </div>
+          <p class="text-[11px] text-gray-600">${i.description}</p>
+          ${i.response ? `<div class="text-[11px] text-emerald-800 bg-emerald-50 rounded-lg px-2.5 py-1.5 border border-emerald-200"><strong>Respuesta:</strong> ${i.response}</div>` : ''}
+        </div>
+      `).join('');
+    } catch (e) {
+      el.innerHTML = `<div class="text-rose-600 text-[11px]">${e.message}</div>`;
+    }
+  }
+
+  async function openCreateIncidentModal() {
+    const html = `
+      <div class="space-y-3 text-left">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Tipo *</label>
+            <select id="modal-inc-type" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs font-semibold">
+              <option value="mantenimiento">Mantenimiento</option>
+              <option value="seguridad">Seguridad</option>
+              <option value="ruido">Ruido / Convivencia</option>
+              <option value="otro">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Prioridad</label>
+            <select id="modal-inc-prio" class="w-full h-9 px-2.5 rounded-lg border border-gray-300 text-xs font-semibold">
+              <option value="media">Media</option>
+              <option value="alta">Alta</option>
+              <option value="baja">Baja</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Título *</label>
+          <input type="text" id="modal-inc-title" placeholder="Ej. Luminaria fundida en glorieta" class="w-full h-9 px-3 rounded-lg border border-gray-300 text-xs">
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase text-gray-700 mb-1">Descripción *</label>
+          <textarea id="modal-inc-desc" rows="3" placeholder="Detalla la situación y ubicación..." class="w-full p-2.5 rounded-lg border border-gray-300 text-xs"></textarea>
+        </div>
+      </div>
+    `;
+    const ok = await window.HeylexUI.modal({ title: 'Reportar Incidencia', content: html, confirmText: 'Enviar Reporte', cancelText: 'Cancelar', maxWidth: 'max-w-md' });
+    if (!ok) return;
+    try {
+      const res = await window.HeylexAPI.createIncident({
+        type: document.getElementById('modal-inc-type')?.value || 'mantenimiento',
+        priority: document.getElementById('modal-inc-prio')?.value || 'media',
+        title: document.getElementById('modal-inc-title')?.value || '',
+        description: document.getElementById('modal-inc-desc')?.value || ''
+      });
+      window.HeylexUI.alert({ title: 'Reporte Registrado', message: res.message, type: 'success' });
+      await loadResidentIncidents();
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error', message: err.message, type: 'error' });
+    }
+  }
+
+  async function handlePortalSosAlert() {
+    const ok = await window.HeylexUI.confirm({
+      title: 'Enviar Alerta de Emergencia SOS',
+      message: 'Esto enviará una alerta sonora y visual inmediata al oficial en Caseta con tu nombre, unidad y teléfono.\n\n¿Confirmas que necesitas apoyo inmediato?',
+      confirmText: 'SÍ, ENVIAR ALERTA SOS',
+      cancelText: 'Cancelar',
+      isDestructive: true
+    });
+    if (!ok) return;
+    try {
+      const session = window.HeylexAPI.getCurrentSession();
+      const unit = session?.user?.community?.unit || session?.user?.unit || 'Domicilio del residente';
+      const res = await window.HeylexAPI.createIncident({
+        type: 'emergencia',
+        priority: 'critica',
+        title: `ALERTA SOS — ${unit}`,
+        description: 'El residente activó el botón de emergencia desde el portal móvil. Se requiere apoyo inmediato en domicilio.',
+        location: unit
+      });
+      window.HeylexUI.alert({ title: 'Alerta SOS Enviada', message: res.message, type: 'warning' });
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error al enviar SOS', message: err.message, type: 'error' });
     }
   }
 

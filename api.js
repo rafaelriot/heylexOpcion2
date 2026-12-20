@@ -2701,6 +2701,119 @@ const HeylexAPI = (function () {
       const mime = resp.headers.get('Content-Type') || 'application/octet-stream';
       const blob = await resp.blob();
       return { url: URL.createObjectURL(blob), mime };
+    },
+
+    // ==================== PAQUETE B: RESERVACIONES, VEHÍCULOS E INCIDENCIAS/SOS ====================
+    async getReservations(communityId = null, { amenidadId = null, date = '', status = '' } = {}) {
+      const qs = new URLSearchParams({ action: 'reservations' });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      if (amenidadId) qs.set('amenidadId', String(amenidadId));
+      if (date) qs.set('date', date);
+      if (status) qs.set('status', status);
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las reservaciones.');
+      return data.reservations || [];
+    },
+
+    async getReservationSlots(amenidadId, date, communityId = null) {
+      const qs = new URLSearchParams({ action: 'reservations', slots: '1', amenidadId: String(amenidadId), date });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo consultar disponibilidad.');
+      return data.slots || [];
+    },
+
+    async createReservation(payload) {
+      const resp = await apiFetch('backend/api.php?action=reservations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo registrar la reservación.');
+      return data;
+    },
+
+    async updateReservationStatus(id, status = 'cancelada') {
+      const resp = await apiFetch(`backend/api.php?action=reservations&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la reservación.');
+      return data.reservation;
+    },
+
+    async getVehicles(communityId = null, search = '') {
+      const qs = new URLSearchParams({ action: 'vehicles', search: search || '' });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar los vehículos.');
+      return data.vehicles || [];
+    },
+
+    async createVehicle(payload) {
+      const body = { ...payload };
+      if (body.communityId) body.communityId = resolveServiceId(body.communityId);
+      const resp = await apiFetch('backend/api.php?action=vehicles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo registrar el vehículo.');
+      return data.vehicle;
+    },
+
+    async deleteVehicle(id) {
+      const resp = await apiFetch(`backend/api.php?action=vehicles&id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo eliminar el vehículo.');
+      return data;
+    },
+
+    async getIncidents(communityId = null, { status = '', type = '', onlyActiveEmergencies = false } = {}) {
+      const qs = new URLSearchParams({ action: 'incidents' });
+      if (communityId) { const idSe = resolveServiceId(communityId); if (idSe) qs.set('id_se', String(idSe)); }
+      if (status) qs.set('status', status);
+      if (type) qs.set('type', type);
+      if (onlyActiveEmergencies) qs.set('onlyActiveEmergencies', '1');
+      const resp = await apiFetch(`backend/api.php?${qs.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudieron cargar las incidencias.');
+      return data.incidents || [];
+    },
+
+    async createIncident(payload) {
+      const body = { ...payload };
+      if (body.communityId) body.communityId = resolveServiceId(body.communityId);
+      const resp = await apiFetch('backend/api.php?action=incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo enviar el reporte.');
+      return data;
+    },
+
+    async updateIncident(id, payload) {
+      const resp = await apiFetch(`backend/api.php?action=incidents&id=${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...payload })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo actualizar la incidencia.');
+      return data.incident;
     }
   };
 })();
