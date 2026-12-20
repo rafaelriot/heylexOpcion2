@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="es" class="light">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HEYLEX | Panel de Administración y Control de Licencias</title>
-  
+
   <!-- PWA & Mobile App Support -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#002546">
@@ -15,25 +16,52 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="HEYLEX Admin">
-  
+
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
-  
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
+    rel="stylesheet">
+
   <!-- Compiled Tailwind CSS -->
   <link rel="stylesheet" href="dist/app.min.css?v=20261127l">
   <link rel="stylesheet" href="admin-layout.css?v=20261219d">
   <style>
-    body { font-family: 'Montserrat', sans-serif; }
-    .badge-active { background-color: rgba(212, 240, 52, 0.25); color: #002546; border: 1px solid #b9d307; }
-    .badge-suspended { background-color: #ffdad6; color: #ba1a1a; border: 1px solid #ffb4ab; }
+    body {
+      font-family: 'Montserrat', sans-serif;
+    }
+
+    .badge-active {
+      background-color: rgba(212, 240, 52, 0.25);
+      color: #002546;
+      border: 1px solid #b9d307;
+    }
+
+    .badge-suspended {
+      background-color: #ffdad6;
+      color: #ba1a1a;
+      border: 1px solid #ffb4ab;
+    }
+
     /* Mobile Card View Tables (< 768px) */
     @media (max-width: 767px) {
-      table.mobile-card-table { min-width: 0 !important; width: 100% !important; }
-      table.mobile-card-table thead { display: none; }
-      table.mobile-card-table tbody { display: flex; flex-direction: column; gap: 0.75rem; }
+      table.mobile-card-table {
+        min-width: 0 !important;
+        width: 100% !important;
+      }
+
+      table.mobile-card-table thead {
+        display: none;
+      }
+
+      table.mobile-card-table tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
       table.mobile-card-table tbody tr {
         display: block;
         background: #ffffff;
@@ -42,6 +70,7 @@
         padding: 0.5rem 0.75rem;
         box-shadow: 0 1px 3px rgba(0, 37, 70, 0.05);
       }
+
       table.mobile-card-table tbody td {
         display: flex;
         align-items: center;
@@ -52,9 +81,22 @@
         text-align: right;
         white-space: normal !important;
       }
-      table.mobile-card-table tbody td:last-child { border-bottom: none; padding-top: 0.6rem !important; }
-      table.mobile-card-table tbody td[colspan] { display: block; text-align: center; border-bottom: none; }
-      table.mobile-card-table tbody td[colspan]::before { display: none; }
+
+      table.mobile-card-table tbody td:last-child {
+        border-bottom: none;
+        padding-top: 0.6rem !important;
+      }
+
+      table.mobile-card-table tbody td[colspan] {
+        display: block;
+        text-align: center;
+        border-bottom: none;
+      }
+
+      table.mobile-card-table tbody td[colspan]::before {
+        display: none;
+      }
+
       table.mobile-card-table tbody td::before {
         content: attr(data-label);
         font-size: 10px;
@@ -66,10 +108,14 @@
         flex-shrink: 0;
         max-width: 42%;
       }
-      table.mobile-card-table tbody td > div { min-width: 0; }
+
+      table.mobile-card-table tbody td>div {
+        min-width: 0;
+      }
     }
   </style>
 </head>
+
 <body class="admin-body bg-surface text-[#191c1e] min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- LOGIN-ONLY TOP NAVBAR (oculto automáticamente al iniciar sesión) -->
@@ -77,7 +123,8 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         <a href="index.html" class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-secondary-fixed text-primary flex items-center justify-center font-bold shadow-sm">
+          <div
+            class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-secondary-fixed text-primary flex items-center justify-center font-bold shadow-sm">
             <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">admin_panel_settings</span>
           </div>
           <div class="flex flex-col">
@@ -92,7 +139,8 @@
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
-        <a href="caseta.html" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all">
+        <a href="caseta.html"
+          class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-bold uppercase tracking-wider bg-secondary-fixed text-primary hover:bg-lime-400 shadow-sm transition-all">
           <span class="material-symbols-outlined text-sm font-bold">shield_person</span>
           <span>Caseta Guardia</span>
         </a>
@@ -106,56 +154,62 @@
     <!-- LOGIN CARD (WHEN NOT AUTHENTICATED) -->
     <div id="admin-login-view" class="max-w-md mx-auto my-12 px-4">
       <div class="bg-white p-8 rounded-2xl shadow-xl border border-gray-200">
-      <div class="text-center mb-6">
-        <div class="w-14 h-14 bg-primary text-secondary-fixed rounded-2xl flex items-center justify-center mx-auto mb-3 shadow">
-          <span class="material-symbols-outlined text-3xl">lock</span>
+        <div class="text-center mb-6">
+          <div
+            class="w-14 h-14 bg-primary text-secondary-fixed rounded-2xl flex items-center justify-center mx-auto mb-3 shadow">
+            <span class="material-symbols-outlined text-3xl">lock</span>
+          </div>
+          <h2 class="text-xl font-bold text-primary">Acceso para Administradores</h2>
+          <p class="text-xs text-gray-500 mt-1">Ingresa con tus credenciales de comité o administración del
+            fraccionamiento.</p>
         </div>
-        <h2 class="text-xl font-bold text-primary">Acceso para Administradores</h2>
-        <p class="text-xs text-gray-500 mt-1">Ingresa con tus credenciales de comité o administración del fraccionamiento.</p>
-      </div>
 
-      <div id="admin-login-error" class="hidden mb-4 p-3 rounded-lg bg-error-container text-error text-xs font-semibold flex items-center gap-2">
-        <span class="material-symbols-outlined text-sm">error</span>
-        <span id="admin-login-error-msg">Error de acceso</span>
-      </div>
-
-      <form id="admin-login-form" class="space-y-4">
-        <div>
-          <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Correo de Administrador</label>
-          <input type="email" id="admin-email" required placeholder="admin@fraccionamiento.mx" 
-            class="w-full h-11 px-3.5 rounded-lg border border-gray-300 text-base sm:text-sm outline-none focus:border-primary">
+        <div id="admin-login-error"
+          class="hidden mb-4 p-3 rounded-lg bg-error-container text-error text-xs font-semibold flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">error</span>
+          <span id="admin-login-error-msg">Error de acceso</span>
         </div>
-        <div>
-          <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Contraseña</label>
-          <div class="relative">
-            <input type="password" id="admin-password" required placeholder="Ingresa tu contraseña" 
-              class="w-full h-11 pl-3.5 pr-12 rounded-lg border border-gray-300 text-base sm:text-sm outline-none focus:border-primary">
-            <button type="button" id="toggle-admin-password" aria-label="Mostrar u ocultar contraseña"
-              onclick="var i=document.getElementById('admin-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
-              class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-gray-500 hover:text-primary transition-colors">
-              <span class="material-symbols-outlined text-lg">visibility</span>
+
+        <form id="admin-login-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Correo de Administrador</label>
+            <input type="email" id="admin-email" required placeholder="admin@fraccionamiento.mx"
+              class="w-full h-11 px-3.5 rounded-lg border border-gray-300 text-base sm:text-sm outline-none focus:border-primary">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Contraseña</label>
+            <div class="relative">
+              <input type="password" id="admin-password" required placeholder="Ingresa tu contraseña"
+                class="w-full h-11 pl-3.5 pr-12 rounded-lg border border-gray-300 text-base sm:text-sm outline-none focus:border-primary">
+              <button type="button" id="toggle-admin-password" aria-label="Mostrar u ocultar contraseña"
+                onclick="var i=document.getElementById('admin-password'),s=this.querySelector('span');if(i){var h=i.type==='password';i.type=h?'text':'password';if(s)s.textContent=h?'visibility_off':'visibility';}"
+                class="absolute right-0 top-0 z-10 h-11 w-11 flex items-center justify-center text-gray-500 hover:text-primary transition-colors">
+                <span class="material-symbols-outlined text-lg">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="admin-demo-box"
+            class="hidden p-3 bg-gray-50 rounded-lg border border-gray-200 text-[11px] text-gray-600 space-y-1">
+            <div class="font-bold text-primary flex items-center gap-1">
+              <span class="material-symbols-outlined text-xs text-secondary">info</span> Modo local / demostración:
+            </div>
+            <div>• <strong>admin@heylex.mx</strong> (Administrador) · <strong>admin123</strong></div>
+          </div>
+
+          <button type="submit"
+            class="w-full h-11 bg-primary text-secondary-fixed hover:bg-primary-container font-bold text-xs uppercase rounded-lg shadow transition-all flex items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-lg">login</span>
+            <span>Entrar al Panel de Control</span>
+          </button>
+
+          <div class="pt-1 text-center">
+            <button type="button" id="admin-forgot-pass-btn"
+              class="text-xs font-semibold text-gray-500 hover:text-primary hover:underline">
+              ¿Olvidaste tu contraseña? Solicitar soporte
             </button>
           </div>
-        </div>
-
-        <div id="admin-demo-box" class="hidden p-3 bg-gray-50 rounded-lg border border-gray-200 text-[11px] text-gray-600 space-y-1">
-          <div class="font-bold text-primary flex items-center gap-1">
-            <span class="material-symbols-outlined text-xs text-secondary">info</span> Modo local / demostración:
-          </div>
-          <div>• <strong>admin@heylex.mx</strong> (Administrador) · <strong>admin123</strong></div>
-        </div>
-
-        <button type="submit" class="w-full h-11 bg-primary text-secondary-fixed hover:bg-primary-container font-bold text-xs uppercase rounded-lg shadow transition-all flex items-center justify-center gap-2">
-          <span class="material-symbols-outlined text-lg">login</span>
-          <span>Entrar al Panel de Control</span>
-        </button>
-
-        <div class="pt-1 text-center">
-          <button type="button" id="admin-forgot-pass-btn" class="text-xs font-semibold text-gray-500 hover:text-primary hover:underline">
-            ¿Olvidaste tu contraseña? Solicitar soporte
-          </button>
-        </div>
-      </form>
+        </form>
       </div>
     </div>
 
@@ -172,7 +226,8 @@
           <div class="admin-switcher-box">
             <div class="admin-brand-mark">HLX</div>
             <div class="min-w-0 flex-1">
-              <label for="community-selector" class="block text-[9px] font-bold uppercase tracking-wider text-gray-400 leading-none mb-1">Fraccionamiento</label>
+              <label for="community-selector"
+                class="block text-[9px] font-bold uppercase tracking-wider text-gray-400 leading-none mb-1">Fraccionamiento</label>
               <select id="community-selector" class="admin-switcher-select">
                 <!-- Dynamically populated -->
               </select>
@@ -207,31 +262,38 @@
           <div>
             <div class="sidebar-group-title">Comunidad</div>
             <div class="sidebar-group-list">
-              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="users" data-config-label="Usuarios y Personal">
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="users"
+                data-config-label="Usuarios y Personal">
                 <span class="material-symbols-outlined">manage_accounts</span>
                 <span>Usuarios y Personal</span>
               </button>
-              <button id="config-item-enrollment" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="enrollment" data-config-label="Códigos de Invitación">
+              <button id="config-item-enrollment" type="button" class="sidebar-nav-item config-menu-item"
+                data-config-tab="enrollment" data-config-label="Códigos de Invitación">
                 <span class="material-symbols-outlined">key</span>
                 <span>Códigos de Invitación</span>
               </button>
-              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="comunicados" data-config-label="Comunicados Oficiales">
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="comunicados"
+                data-config-label="Comunicados Oficiales">
                 <span class="material-symbols-outlined">campaign</span>
                 <span>Comunicados y Avisos</span>
               </button>
-              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="amenidades" data-config-label="Amenidades y Espacios">
+              <button type="button" class="sidebar-nav-item config-menu-item" data-config-tab="amenidades"
+                data-config-label="Amenidades y Espacios">
                 <span class="material-symbols-outlined">deck</span>
                 <span>Amenidades y Espacios</span>
               </button>
-              <button id="config-item-reservations" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="reservations" data-config-label="Reservaciones">
+              <button id="config-item-reservations" type="button" class="sidebar-nav-item config-menu-item"
+                data-config-tab="reservations" data-config-label="Reservaciones">
                 <span class="material-symbols-outlined">event_available</span>
                 <span>Reservaciones</span>
               </button>
-              <button id="config-item-vehicles" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="vehicles" data-config-label="Padrón de Vehículos">
+              <button id="config-item-vehicles" type="button" class="sidebar-nav-item config-menu-item"
+                data-config-tab="vehicles" data-config-label="Padrón de Vehículos">
                 <span class="material-symbols-outlined">directions_car</span>
                 <span>Vehículos y Placas</span>
               </button>
-              <button id="config-item-incidents" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="incidents" data-config-label="Incidencias y SOS">
+              <button id="config-item-incidents" type="button" class="sidebar-nav-item config-menu-item"
+                data-config-tab="incidents" data-config-label="Incidencias y SOS">
                 <span class="material-symbols-outlined">emergency_share</span>
                 <span>Incidencias y SOS</span>
               </button>
@@ -239,7 +301,8 @@
                 <span class="material-symbols-outlined">account_balance</span>
                 <span>Datos SPEI y Contacto</span>
               </button>
-              <button id="config-item-audit" type="button" class="sidebar-nav-item config-menu-item" data-config-tab="audit" data-config-label="Auditoría Administrativa">
+              <button id="config-item-audit" type="button" class="sidebar-nav-item config-menu-item"
+                data-config-tab="audit" data-config-label="Auditoría Administrativa">
                 <span class="material-symbols-outlined">policy</span>
                 <span>Auditoría</span>
               </button>
@@ -249,15 +312,18 @@
           <div id="sidebar-group-platform" class="hidden">
             <div class="sidebar-group-title">Plataforma Global</div>
             <div class="sidebar-group-list">
-              <button id="config-item-licenses" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="licenses" data-config-label="Planes y Licencias">
+              <button id="config-item-licenses" type="button" class="sidebar-nav-item config-menu-item hidden"
+                data-config-tab="licenses" data-config-label="Planes y Licencias">
                 <span class="material-symbols-outlined">workspace_premium</span>
                 <span>Planes y Licencias</span>
               </button>
-              <button id="config-item-communities" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="communities" data-config-label="Fraccionamientos">
+              <button id="config-item-communities" type="button" class="sidebar-nav-item config-menu-item hidden"
+                data-config-tab="communities" data-config-label="Fraccionamientos">
                 <span class="material-symbols-outlined">location_city</span>
                 <span>Fraccionamientos</span>
               </button>
-              <button id="config-item-leads" type="button" class="sidebar-nav-item config-menu-item hidden" data-config-tab="leads" data-config-label="Cotizaciones B2B">
+              <button id="config-item-leads" type="button" class="sidebar-nav-item config-menu-item hidden"
+                data-config-tab="leads" data-config-label="Cotizaciones B2B">
                 <span class="material-symbols-outlined">request_quote</span>
                 <span>Cotizaciones B2B</span>
               </button>
@@ -267,11 +333,13 @@
 
         <!-- Sidebar Bottom Actions -->
         <div class="admin-sidebar-footer">
-          <a id="header-caseta-link" href="caseta.html" class="sidebar-caseta-btn" title="Ir al Módulo de Guardia en Caseta">
+          <a id="header-caseta-link" href="caseta.html" class="sidebar-caseta-btn"
+            title="Ir al Módulo de Guardia en Caseta">
             <span class="material-symbols-outlined text-base">shield_person</span>
             <span>Caseta Guardia</span>
           </a>
-          <button id="config-item-account" type="button" class="sidebar-nav-item" style="padding:7px 10px;font-size:12px;">
+          <button id="config-item-account" type="button" class="sidebar-nav-item"
+            style="padding:7px 10px;font-size:12px;">
             <span class="material-symbols-outlined" style="font-size:17px;">lock_reset</span>
             <span>Mi Perfil y Contraseña</span>
           </button>
@@ -301,31 +369,39 @@
           </div>
 
           <div class="admin-topbar-right">
-            <a id="topbar-caseta-link" href="caseta.html" class="topbar-caseta-mobile-btn" title="Ir al Módulo de Guardia en Caseta">
+            <a id="topbar-caseta-link" href="caseta.html" class="topbar-caseta-mobile-btn"
+              title="Ir al Módulo de Guardia en Caseta">
               <span class="material-symbols-outlined text-base">shield_person</span>
               <span>Caseta</span>
             </a>
-            <div id="db-health-badge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-gray-100 text-gray-500 border border-gray-200">
+            <div id="db-health-badge"
+              class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-gray-100 text-gray-500 border border-gray-200">
               <span class="w-2 h-2 rounded-full bg-gray-400"></span>
               <span>Verificando BD...</span>
             </div>
             <!-- Notification Bell Popover -->
             <div id="admin-notif-wrap" class="relative">
-              <button type="button" id="admin-notif-btn" title="Notificaciones y alertas SMTP" class="relative w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary flex items-center justify-center transition-all">
+              <button type="button" id="admin-notif-btn" title="Notificaciones y alertas SMTP"
+                class="relative w-9 h-9 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary flex items-center justify-center transition-all">
                 <span class="material-symbols-outlined text-lg">notifications</span>
-                <span id="admin-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
+                <span id="admin-notif-badge"
+                  class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
               </button>
-              <div id="admin-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
+              <div id="admin-notif-dropdown"
+                class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
                 <div class="px-4 py-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2 min-w-0">
                     <span class="material-symbols-outlined text-primary text-base">notifications_active</span>
                     <span class="font-bold text-xs text-primary">Notificaciones</span>
-                    <span id="admin-smtp-pill" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gray-200 text-gray-600 whitespace-nowrap shrink-0">In-App</span>
+                    <span id="admin-smtp-pill"
+                      class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-gray-200 text-gray-600 whitespace-nowrap shrink-0">In-App</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" id="admin-notif-test-smtp-btn" class="text-[10px] font-bold text-blue-700 hover:underline">SMTP</button>
+                    <button type="button" id="admin-notif-test-smtp-btn"
+                      class="text-[10px] font-bold text-blue-700 hover:underline">SMTP</button>
                     <span class="text-gray-300">·</span>
-                    <button type="button" id="admin-notif-mark-all-btn" class="text-[10px] font-bold text-primary hover:underline">Marcar leídas</button>
+                    <button type="button" id="admin-notif-mark-all-btn"
+                      class="text-[10px] font-bold text-primary hover:underline">Marcar leídas</button>
                   </div>
                 </div>
                 <div id="admin-notif-list" class="max-h-80 overflow-y-auto divide-y divide-gray-100 text-xs">
@@ -338,8 +414,10 @@
                 <span class="material-symbols-outlined text-base">person</span>
               </div>
               <div class="hidden sm:flex flex-col leading-tight min-w-0">
-                <span id="admin-header-user-name" class="text-[11px] font-bold text-primary truncate max-w-[160px]"></span>
-                <span id="admin-header-user-role" class="text-[9px] font-bold uppercase tracking-wider text-gray-500 truncate"></span>
+                <span id="admin-header-user-name"
+                  class="text-[11px] font-bold text-primary truncate max-w-[160px]"></span>
+                <span id="admin-header-user-role"
+                  class="text-[9px] font-bold uppercase tracking-wider text-gray-500 truncate"></span>
               </div>
             </div>
             <span id="current-admin-name" class="hidden"></span>
@@ -349,1157 +427,1365 @@
         <!-- WORKSPACE CONTENT -->
         <div class="admin-workspace">
 
-      <!-- LICENSE INACTIVE / ACTIVATION BANNER -->
-      <div id="license-inactive-banner" class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
-        <div class="flex items-start gap-3">
-          <span class="material-symbols-outlined text-amber-600 text-2xl shrink-0 mt-0.5">gpp_bad</span>
-          <div>
-            <h3 class="text-sm font-bold text-amber-950">Licencia del Fraccionamiento Inactiva</h3>
-            <p id="license-inactive-msg" class="text-xs text-amber-800 mt-0.5">
-              Todas las herramientas del panel están inhabilitadas hasta activar una licencia pagada. Ingresa el código asignado por el Administrador General para desbloquear el dashboard.
-            </p>
-          </div>
-        </div>
-        <form id="activate-license-form" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-          <input type="text" id="activate-license-code-input" required placeholder="Código ej. HLX-2026-..."
-            class="h-10 px-3.5 rounded-xl border border-amber-300 bg-white text-xs font-mono uppercase text-primary focus:border-primary outline-none min-w-[210px]">
-          <button type="submit" id="activate-license-submit-btn"
-            class="h-10 px-4 rounded-xl bg-primary text-secondary-fixed hover:bg-primary-container text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all">
-            <span class="material-symbols-outlined text-base">vpn_key</span>
-            <span>Activar Licencia</span>
-          </button>
-          <button type="button" id="btn-pay-license-banner"
-            class="h-10 px-4 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all">
-            <span class="material-symbols-outlined text-base">credit_card</span>
-            <span>Pagar en Línea</span>
-          </button>
-        </form>
-      </div>
-
-      <!-- OVERVIEW WIDGETS (Plan + KPIs — visibles en vista principal Residentes para máxima amplitud en el resto) -->
-      <div id="admin-overview-widgets">
-
-      <!-- PLAN & RESIDENT ACTIVATION QUOTA BANNER -->
-      <div id="community-plan-banner" class="hidden bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div class="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
-          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl">workspace_premium</span>
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span id="banner-plan-name" class="text-xs sm:text-sm font-extrabold text-primary truncate">Plan Residencial</span>
-              <span id="banner-plan-status" class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-lime-100 text-[#3f4a00]">Activa</span>
+          <!-- LICENSE INACTIVE / ACTIVATION BANNER -->
+          <div id="license-inactive-banner"
+            class="hidden bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+            <div class="flex items-start gap-3">
+              <span class="material-symbols-outlined text-amber-600 text-2xl shrink-0 mt-0.5">gpp_bad</span>
+              <div>
+                <h3 class="text-sm font-bold text-amber-950">Licencia del Fraccionamiento Inactiva</h3>
+                <p id="license-inactive-msg" class="text-xs text-amber-800 mt-0.5">
+                  Todas las herramientas del panel están inhabilitadas hasta activar una licencia pagada. Ingresa el
+                  código asignado por el Administrador General para desbloquear el dashboard.
+                </p>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-gray-500 mt-0.5">
-              <span class="inline-flex items-center gap-1 font-mono">
-                <span class="text-gray-400">Clave:</span>
-                <strong id="banner-plan-key" class="text-primary select-all">—</strong>
-                <button type="button" id="btn-copy-license-key" class="text-gray-400 hover:text-primary p-0.5" title="Copiar clave de licencia">
-                  <span class="material-symbols-outlined text-xs">content_copy</span>
+            <form id="activate-license-form"
+              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <input type="text" id="activate-license-code-input" required placeholder="Código ej. HLX-2026-..."
+                class="h-10 px-3.5 rounded-xl border border-amber-300 bg-white text-xs font-mono uppercase text-primary focus:border-primary outline-none min-w-[210px]">
+              <button type="submit" id="activate-license-submit-btn"
+                class="h-10 px-4 rounded-xl bg-primary text-secondary-fixed hover:bg-primary-container text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                <span class="material-symbols-outlined text-base">vpn_key</span>
+                <span>Activar Licencia</span>
+              </button>
+              <button type="button" id="btn-pay-license-banner"
+                class="h-10 px-4 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all">
+                <span class="material-symbols-outlined text-base">credit_card</span>
+                <span>Pagar en Línea</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- OVERVIEW WIDGETS (Plan + KPIs — visibles en vista principal Residentes para máxima amplitud en el resto) -->
+          <div id="admin-overview-widgets">
+
+            <!-- PLAN & RESIDENT ACTIVATION QUOTA BANNER -->
+            <div id="community-plan-banner"
+              class="hidden bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl">workspace_premium</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span id="banner-plan-name" class="text-xs sm:text-sm font-extrabold text-primary truncate">Plan
+                      Residencial</span>
+                    <span id="banner-plan-status"
+                      class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-lime-100 text-[#3f4a00]">Activa</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-gray-500 mt-0.5">
+                    <span class="inline-flex items-center gap-1 font-mono">
+                      <span class="text-gray-400">Clave:</span>
+                      <strong id="banner-plan-key" class="text-primary select-all">—</strong>
+                      <button type="button" id="btn-copy-license-key" class="text-gray-400 hover:text-primary p-0.5"
+                        title="Copiar clave de licencia">
+                        <span class="material-symbols-outlined text-xs">content_copy</span>
+                      </button>
+                    </span>
+                    <span id="banner-plan-valid-until" class="text-[11px] text-gray-500">Vigencia: —</span>
+                    <button type="button" id="btn-renew-license-online"
+                      class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase transition-all shadow-xs">
+                      <span class="material-symbols-outlined text-xs">credit_card</span>
+                      <span>Pagar / Renovar</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="w-full md:w-72 shrink-0 space-y-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-gray-600 uppercase tracking-wide">Cupo de Residentes</span>
+                  <span id="banner-plan-usage-text" class="font-extrabold text-primary">0 / 0</span>
+                </div>
+                <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div id="banner-plan-progress-bar"
+                    class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div id="banner-plan-available-text" class="text-[10px] text-gray-500 text-right font-semibold">0
+                  lugares disponibles · Guardias y Admins no consumen cupo</div>
+              </div>
+            </div>
+
+            <!-- KPI METRIC CARDS (2x2 en móvil, 4 cols en escritorio) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+
+              <!-- KPI 1: Total Residentes -->
+              <div
+                class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-primary flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl">groups</span>
+                </div>
+                <div class="min-w-0">
+                  <span
+                    class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Total
+                    Lotes</span>
+                  <div id="kpi-total-residents" class="text-lg sm:text-2xl font-black text-primary">0</div>
+                </div>
+              </div>
+
+              <!-- KPI 2: Licencias Activas (Al corriente) -->
+              <div
+                class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-lime-100 text-[#576500] flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">verified</span>
+                </div>
+                <div class="min-w-0">
+                  <span
+                    class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Al
+                    Corriente</span>
+                  <div id="kpi-active-residents" class="text-lg sm:text-2xl font-black text-[#576500]">0</div>
+                </div>
+              </div>
+
+              <!-- KPI 3: Morosos / Suspendidos -->
+              <div
+                class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-red-50 text-error flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">block</span>
+                </div>
+                <div class="min-w-0">
+                  <span
+                    class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">En
+                    Mora</span>
+                  <div id="kpi-suspended-residents" class="text-lg sm:text-2xl font-black text-error">0</div>
+                </div>
+              </div>
+
+              <!-- KPI 4: Cartera Vencida -->
+              <div
+                class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">payments</span>
+                </div>
+                <div class="min-w-0">
+                  <span
+                    class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Cartera
+                    Vencida</span>
+                  <div id="kpi-debt-amount" class="text-sm sm:text-xl font-black text-amber-800 truncate">$0.00 MXN
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div><!-- /#admin-overview-widgets -->
+
+          <!-- MOBILE BOTTOM NAVIGATION BAR (App-like) -->
+          <nav id="admin-mobile-bottom-nav"
+            class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-1 py-1.5">
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button"
+                class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold"
+                data-tab="residents">
+                <span class="material-symbols-outlined text-xl">group</span>
+                <span class="text-[10px] leading-none">Residentes</span>
+              </button>
+              <button type="button"
+                class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold"
+                data-tab="finance">
+                <span class="material-symbols-outlined text-xl">payments</span>
+                <span class="text-[10px] leading-none">Finanzas</span>
+              </button>
+              <button type="button"
+                class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold"
+                data-tab="visits">
+                <span class="material-symbols-outlined text-xl">qr_code_2</span>
+                <span class="text-[10px] leading-none">Visitas</span>
+              </button>
+              <button type="button"
+                class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold"
+                data-tab="access_logs">
+                <span class="material-symbols-outlined text-xl">history</span>
+                <span class="text-[10px] leading-none">Bitácora</span>
+              </button>
+              <button type="button" id="mobile-config-btn"
+                class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold">
+                <span class="material-symbols-outlined text-xl">menu</span>
+                <span class="text-[10px] leading-none">Menú</span>
+              </button>
+            </div>
+          </nav>
+
+          <!-- ================= PANE 1: RESIDENTS TABLE ================= -->
+          <div id="tab-pane-residents" class="dash-pane space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <!-- Table Header Controls: Search & Status Filters -->
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-2 border-b border-gray-100">
+                <!-- Filter Tabs -->
+                <div
+                  class="grid grid-cols-3 sm:flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-[11px] sm:text-xs font-bold uppercase">
+                  <button
+                    class="filter-tab-btn active h-8 sm:h-9 px-2 sm:px-3 rounded-lg bg-white text-primary shadow-sm truncate"
+                    data-filter="ALL">Todos <span id="filter-count-all"
+                      class="opacity-70 font-semibold"></span></button>
+                  <button
+                    class="filter-tab-btn h-8 sm:h-9 px-2 sm:px-3 rounded-lg text-gray-600 hover:text-primary truncate"
+                    data-filter="ACTIVE">Al Corriente <span id="filter-count-active"
+                      class="opacity-70 font-semibold"></span></button>
+                  <button
+                    class="filter-tab-btn h-8 sm:h-9 px-2 sm:px-3 rounded-lg text-gray-600 hover:text-error truncate"
+                    data-filter="SUSPENDED"><span class="sm:hidden">Morosos</span><span class="hidden sm:inline">Morosos
+                      / Suspendidos</span> <span id="filter-count-suspended"
+                      class="opacity-70 font-semibold"></span></button>
+                </div>
+                <!-- Search Bar & CSV Export -->
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                  <div class="relative flex-1 sm:w-64">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="resident-search-input" placeholder="Buscar por nombre, casa, lote..."
+                      class="w-full h-9 pl-9 pr-8 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button type="button" id="btn-export-residents-csv"
+                    class="h-9 px-2.5 sm:px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-[11px] sm:text-xs font-bold uppercase flex items-center gap-1 transition-all shrink-0"
+                    title="Exportar padrón visible a CSV (Excel)">
+                    <span class="material-symbols-outlined text-base">download</span>
+                    <span class="hidden sm:inline">CSV</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dynamic Resident Table -->
+              <div class="overflow-x-auto">
+                <table id="residents-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Residente / Titular</th>
+                      <th class="py-3 px-4">Ubicación / Unidad</th>
+                      <th class="py-3 px-4">Estatus de Acceso</th>
+                      <th class="py-3 px-4">Adeudo Acumulado</th>
+                      <th class="py-3 px-4">Último Pago</th>
+                      <th class="py-3 px-4 text-center">Acciones de Control</th>
+                    </tr>
+                  </thead>
+                  <tbody id="residents-table-body" class="divide-y divide-gray-100">
+                    <!-- Populated via JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Empty state message -->
+              <div id="table-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No se encontraron residentes con el criterio de búsqueda seleccionado.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 1B: GESTIÓN DE USUARIOS ================= -->
+          <div id="tab-pane-users" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">manage_accounts</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Directorio General de Usuarios</h3>
+                    <p class="text-[11px] text-gray-500">Administradores, guardias de seguridad y residentes del
+                      fraccionamiento.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <select id="user-role-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                    <option value="ALL" selected>Todos los Roles</option>
+                    <option value="RESIDENTE">Solo Residentes</option>
+                    <option value="GUARDIA">Solo Guardias</option>
+                    <option value="ADMINISTRADOR">Solo Administradores</option>
+                    <option value="ADMINISTRADOR_GENERAL">Solo Admin General</option>
+                  </select>
+                  <div class="relative flex-1 sm:w-64">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="users-search-input" placeholder="Buscar usuario, correo, lote..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button id="btn-open-create-user-modal"
+                    class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                    <span class="material-symbols-outlined text-base">person_add</span>
+                    <span>Nuevo Usuario</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table id="users-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Usuario</th>
+                      <th class="py-3 px-4">Rol</th>
+                      <th class="py-3 px-4">Ubicación / Área</th>
+                      <th class="py-3 px-4">Token QR / Estatus</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+
+              <div id="users-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No se encontraron usuarios con los criterios seleccionados.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 2: BITÁCORA DE ACCESOS EN CASETA ================= -->
+          <div id="tab-pane-access_logs" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-lime-100 text-[#576500] flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">security</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Bitácora en Tiempo Real (apphistorialaccesos)</h3>
+                    <p class="text-[11px] text-gray-500">Eventos de validación QR, pluma y caseta de vigilancia.</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="logs-count-badge"
+                    class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary">0 eventos</span>
+                  <button type="button" id="btn-export-logs-csv"
+                    class="h-9 px-2.5 sm:px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all"
+                    title="Exportar bitácora a CSV">
+                    <span class="material-symbols-outlined text-base">download</span>
+                    <span>CSV</span>
+                  </button>
+                  <button id="refresh-logs-btn"
+                    class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all">
+                    <span class="material-symbols-outlined text-base">sync</span>
+                    <span>Actualizar</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Filtros Inteligentes para Bitácora -->
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div
+                  class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
+                  <button class="logs-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0"
+                    data-filter="ALL">Todos</button>
+                  <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0"
+                    data-filter="PERMITTED">Permitidos</button>
+                  <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-error shrink-0"
+                    data-filter="DENIED">Denegados</button>
+                  <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0"
+                    data-filter="ENTRADA">Entradas</button>
+                  <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0"
+                    data-filter="SALIDA">Salidas</button>
+                </div>
+                <div class="relative flex-1 max-w-xs">
+                  <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                  <input type="text" id="logs-search-input" placeholder="Buscar por nombre, placa, motivo..."
+                    class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table id="logs-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Fecha y Hora</th>
+                      <th class="py-3 px-4">Tipo</th>
+                      <th class="py-3 px-4">Usuario / Visitante</th>
+                      <th class="py-3 px-4">Unidad / Destino</th>
+                      <th class="py-3 px-4">Sentido</th>
+                      <th class="py-3 px-4">Resultado / Motivo</th>
+                      <th class="py-3 px-4 text-center">Guardia ID</th>
+                    </tr>
+                  </thead>
+                  <tbody id="logs-table-body" class="divide-y divide-gray-100">
+                    <!-- Populated via JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 3: VISITAS PROGRAMADAS ================= -->
+          <div id="tab-pane-visits" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-blue-100 text-primary flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">calendar_month</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Monitor de Pases QR de Visitas (appvisitasprogramadas)
+                    </h3>
+                    <p class="text-[11px] text-gray-500">Invitaciones generadas por residentes para ingreso al
+                      desarrollo.</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="visits-count-badge"
+                    class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary">0 visitas</span>
+                  <button id="refresh-visits-btn"
+                    class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all">
+                    <span class="material-symbols-outlined text-base">sync</span>
+                    <span>Refrescar</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Filtros Inteligentes para Visitas -->
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div
+                  class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
+                  <button
+                    class="visits-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0"
+                    data-filter="ALL">Todas</button>
+                  <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0"
+                    data-filter="ACTIVE">Activas</button>
+                  <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-gray-900 shrink-0"
+                    data-filter="USED">Usadas / Expiradas</button>
+                  <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-error shrink-0"
+                    data-filter="CANCELLED">Canceladas</button>
+                </div>
+                <div class="relative flex-1 max-w-xs">
+                  <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                  <input type="text" id="visits-search-input" placeholder="Buscar por visitante, anfitrión, placas..."
+                    class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table id="visits-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Visitante</th>
+                      <th class="py-3 px-4">Anfitrión (Residente)</th>
+                      <th class="py-3 px-4">Tipo y Vigencia</th>
+                      <th class="py-3 px-4">Vehículo / Placa</th>
+                      <th class="py-3 px-4">Motivo</th>
+                      <th class="py-3 px-4 text-center">Estatus Pase</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="visits-table-body" class="divide-y divide-gray-100">
+                    <!-- Populated via JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 4: CÓDIGOS DE INVITACIÓN ================= -->
+          <div id="tab-pane-enrollment" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">vpn_key</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Códigos de Invitación (Auto-registro)</h3>
+                    <p class="text-[11px] text-gray-500">Claves temporales para que nuevos residentes se den de alta
+                      dentro del cupo de tu Plan.</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="codes-count-badge"
+                    class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0 códigos</span>
+                  <button id="create-enrollment-btn"
+                    class="h-9 px-4 rounded-lg bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold text-xs uppercase flex items-center gap-1.5 shadow transition-all">
+                    <span class="material-symbols-outlined text-base">add</span>
+                    <span>Generar Código</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Banner de Cupo Disponible del Plan para Códigos de Invitación -->
+              <div id="enrollment-quota-banner"
+                class="hidden p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-base text-primary shrink-0">workspace_premium</span>
+                  <span id="enrollment-quota-text">Cargando cupo del plan...</span>
+                </div>
+                <span id="enrollment-quota-pill"
+                  class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white text-primary border border-blue-200 self-start sm:self-auto shrink-0">0
+                  disponibles</span>
+              </div>
+
+              <!-- Filtros Inteligentes para Códigos de Invitación -->
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div
+                  class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
+                  <button
+                    class="codes-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0"
+                    data-filter="ALL">Todos</button>
+                  <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0"
+                    data-filter="RESIDENT">Residentes (INV)</button>
+                  <button id="enrollment-filter-admin-btn"
+                    class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-amber-700 shrink-0"
+                    data-filter="ADMIN">Administradores (ADM)</button>
+                  <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0"
+                    data-filter="ACTIVE">Vigentes</button>
+                </div>
+                <div class="relative flex-1 max-w-xs">
+                  <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                  <input type="text" id="codes-search-input" placeholder="Buscar por código (ej. INV-...)..."
+                    class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table id="enrollment-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Código Clave</th>
+                      <th class="py-3 px-4">Tipo Invitado</th>
+                      <th class="py-3 px-4">Usos (Actual / Máx)</th>
+                      <th class="py-3 px-4">Fecha de Alta</th>
+                      <th class="py-3 px-4">Vencimiento</th>
+                      <th class="py-3 px-4 text-center">Estatus</th>
+                      <th class="py-3 px-4 text-center">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="enrollment-table-body" class="divide-y divide-gray-100">
+                    <!-- Populated via JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 5: FINANZAS Y CONTROL DE CUOTAS ================= -->
+          <div id="tab-pane-finance" class="dash-pane hidden space-y-4">
+            <!-- Finance KPI Cards Grid (2x2 en móvil, 4 cols en escritorio) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div
+                class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-emerald-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl">account_balance_wallet</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Recaudado Mes</p>
+                  <div id="finance-kpi-collected" class="text-sm sm:text-lg font-black text-emerald-700 truncate">$0.00
+                    MXN</div>
+                  <span class="hidden sm:flex text-[10px] text-emerald-600 font-semibold items-center gap-0.5">
+                    <span class="material-symbols-outlined text-xs">trending_up</span> Verificado en tiempo real
+                  </span>
+                </div>
+              </div>
+
+              <div
+                class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-rose-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl">warning</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Cartera Vencida</p>
+                  <div id="finance-kpi-overdue" class="text-sm sm:text-lg font-black text-rose-700 truncate">$0.00 MXN
+                  </div>
+                  <span id="finance-kpi-overdue-count" class="text-[10px] text-rose-600 font-semibold truncate block">0
+                    cuotas vencidas</span>
+                </div>
+              </div>
+
+              <div
+                class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-amber-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl">pending_actions</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Pendientes</p>
+                  <div id="finance-kpi-pending" class="text-sm sm:text-lg font-black text-amber-700 truncate">$0.00 MXN
+                  </div>
+                  <span id="finance-kpi-pending-count" class="text-[10px] text-amber-600 font-semibold truncate block">0
+                    por vencer</span>
+                </div>
+              </div>
+
+              <div
+                class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-blue-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <div
+                  class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                  <span class="material-symbols-outlined text-xl sm:text-2xl">pie_chart</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Cobranza</p>
+                  <div id="finance-kpi-rate" class="text-base sm:text-lg font-black text-primary">0%</div>
+                  <span class="hidden sm:block text-[10px] text-blue-600 font-semibold">Efectividad condominal</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Executive 6-Month Comparative Chart Card -->
+            <div id="finance-chart-card"
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3">
+              <div
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-lg">bar_chart</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Desempeño Financiero — Últimos 6 Meses</h3>
+                    <p class="text-[11px] text-gray-500">Comparativa mensual de Recaudación Verificada vs. Cartera
+                      Vencida y Pendiente para juntas de comité.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
+                  <span class="inline-flex items-center gap-1.5 text-emerald-700"><span
+                      class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Recaudado</span>
+                  <span class="inline-flex items-center gap-1.5 text-rose-700"><span
+                      class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Vencida</span>
+                  <span class="inline-flex items-center gap-1.5 text-amber-700"><span
+                      class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Pendiente</span>
+                  <span id="finance-chart-summary-pill"
+                    class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-black">Efectividad 6m:
+                    --%</span>
+                </div>
+              </div>
+              <div id="finance-chart-container" class="w-full overflow-x-auto">
+                <div class="text-center py-8 text-xs text-gray-400">Cargando gráfica financiera...</div>
+              </div>
+            </div>
+
+            <!-- Main Finance Container -->
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden p-3 sm:p-5 space-y-4">
+              <!-- Header and Action Buttons -->
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined">account_balance</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Contabilidad y Cobranza Condominal (appcuotas / apppagos)
+                    </h3>
+                    <p class="text-[11px] text-gray-500">Control de cuotas ordinarias, extraordinarias, pagos bancarios
+                      y reactivación automática de códigos QR</p>
+                  </div>
+                </div>
+
+                <!-- View Switcher & Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-semibold">
+                    <button id="finance-view-cuotas-btn"
+                      class="px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all">
+                      <span class="material-symbols-outlined text-sm">receipt_long</span>
+                      <span>Cuotas por Lote</span>
+                    </button>
+                    <button id="finance-view-proofs-btn"
+                      class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
+                      <span class="material-symbols-outlined text-sm">fact_check</span>
+                      <span>Comprobantes SPEI</span>
+                      <span id="finance-proofs-badge"
+                        class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black leading-none">0</span>
+                    </button>
+                    <button id="finance-view-pagos-btn"
+                      class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
+                      <span class="material-symbols-outlined text-sm">history_edu</span>
+                      <span>Historial de Pagos</span>
+                    </button>
+                  </div>
+
+                  <button type="button" id="btn-export-finance-csv"
+                    class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all"
+                    title="Exportar vista financiera actual a CSV (Excel)">
+                    <span class="material-symbols-outlined text-sm">download</span>
+                    <span>CSV</span>
+                  </button>
+
+                  <button type="button" id="btn-monthly-cuotas-modal"
+                    class="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-secondary-fixed text-xs font-bold uppercase flex items-center gap-1.5 shadow-sm transition-all"
+                    title="Emitir mensualidades automáticas sin duplicados por periodo YYYY-MM">
+                    <span class="material-symbols-outlined text-sm">event_repeat</span>
+                    <span>Emitir Mensualidad</span>
+                  </button>
+
+                  <button id="btn-generate-cuota"
+                    class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-all">
+                    <span class="material-symbols-outlined text-sm">add_circle</span>
+                    <span>Nueva Cuota</span>
+                  </button>
+
+                  <button id="btn-open-payment-modal"
+                    class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all">
+                    <span class="material-symbols-outlined text-sm">point_of_sale</span>
+                    <span>Registrar Pago</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- SECTION A: CUOTAS TABLE VIEW -->
+              <div id="finance-cuotas-section" class="space-y-4">
+                <!-- Filters -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-semibold overflow-x-auto">
+                    <button
+                      class="cuotas-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0"
+                      data-filter="todas">Todas</button>
+                    <button class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0"
+                      data-filter="pendiente">Pendientes</button>
+                    <button class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-rose-600 shrink-0"
+                      data-filter="vencida">Vencidas (Mora)</button>
+                    <button
+                      class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-600 shrink-0"
+                      data-filter="pagada">Pagadas</button>
+                  </div>
+
+                  <div class="relative w-full sm:w-72">
+                    <span class="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
+                    <input id="cuotas-search-input" type="text" placeholder="Buscar por colono, lote o concepto..."
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-emerald-500 bg-gray-50/50">
+                  </div>
+                </div>
+
+                <div
+                  class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-[11px] text-gray-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span><strong class="text-amber-700">Pendiente:</strong> en tiempo (no bloquea QR)</span>
+                  <span class="text-gray-300">·</span>
+                  <span><strong class="text-rose-700">Vencida (Mora):</strong> pasó fecha límite (bloquea QR hasta
+                    liquidar todas las cuotas vencidas)</span>
+                </div>
+
+                <!-- Cuotas Table -->
+                <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
+                  <table id="cuotas-table"
+                    class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[780px]">
+                    <thead
+                      class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
+                      <tr>
+                        <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
+                        <th class="py-3 px-3">Concepto & Tipo</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Monto</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Vencimiento</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Estado de esta Cuota</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Acceso Actual del Residente</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Acción</th>
+                      </tr>
+                    </thead>
+                    <tbody id="cuotas-table-body" class="divide-y divide-gray-100">
+                      <!-- Injected via JS -->
+                    </tbody>
+                  </table>
+                </div>
+                <div id="cuotas-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                  No se encontraron registros de cuotas con los filtros seleccionados.
+                </div>
+              </div>
+
+              <!-- SECTION B: PAGOS TABLE VIEW -->
+              <div id="finance-pagos-section" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <span class="text-xs text-gray-500 font-semibold">Mostrando comprobantes y recibos de pago
+                    validados</span>
+                  <div class="relative w-full sm:w-72">
+                    <span class="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
+                    <input id="pagos-search-input" type="text" placeholder="Buscar por folio, SPEI o nombre..."
+                      class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-emerald-500 bg-gray-50/50">
+                  </div>
+                </div>
+
+                <!-- Pagos Table -->
+                <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
+                  <table id="pagos-table"
+                    class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[820px]">
+                    <thead
+                      class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
+                      <tr>
+                        <th class="py-3 px-3 whitespace-nowrap min-w-[130px]">Folio Recibo</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
+                        <th class="py-3 px-3">Concepto</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Monto Pagado</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Método / Referencia</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Fecha de Pago</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Registrado Por</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Comprobante</th>
+                      </tr>
+                    </thead>
+                    <tbody id="pagos-table-body" class="divide-y divide-gray-100">
+                      <!-- Injected via JS -->
+                    </tbody>
+                  </table>
+                </div>
+                <div id="pagos-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                  No se han registrado pagos aún.
+                </div>
+              </div>
+
+              <!-- SECTION C: COMPROBANTES SPEI EN REVISIÓN (1 CLIC) -->
+              <div id="finance-proofs-section" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                  <span class="text-xs text-gray-600 font-semibold">Comprobantes SPEI enviados por residentes desde el
+                    portal pendientes de validación administrativa.</span>
+                  <button type="button" id="btn-refresh-proofs"
+                    class="h-8 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-[11px] font-bold uppercase flex items-center justify-center gap-1 shrink-0">
+                    <span class="material-symbols-outlined text-sm">refresh</span>
+                    <span>Actualizar</span>
+                  </button>
+                </div>
+                <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
+                  <table id="proofs-table"
+                    class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[780px]">
+                    <thead
+                      class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
+                      <tr>
+                        <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
+                        <th class="py-3 px-3">Concepto</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Monto</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Referencia / Envío</th>
+                        <th class="py-3 px-3 text-center whitespace-nowrap">Archivo</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Validación (1 Clic)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="proofs-table-body" class="divide-y divide-gray-100"></tbody>
+                  </table>
+                </div>
+                <div id="proofs-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                  No hay comprobantes SPEI pendientes de validación en este fraccionamiento.
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- ================= PANE 5B: AUDITORÍA ADMINISTRATIVA ================= -->
+          <div id="tab-pane-audit" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="w-9 h-9 rounded-xl bg-slate-100 text-primary flex items-center justify-center font-bold shrink-0">
+                    <span class="material-symbols-outlined text-xl">policy</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Bitácora Forense de Auditoría Administrativa</h3>
+                    <p class="text-[11px] text-gray-500">Trazabilidad inmutable de cobros, cancelaciones, suspensiones,
+                      usuarios, licencias y seguridad.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="audit-module-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                    <option value="all">Todos los módulos</option>
+                    <option value="finanzas">Finanzas</option>
+                    <option value="residentes">Residentes</option>
+                    <option value="usuarios">Usuarios</option>
+                    <option value="licencias">Licencias</option>
+                    <option value="seguridad">Seguridad</option>
+                  </select>
+                  <div class="relative flex-1 sm:w-56">
+                    <span
+                      class="material-symbols-outlined absolute left-2.5 top-2 text-gray-400 text-base">search</span>
+                    <input type="text" id="audit-search-input" placeholder="Buscar actor, acción, IP..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button type="button" id="btn-export-audit-csv"
+                    class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
+                    <span class="material-symbols-outlined text-base">download</span>
+                    <span>CSV</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table id="audit-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4 whitespace-nowrap">Fecha / Hora</th>
+                      <th class="py-3 px-4 whitespace-nowrap">Actor / Rol</th>
+                      <th class="py-3 px-4 whitespace-nowrap">Módulo</th>
+                      <th class="py-3 px-4">Acción y Resumen</th>
+                      <th class="py-3 px-4 whitespace-nowrap">IP Origen</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+              <div id="audit-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay eventos de auditoría registrados con los filtros seleccionados.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 5C: RESERVACIONES DE AMENIDADES ================= -->
+          <div id="tab-pane-reservations" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
+                    <span class="material-symbols-outlined text-xl">event_available</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Reservaciones de Amenidades</h3>
+                    <p class="text-[11px] text-gray-500">Calendario con control anti-traslape y generación automática de
+                      cuotas para espacios con costo.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="reservations-status-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                    <option value="todas">Todos los estatus</option>
+                    <option value="confirmada">Confirmadas</option>
+                    <option value="pendiente_pago">Pendiente de Pago</option>
+                    <option value="cancelada">Canceladas</option>
+                    <option value="completada">Completadas</option>
+                  </select>
+                  <button type="button" id="btn-refresh-reservations"
+                    class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
+                    <span class="material-symbols-outlined text-base">refresh</span>
+                    <span>Actualizar</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table id="reservations-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Amenidad</th>
+                      <th class="py-3 px-4">Residente / Unidad</th>
+                      <th class="py-3 px-4">Fecha y Horario</th>
+                      <th class="py-3 px-4">Costo / Aforo</th>
+                      <th class="py-3 px-4">Estatus</th>
+                      <th class="py-3 px-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="reservations-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+              <div id="reservations-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay reservaciones registradas con este filtro.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 5D: PADRÓN DE VEHÍCULOS Y PLACAS ================= -->
+          <div id="tab-pane-vehicles" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="w-9 h-9 rounded-xl bg-blue-50 text-primary flex items-center justify-center font-bold shrink-0">
+                    <span class="material-symbols-outlined text-xl">directions_car</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Padrón de Vehículos y Placas Autorizadas</h3>
+                    <p class="text-[11px] text-gray-500">Sincronizado en tiempo real con el verificador QR y buscador de
+                      placas en Caseta.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <div class="relative flex-1 sm:w-60">
+                    <span
+                      class="material-symbols-outlined absolute left-2.5 top-2 text-gray-400 text-base">search</span>
+                    <input type="text" id="vehicles-search-input" placeholder="Buscar por placa, marca o residente..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button type="button" id="btn-export-vehicles-csv"
+                    class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
+                    <span class="material-symbols-outlined text-base">download</span>
+                    <span>CSV</span>
+                  </button>
+                  <button type="button" id="btn-open-create-vehicle-modal"
+                    class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center gap-1.5 shadow shrink-0">
+                    <span class="material-symbols-outlined text-base">add</span>
+                    <span>Registrar Vehículo</span>
+                  </button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table id="vehicles-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Placas / TAG</th>
+                      <th class="py-3 px-4">Vehículo</th>
+                      <th class="py-3 px-4">Residente / Unidad</th>
+                      <th class="py-3 px-4">Estatus Caseta</th>
+                      <th class="py-3 px-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="vehicles-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+              <div id="vehicles-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay vehículos registrados en el padrón todavía.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 5E: INCIDENCIAS, MANTENIMIENTO Y EMERGENCIAS SOS ================= -->
+          <div id="tab-pane-incidents" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2.5">
+                  <div
+                    class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold shrink-0">
+                    <span class="material-symbols-outlined text-xl">emergency_share</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Incidencias, Mantenimiento y Alertas SOS</h3>
+                    <p class="text-[11px] text-gray-500">Seguimiento centralizado de reportes ciudadanos y alertas de
+                      emergencia disparadas a Caseta.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="incidents-type-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                    <option value="todos">Todos los tipos</option>
+                    <option value="emergencia">Emergencia SOS</option>
+                    <option value="seguridad">Seguridad</option>
+                    <option value="mantenimiento">Mantenimiento</option>
+                    <option value="ruido">Ruido / Convivencia</option>
+                  </select>
+                  <select id="incidents-status-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
+                    <option value="todos">Todos los estatus</option>
+                    <option value="abierto">Abiertos</option>
+                    <option value="en_proceso">En Proceso</option>
+                    <option value="resuelto">Resueltos</option>
+                    <option value="cerrado">Cerrados</option>
+                  </select>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table id="incidents-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Tipo / Prioridad</th>
+                      <th class="py-3 px-4">Reporte / Detalle</th>
+                      <th class="py-3 px-4">Residente / Unidad</th>
+                      <th class="py-3 px-4">Estatus / Respuesta</th>
+                      <th class="py-3 px-4 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="incidents-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+              <div id="incidents-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay incidencias ni alertas registradas con estos filtros.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 6: FRACCIONAMIENTOS Y LICENCIAS (ADMIN GENERAL) ================= -->
+          <div id="tab-pane-communities" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-lime-100 text-[#576500] flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">location_city</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Fraccionamientos y Licencias SaaS</h3>
+                    <p class="text-[11px] text-gray-500">Administra inmuebles, planes contratados, vigencias y claves de
+                      licencia.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div class="relative flex-1 sm:w-64">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="communities-search-input" placeholder="Buscar fraccionamiento, plan..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button id="btn-open-create-community-modal"
+                    class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                    <span class="material-symbols-outlined text-base">add_business</span>
+                    <span>Nuevo Fraccionamiento</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table id="communities-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Fraccionamiento / Inmueble</th>
+                      <th class="py-3 px-4">Plan y Clave de Licencia</th>
+                      <th class="py-3 px-4">Vigencia</th>
+                      <th class="py-3 px-4">Activaciones</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="communities-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+
+              <div id="communities-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No se encontraron fraccionamientos con ese criterio.
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 7: PLANES Y LICENCIAS (ADMIN GENERAL) ================= -->
+          <div id="tab-pane-licenses" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shrink-0">
+                    <span class="material-symbols-outlined text-lg">workspace_premium</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Planes y Licencias SaaS</h3>
+                    <p class="text-[11px] text-gray-500">Cada código de licencia hereda su límite fijo de residentes del
+                      Plan elegido y es exclusivo para 1 fraccionamiento.</p>
+                  </div>
+                </div>
+
+                <!-- Sub-view switcher: Licencias Emitidas | Catálogo de Planes -->
+                <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-semibold self-start lg:self-auto">
+                  <button type="button" id="licenses-view-licenses-btn"
+                    class="px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all">
+                    <span class="material-symbols-outlined text-sm">key</span>
+                    <span>Licencias Emitidas</span>
+                  </button>
+                  <button type="button" id="licenses-view-plans-btn"
+                    class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
+                    <span class="material-symbols-outlined text-sm">inventory_2</span>
+                    <span>Catálogo de Planes</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- SUB-VISTA A: LICENCIAS EMITIDAS -->
+              <div id="licenses-section-licenses" class="space-y-3">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                  <div class="relative flex-1 sm:max-w-xs">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="licenses-search-input" placeholder="Buscar plan o clave..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button id="btn-open-create-license-modal"
+                    class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                    <span class="material-symbols-outlined text-base">add_card</span>
+                    <span>Nueva Licencia</span>
+                  </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                  <table id="licenses-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                    <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                      <tr>
+                        <th class="py-3 px-4">Plan y Clave</th>
+                        <th class="py-3 px-4">Fraccionamiento (1:1)</th>
+                        <th class="py-3 px-4">Vigencia</th>
+                        <th class="py-3 px-4">Cupo Residentes</th>
+                        <th class="py-3 px-4">Estatus</th>
+                        <th class="py-3 px-4 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody id="licenses-table-body" class="divide-y divide-gray-100"></tbody>
+                  </table>
+                </div>
+
+                <div id="licenses-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                  No se encontraron licencias con los filtros seleccionados.
+                </div>
+              </div>
+
+              <!-- SUB-VISTA B: CATÁLOGO DE PLANES -->
+              <div id="licenses-section-plans" class="hidden space-y-3">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                  <div class="relative flex-1 sm:max-w-xs">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="plans-search-input" placeholder="Buscar plan o código..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                  <button id="btn-open-create-plan-modal"
+                    class="h-9 px-4 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                    <span class="material-symbols-outlined text-base">add_box</span>
+                    <span>Nuevo Plan</span>
+                  </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                  <table id="plans-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                    <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                      <tr>
+                        <th class="py-3 px-4">Plan / Código</th>
+                        <th class="py-3 px-4">Límite Fijo Residentes</th>
+                        <th class="py-3 px-4">Duración Base</th>
+                        <th class="py-3 px-4">Precio Ref.</th>
+                        <th class="py-3 px-4">Licencias</th>
+                        <th class="py-3 px-4 text-center">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody id="plans-table-body" class="divide-y divide-gray-100"></tbody>
+                  </table>
+                </div>
+
+                <div id="plans-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                  No hay planes registrados con ese criterio.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= PANE 8: COMUNICADOS ================= -->
+          <div id="tab-pane-comunicados" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">campaign</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Comunicados Oficiales</h3>
+                    <p class="text-[11px] text-gray-500">Publica avisos, reglamentos o recordatorios visibles en el
+                      Portal de Residentes.</p>
+                  </div>
+                </div>
+                <button id="btn-open-create-comunicado-modal"
+                  class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                  <span class="material-symbols-outlined text-base">add_comment</span>
+                  <span>Nuevo Comunicado</span>
                 </button>
-              </span>
-              <span id="banner-plan-valid-until" class="text-[11px] text-gray-500">Vigencia: —</span>
-              <button type="button" id="btn-renew-license-online"
-                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold uppercase transition-all shadow-xs">
-                <span class="material-symbols-outlined text-xs">credit_card</span>
-                <span>Pagar / Renovar</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="w-full md:w-72 shrink-0 space-y-1.5 pt-2 md:pt-0 border-t md:border-t-0 border-gray-100">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-gray-600 uppercase tracking-wide">Cupo de Residentes</span>
-            <span id="banner-plan-usage-text" class="font-extrabold text-primary">0 / 0</span>
-          </div>
-          <div class="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
-            <div id="banner-plan-progress-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
-          </div>
-          <div id="banner-plan-available-text" class="text-[10px] text-gray-500 text-right font-semibold">0 lugares disponibles · Guardias y Admins no consumen cupo</div>
-        </div>
-      </div>
-
-      <!-- KPI METRIC CARDS (2x2 en móvil, 4 cols en escritorio) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        
-        <!-- KPI 1: Total Residentes -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
-          <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-primary flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl sm:text-2xl">groups</span>
-          </div>
-          <div class="min-w-0">
-            <span class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Total Lotes</span>
-            <div id="kpi-total-residents" class="text-lg sm:text-2xl font-black text-primary">0</div>
-          </div>
-        </div>
-
-        <!-- KPI 2: Licencias Activas (Al corriente) -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
-          <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-lime-100 text-[#576500] flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">verified</span>
-          </div>
-          <div class="min-w-0">
-            <span class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Al Corriente</span>
-            <div id="kpi-active-residents" class="text-lg sm:text-2xl font-black text-[#576500]">0</div>
-          </div>
-        </div>
-
-        <!-- KPI 3: Morosos / Suspendidos -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
-          <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-red-50 text-error flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">block</span>
-          </div>
-          <div class="min-w-0">
-            <span class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">En Mora</span>
-            <div id="kpi-suspended-residents" class="text-lg sm:text-2xl font-black text-error">0</div>
-          </div>
-        </div>
-
-        <!-- KPI 4: Cartera Vencida -->
-        <div class="bg-white p-3.5 sm:p-5 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-2.5 sm:gap-4 min-w-0">
-          <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-xl sm:text-2xl font-bold">payments</span>
-          </div>
-          <div class="min-w-0">
-            <span class="block text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wide truncate">Cartera Vencida</span>
-            <div id="kpi-debt-amount" class="text-sm sm:text-xl font-black text-amber-800 truncate">$0.00 MXN</div>
-          </div>
-        </div>
-
-      </div>
-      </div><!-- /#admin-overview-widgets -->
-
-      <!-- MOBILE BOTTOM NAVIGATION BAR (App-like) -->
-      <nav id="admin-mobile-bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] px-1 py-1.5">
-        <div class="grid grid-cols-5 gap-1">
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-primary bg-primary/10 font-bold" data-tab="residents">
-            <span class="material-symbols-outlined text-xl">group</span>
-            <span class="text-[10px] leading-none">Residentes</span>
-          </button>
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="finance">
-            <span class="material-symbols-outlined text-xl">payments</span>
-            <span class="text-[10px] leading-none">Finanzas</span>
-          </button>
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="visits">
-            <span class="material-symbols-outlined text-xl">qr_code_2</span>
-            <span class="text-[10px] leading-none">Visitas</span>
-          </button>
-          <button type="button" class="mobile-dash-tab-btn min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold" data-tab="access_logs">
-            <span class="material-symbols-outlined text-xl">history</span>
-            <span class="text-[10px] leading-none">Bitácora</span>
-          </button>
-          <button type="button" id="mobile-config-btn" class="min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl text-gray-500 font-semibold">
-            <span class="material-symbols-outlined text-xl">menu</span>
-            <span class="text-[10px] leading-none">Menú</span>
-          </button>
-        </div>
-      </nav>
-
-      <!-- ================= PANE 1: RESIDENTS TABLE ================= -->
-      <div id="tab-pane-residents" class="dash-pane space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <!-- Table Header Controls: Search & Status Filters -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 pb-2 border-b border-gray-100">
-            <!-- Filter Tabs -->
-            <div class="grid grid-cols-3 sm:flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-[11px] sm:text-xs font-bold uppercase">
-              <button class="filter-tab-btn active h-8 sm:h-9 px-2 sm:px-3 rounded-lg bg-white text-primary shadow-sm truncate" data-filter="ALL">Todos <span id="filter-count-all" class="opacity-70 font-semibold"></span></button>
-              <button class="filter-tab-btn h-8 sm:h-9 px-2 sm:px-3 rounded-lg text-gray-600 hover:text-primary truncate" data-filter="ACTIVE">Al Corriente <span id="filter-count-active" class="opacity-70 font-semibold"></span></button>
-              <button class="filter-tab-btn h-8 sm:h-9 px-2 sm:px-3 rounded-lg text-gray-600 hover:text-error truncate" data-filter="SUSPENDED"><span class="sm:hidden">Morosos</span><span class="hidden sm:inline">Morosos / Suspendidos</span> <span id="filter-count-suspended" class="opacity-70 font-semibold"></span></button>
-            </div>
-            <!-- Search Bar & CSV Export -->
-            <div class="flex items-center gap-2 w-full sm:w-auto">
-              <div class="relative flex-1 sm:w-64">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="resident-search-input" placeholder="Buscar por nombre, casa, lote..." 
-                  class="w-full h-9 pl-9 pr-8 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
               </div>
-              <button type="button" id="btn-export-residents-csv" class="h-9 px-2.5 sm:px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-[11px] sm:text-xs font-bold uppercase flex items-center gap-1 transition-all shrink-0" title="Exportar padrón visible a CSV (Excel)">
-                <span class="material-symbols-outlined text-base">download</span>
-                <span class="hidden sm:inline">CSV</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Dynamic Resident Table -->
-          <div class="overflow-x-auto">
-            <table id="residents-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Residente / Titular</th>
-                  <th class="py-3 px-4">Ubicación / Unidad</th>
-                  <th class="py-3 px-4">Estatus de Acceso</th>
-                  <th class="py-3 px-4">Adeudo Acumulado</th>
-                  <th class="py-3 px-4">Último Pago</th>
-                  <th class="py-3 px-4 text-center">Acciones de Control</th>
-                </tr>
-              </thead>
-              <tbody id="residents-table-body" class="divide-y divide-gray-100">
-                <!-- Populated via JavaScript -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Empty state message -->
-          <div id="table-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No se encontraron residentes con el criterio de búsqueda seleccionado.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 1B: GESTIÓN DE USUARIOS ================= -->
-      <div id="tab-pane-users" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">manage_accounts</span>
+              <div class="overflow-x-auto">
+                <table id="comunicados-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Título / Mensaje</th>
+                      <th class="py-3 px-4">Tipo y Prioridad</th>
+                      <th class="py-3 px-4">Audiencia</th>
+                      <th class="py-3 px-4">Estatus</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="comunicados-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
               </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Directorio General de Usuarios</h3>
-                <p class="text-[11px] text-gray-500">Administradores, guardias de seguridad y residentes del fraccionamiento.</p>
+              <div id="comunicados-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay comunicados registrados en este fraccionamiento.
               </div>
             </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <select id="user-role-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
-                <option value="ALL" selected>Todos los Roles</option>
-                <option value="RESIDENTE">Solo Residentes</option>
-                <option value="GUARDIA">Solo Guardias</option>
-                <option value="ADMINISTRADOR">Solo Administradores</option>
-                <option value="ADMINISTRADOR_GENERAL">Solo Admin General</option>
-              </select>
-              <div class="relative flex-1 sm:w-64">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="users-search-input" placeholder="Buscar usuario, correo, lote..." 
-                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button id="btn-open-create-user-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-                <span class="material-symbols-outlined text-base">person_add</span>
-                <span>Nuevo Usuario</span>
-              </button>
-            </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table id="users-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Usuario</th>
-                  <th class="py-3 px-4">Rol</th>
-                  <th class="py-3 px-4">Ubicación / Área</th>
-                  <th class="py-3 px-4">Token QR / Estatus</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="users-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-
-          <div id="users-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No se encontraron usuarios con los criterios seleccionados.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 2: BITÁCORA DE ACCESOS EN CASETA ================= -->
-      <div id="tab-pane-access_logs" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-lime-100 text-[#576500] flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">security</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Bitácora en Tiempo Real (apphistorialaccesos)</h3>
-                <p class="text-[11px] text-gray-500">Eventos de validación QR, pluma y caseta de vigilancia.</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="logs-count-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary">0 eventos</span>
-              <button type="button" id="btn-export-logs-csv" class="h-9 px-2.5 sm:px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all" title="Exportar bitácora a CSV">
-                <span class="material-symbols-outlined text-base">download</span>
-                <span>CSV</span>
-              </button>
-              <button id="refresh-logs-btn" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all">
-                <span class="material-symbols-outlined text-base">sync</span>
-                <span>Actualizar</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Filtros Inteligentes para Bitácora -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
-              <button class="logs-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="ALL">Todos</button>
-              <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0" data-filter="PERMITTED">Permitidos</button>
-              <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-error shrink-0" data-filter="DENIED">Denegados</button>
-              <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="ENTRADA">Entradas</button>
-              <button class="logs-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="SALIDA">Salidas</button>
-            </div>
-            <div class="relative flex-1 max-w-xs">
-              <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-              <input type="text" id="logs-search-input" placeholder="Buscar por nombre, placa, motivo..." 
-                class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table id="logs-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Fecha y Hora</th>
-                  <th class="py-3 px-4">Tipo</th>
-                  <th class="py-3 px-4">Usuario / Visitante</th>
-                  <th class="py-3 px-4">Unidad / Destino</th>
-                  <th class="py-3 px-4">Sentido</th>
-                  <th class="py-3 px-4">Resultado / Motivo</th>
-                  <th class="py-3 px-4 text-center">Guardia ID</th>
-                </tr>
-              </thead>
-              <tbody id="logs-table-body" class="divide-y divide-gray-100">
-                <!-- Populated via JavaScript -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 3: VISITAS PROGRAMADAS ================= -->
-      <div id="tab-pane-visits" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-blue-100 text-primary flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">calendar_month</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Monitor de Pases QR de Visitas (appvisitasprogramadas)</h3>
-                <p class="text-[11px] text-gray-500">Invitaciones generadas por residentes para ingreso al desarrollo.</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="visits-count-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary/10 text-primary">0 visitas</span>
-              <button id="refresh-visits-btn" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all">
-                <span class="material-symbols-outlined text-base">sync</span>
-                <span>Refrescar</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Filtros Inteligentes para Visitas -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
-              <button class="visits-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="ALL">Todas</button>
-              <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0" data-filter="ACTIVE">Activas</button>
-              <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-gray-900 shrink-0" data-filter="USED">Usadas / Expiradas</button>
-              <button class="visits-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-error shrink-0" data-filter="CANCELLED">Canceladas</button>
-            </div>
-            <div class="relative flex-1 max-w-xs">
-              <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-              <input type="text" id="visits-search-input" placeholder="Buscar por visitante, anfitrión, placas..." 
-                class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table id="visits-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Visitante</th>
-                  <th class="py-3 px-4">Anfitrión (Residente)</th>
-                  <th class="py-3 px-4">Tipo y Vigencia</th>
-                  <th class="py-3 px-4">Vehículo / Placa</th>
-                  <th class="py-3 px-4">Motivo</th>
-                  <th class="py-3 px-4 text-center">Estatus Pase</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="visits-table-body" class="divide-y divide-gray-100">
-                <!-- Populated via JavaScript -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 4: CÓDIGOS DE INVITACIÓN ================= -->
-      <div id="tab-pane-enrollment" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">vpn_key</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Códigos de Invitación (Auto-registro)</h3>
-                <p class="text-[11px] text-gray-500">Claves temporales para que nuevos residentes se den de alta dentro del cupo de tu Plan.</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span id="codes-count-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">0 códigos</span>
-              <button id="create-enrollment-btn" class="h-9 px-4 rounded-lg bg-secondary-fixed text-primary hover:bg-secondary-fixed-dim font-bold text-xs uppercase flex items-center gap-1.5 shadow transition-all">
-                <span class="material-symbols-outlined text-base">add</span>
-                <span>Generar Código</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Banner de Cupo Disponible del Plan para Códigos de Invitación -->
-          <div id="enrollment-quota-banner" class="hidden p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs text-primary flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-base text-primary shrink-0">workspace_premium</span>
-              <span id="enrollment-quota-text">Cargando cupo del plan...</span>
-            </div>
-            <span id="enrollment-quota-pill" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-white text-primary border border-blue-200 self-start sm:self-auto shrink-0">0 disponibles</span>
-          </div>
-
-          <!-- Filtros Inteligentes para Códigos de Invitación -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold uppercase overflow-x-auto">
-              <button class="codes-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="ALL">Todos</button>
-              <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="RESIDENT">Residentes (INV)</button>
-              <button id="enrollment-filter-admin-btn" class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-amber-700 shrink-0" data-filter="ADMIN">Administradores (ADM)</button>
-              <button class="codes-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-700 shrink-0" data-filter="ACTIVE">Vigentes</button>
-            </div>
-            <div class="relative flex-1 max-w-xs">
-              <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-              <input type="text" id="codes-search-input" placeholder="Buscar por código (ej. INV-...)..." 
-                class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table id="enrollment-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Código Clave</th>
-                  <th class="py-3 px-4">Tipo Invitado</th>
-                  <th class="py-3 px-4">Usos (Actual / Máx)</th>
-                  <th class="py-3 px-4">Fecha de Alta</th>
-                  <th class="py-3 px-4">Vencimiento</th>
-                  <th class="py-3 px-4 text-center">Estatus</th>
-                  <th class="py-3 px-4 text-center">Acción</th>
-                </tr>
-              </thead>
-              <tbody id="enrollment-table-body" class="divide-y divide-gray-100">
-                <!-- Populated via JavaScript -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 5: FINANZAS Y CONTROL DE CUOTAS ================= -->
-      <div id="tab-pane-finance" class="dash-pane hidden space-y-4">
-        <!-- Finance KPI Cards Grid (2x2 en móvil, 4 cols en escritorio) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-emerald-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0">
-              <span class="material-symbols-outlined text-xl sm:text-2xl">account_balance_wallet</span>
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Recaudado Mes</p>
-              <div id="finance-kpi-collected" class="text-sm sm:text-lg font-black text-emerald-700 truncate">$0.00 MXN</div>
-              <span class="hidden sm:flex text-[10px] text-emerald-600 font-semibold items-center gap-0.5">
-                <span class="material-symbols-outlined text-xs">trending_up</span> Verificado en tiempo real
-              </span>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-rose-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shrink-0">
-              <span class="material-symbols-outlined text-xl sm:text-2xl">warning</span>
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Cartera Vencida</p>
-              <div id="finance-kpi-overdue" class="text-sm sm:text-lg font-black text-rose-700 truncate">$0.00 MXN</div>
-              <span id="finance-kpi-overdue-count" class="text-[10px] text-rose-600 font-semibold truncate block">0 cuotas vencidas</span>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-amber-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shrink-0">
-              <span class="material-symbols-outlined text-xl sm:text-2xl">pending_actions</span>
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Pendientes</p>
-              <div id="finance-kpi-pending" class="text-sm sm:text-lg font-black text-amber-700 truncate">$0.00 MXN</div>
-              <span id="finance-kpi-pending-count" class="text-[10px] text-amber-600 font-semibold truncate block">0 por vencer</span>
-            </div>
-          </div>
-
-          <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-blue-100 flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
-              <span class="material-symbols-outlined text-xl sm:text-2xl">pie_chart</span>
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase text-gray-500 truncate">Cobranza</p>
-              <div id="finance-kpi-rate" class="text-base sm:text-lg font-black text-primary">0%</div>
-              <span class="hidden sm:block text-[10px] text-blue-600 font-semibold">Efectividad condominal</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Executive 6-Month Comparative Chart Card -->
-        <div id="finance-chart-card" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-lg">bar_chart</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Desempeño Financiero — Últimos 6 Meses</h3>
-                <p class="text-[11px] text-gray-500">Comparativa mensual de Recaudación Verificada vs. Cartera Vencida y Pendiente para juntas de comité.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold">
-              <span class="inline-flex items-center gap-1.5 text-emerald-700"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Recaudado</span>
-              <span class="inline-flex items-center gap-1.5 text-rose-700"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>Vencida</span>
-              <span class="inline-flex items-center gap-1.5 text-amber-700"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Pendiente</span>
-              <span id="finance-chart-summary-pill" class="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-black">Efectividad 6m: --%</span>
-            </div>
-          </div>
-          <div id="finance-chart-container" class="w-full overflow-x-auto">
-            <div class="text-center py-8 text-xs text-gray-400">Cargando gráfica financiera...</div>
-          </div>
-        </div>
-
-        <!-- Main Finance Container -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden p-3 sm:p-5 space-y-4">
-          <!-- Header and Action Buttons -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined">account_balance</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Contabilidad y Cobranza Condominal (appcuotas / apppagos)</h3>
-                <p class="text-[11px] text-gray-500">Control de cuotas ordinarias, extraordinarias, pagos bancarios y reactivación automática de códigos QR</p>
-              </div>
-            </div>
-
-            <!-- View Switcher & Action Buttons -->
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-semibold">
-                <button id="finance-view-cuotas-btn" class="px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all">
-                  <span class="material-symbols-outlined text-sm">receipt_long</span>
-                  <span>Cuotas por Lote</span>
-                </button>
-                <button id="finance-view-proofs-btn" class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
-                  <span class="material-symbols-outlined text-sm">fact_check</span>
-                  <span>Comprobantes SPEI</span>
-                  <span id="finance-proofs-badge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-black leading-none">0</span>
-                </button>
-                <button id="finance-view-pagos-btn" class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
-                  <span class="material-symbols-outlined text-sm">history_edu</span>
-                  <span>Historial de Pagos</span>
+          <!-- ================= PANE 9: AMENIDADES ================= -->
+          <div id="tab-pane-amenidades" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">deck</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Amenidades y Espacios Comunes</h3>
+                    <p class="text-[11px] text-gray-500">Administra salones, albercas, palapas, capacidades y costos de
+                      reserva.</p>
+                  </div>
+                </div>
+                <button id="btn-open-create-amenidad-modal"
+                  class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
+                  <span class="material-symbols-outlined text-base">add_location_alt</span>
+                  <span>Nueva Amenidad</span>
                 </button>
               </div>
-
-              <button type="button" id="btn-export-finance-csv" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 transition-all" title="Exportar vista financiera actual a CSV (Excel)">
-                <span class="material-symbols-outlined text-sm">download</span>
-                <span>CSV</span>
-              </button>
-
-              <button type="button" id="btn-monthly-cuotas-modal" class="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-secondary-fixed text-xs font-bold uppercase flex items-center gap-1.5 shadow-sm transition-all" title="Emitir mensualidades automáticas sin duplicados por periodo YYYY-MM">
-                <span class="material-symbols-outlined text-sm">event_repeat</span>
-                <span>Emitir Mensualidad</span>
-              </button>
-
-              <button id="btn-generate-cuota" class="px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase flex items-center gap-1.5 transition-all">
-                <span class="material-symbols-outlined text-sm">add_circle</span>
-                <span>Nueva Cuota</span>
-              </button>
-
-              <button id="btn-open-payment-modal" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all">
-                <span class="material-symbols-outlined text-sm">point_of_sale</span>
-                <span>Registrar Pago</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- SECTION A: CUOTAS TABLE VIEW -->
-          <div id="finance-cuotas-section" class="space-y-4">
-            <!-- Filters -->
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div class="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-semibold overflow-x-auto">
-                <button class="cuotas-filter-btn active px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm shrink-0" data-filter="todas">Todas</button>
-                <button class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary shrink-0" data-filter="pendiente">Pendientes</button>
-                <button class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-rose-600 shrink-0" data-filter="vencida">Vencidas (Mora)</button>
-                <button class="cuotas-filter-btn px-3 py-1.5 rounded-lg text-gray-600 hover:text-emerald-600 shrink-0" data-filter="pagada">Pagadas</button>
+              <div class="overflow-x-auto">
+                <table id="amenidades-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Amenidad</th>
+                      <th class="py-3 px-4">Tipo</th>
+                      <th class="py-3 px-4">Capacidad</th>
+                      <th class="py-3 px-4">Costo</th>
+                      <th class="py-3 px-4">Estatus</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="amenidades-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
               </div>
-
-              <div class="relative w-full sm:w-72">
-                <span class="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
-                <input id="cuotas-search-input" type="text" placeholder="Buscar por colono, lote o concepto..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-emerald-500 bg-gray-50/50">
-              </div>
-            </div>
-
-            <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-[11px] text-gray-600 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span><strong class="text-amber-700">Pendiente:</strong> en tiempo (no bloquea QR)</span>
-              <span class="text-gray-300">·</span>
-              <span><strong class="text-rose-700">Vencida (Mora):</strong> pasó fecha límite (bloquea QR hasta liquidar todas las cuotas vencidas)</span>
-            </div>
-
-            <!-- Cuotas Table -->
-            <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
-              <table id="cuotas-table" class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[780px]">
-                <thead class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
-                  <tr>
-                    <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
-                    <th class="py-3 px-3">Concepto & Tipo</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Monto</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Vencimiento</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Estado de esta Cuota</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Acceso Actual del Residente</th>
-                    <th class="py-3 px-3 text-right whitespace-nowrap">Acción</th>
-                  </tr>
-                </thead>
-                <tbody id="cuotas-table-body" class="divide-y divide-gray-100">
-                  <!-- Injected via JS -->
-                </tbody>
-              </table>
-            </div>
-            <div id="cuotas-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-              No se encontraron registros de cuotas con los filtros seleccionados.
-            </div>
-          </div>
-
-          <!-- SECTION B: PAGOS TABLE VIEW -->
-          <div id="finance-pagos-section" class="hidden space-y-4">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <span class="text-xs text-gray-500 font-semibold">Mostrando comprobantes y recibos de pago validados</span>
-              <div class="relative w-full sm:w-72">
-                <span class="material-symbols-outlined absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
-                <input id="pagos-search-input" type="text" placeholder="Buscar por folio, SPEI o nombre..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-emerald-500 bg-gray-50/50">
-              </div>
-            </div>
-
-            <!-- Pagos Table -->
-            <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
-              <table id="pagos-table" class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[820px]">
-                <thead class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
-                  <tr>
-                    <th class="py-3 px-3 whitespace-nowrap min-w-[130px]">Folio Recibo</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
-                    <th class="py-3 px-3">Concepto</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Monto Pagado</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Método / Referencia</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Fecha de Pago</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Registrado Por</th>
-                    <th class="py-3 px-3 text-right whitespace-nowrap">Comprobante</th>
-                  </tr>
-                </thead>
-                <tbody id="pagos-table-body" class="divide-y divide-gray-100">
-                  <!-- Injected via JS -->
-                </tbody>
-              </table>
-            </div>
-            <div id="pagos-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-              No se han registrado pagos aún.
-            </div>
-          </div>
-
-          <!-- SECTION C: COMPROBANTES SPEI EN REVISIÓN (1 CLIC) -->
-          <div id="finance-proofs-section" class="hidden space-y-4">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <span class="text-xs text-gray-600 font-semibold">Comprobantes SPEI enviados por residentes desde el portal pendientes de validación administrativa.</span>
-              <button type="button" id="btn-refresh-proofs" class="h-8 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-[11px] font-bold uppercase flex items-center justify-center gap-1 shrink-0">
-                <span class="material-symbols-outlined text-sm">refresh</span>
-                <span>Actualizar</span>
-              </button>
-            </div>
-            <div class="overflow-x-auto md:rounded-xl md:border md:border-gray-100">
-              <table id="proofs-table" class="mobile-card-table w-full text-left text-xs text-gray-700 min-w-[780px]">
-                <thead class="bg-gray-50/75 text-gray-500 uppercase text-[10px] font-black tracking-wider border-b border-gray-100">
-                  <tr>
-                    <th class="py-3 px-3 whitespace-nowrap">Residente / Lote</th>
-                    <th class="py-3 px-3">Concepto</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Monto</th>
-                    <th class="py-3 px-3 whitespace-nowrap">Referencia / Envío</th>
-                    <th class="py-3 px-3 text-center whitespace-nowrap">Archivo</th>
-                    <th class="py-3 px-3 text-right whitespace-nowrap">Validación (1 Clic)</th>
-                  </tr>
-                </thead>
-                <tbody id="proofs-table-body" class="divide-y divide-gray-100"></tbody>
-              </table>
-            </div>
-            <div id="proofs-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-              No hay comprobantes SPEI pendientes de validación en este fraccionamiento.
-            </div>
-          </div>
-
-        </div>
-      </div>
-
-      <!-- ================= PANE 5B: AUDITORÍA ADMINISTRATIVA ================= -->
-      <div id="tab-pane-audit" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-slate-100 text-primary flex items-center justify-center font-bold shrink-0">
-                <span class="material-symbols-outlined text-xl">policy</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Bitácora Forense de Auditoría Administrativa</h3>
-                <p class="text-[11px] text-gray-500">Trazabilidad inmutable de cobros, cancelaciones, suspensiones, usuarios, licencias y seguridad.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="audit-module-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
-                <option value="all">Todos los módulos</option>
-                <option value="finanzas">Finanzas</option>
-                <option value="residentes">Residentes</option>
-                <option value="usuarios">Usuarios</option>
-                <option value="licencias">Licencias</option>
-                <option value="seguridad">Seguridad</option>
-              </select>
-              <div class="relative flex-1 sm:w-56">
-                <span class="material-symbols-outlined absolute left-2.5 top-2 text-gray-400 text-base">search</span>
-                <input type="text" id="audit-search-input" placeholder="Buscar actor, acción, IP..." class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button type="button" id="btn-export-audit-csv" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
-                <span class="material-symbols-outlined text-base">download</span>
-                <span>CSV</span>
-              </button>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="audit-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4 whitespace-nowrap">Fecha / Hora</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Actor / Rol</th>
-                  <th class="py-3 px-4 whitespace-nowrap">Módulo</th>
-                  <th class="py-3 px-4">Acción y Resumen</th>
-                  <th class="py-3 px-4 whitespace-nowrap">IP Origen</th>
-                </tr>
-              </thead>
-              <tbody id="audit-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="audit-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay eventos de auditoría registrados con los filtros seleccionados.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 5C: RESERVACIONES DE AMENIDADES ================= -->
-      <div id="tab-pane-reservations" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
-                <span class="material-symbols-outlined text-xl">event_available</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Reservaciones de Amenidades</h3>
-                <p class="text-[11px] text-gray-500">Calendario con control anti-traslape y generación automática de cuotas para espacios con costo.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="reservations-status-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
-                <option value="todas">Todos los estatus</option>
-                <option value="confirmada">Confirmadas</option>
-                <option value="pendiente_pago">Pendiente de Pago</option>
-                <option value="cancelada">Canceladas</option>
-                <option value="completada">Completadas</option>
-              </select>
-              <button type="button" id="btn-refresh-reservations" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
-                <span class="material-symbols-outlined text-base">refresh</span>
-                <span>Actualizar</span>
-              </button>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="reservations-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Amenidad</th>
-                  <th class="py-3 px-4">Residente / Unidad</th>
-                  <th class="py-3 px-4">Fecha y Horario</th>
-                  <th class="py-3 px-4">Costo / Aforo</th>
-                  <th class="py-3 px-4">Estatus</th>
-                  <th class="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="reservations-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="reservations-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay reservaciones registradas con este filtro.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 5D: PADRÓN DE VEHÍCULOS Y PLACAS ================= -->
-      <div id="tab-pane-vehicles" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-blue-50 text-primary flex items-center justify-center font-bold shrink-0">
-                <span class="material-symbols-outlined text-xl">directions_car</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Padrón de Vehículos y Placas Autorizadas</h3>
-                <p class="text-[11px] text-gray-500">Sincronizado en tiempo real con el verificador QR y buscador de placas en Caseta.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="relative flex-1 sm:w-60">
-                <span class="material-symbols-outlined absolute left-2.5 top-2 text-gray-400 text-base">search</span>
-                <input type="text" id="vehicles-search-input" placeholder="Buscar por placa, marca o residente..." class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button type="button" id="btn-export-vehicles-csv" class="h-9 px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-primary text-xs font-bold uppercase flex items-center gap-1 shrink-0">
-                <span class="material-symbols-outlined text-base">download</span>
-                <span>CSV</span>
-              </button>
-              <button type="button" id="btn-open-create-vehicle-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center gap-1.5 shadow shrink-0">
-                <span class="material-symbols-outlined text-base">add</span>
-                <span>Registrar Vehículo</span>
-              </button>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="vehicles-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Placas / TAG</th>
-                  <th class="py-3 px-4">Vehículo</th>
-                  <th class="py-3 px-4">Residente / Unidad</th>
-                  <th class="py-3 px-4">Estatus Caseta</th>
-                  <th class="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="vehicles-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="vehicles-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay vehículos registrados en el padrón todavía.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 5E: INCIDENCIAS, MANTENIMIENTO Y EMERGENCIAS SOS ================= -->
-      <div id="tab-pane-incidents" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center font-bold shrink-0">
-                <span class="material-symbols-outlined text-xl">emergency_share</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Incidencias, Mantenimiento y Alertas SOS</h3>
-                <p class="text-[11px] text-gray-500">Seguimiento centralizado de reportes ciudadanos y alertas de emergencia disparadas a Caseta.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="incidents-type-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
-                <option value="todos">Todos los tipos</option>
-                <option value="emergencia">Emergencia SOS</option>
-                <option value="seguridad">Seguridad</option>
-                <option value="mantenimiento">Mantenimiento</option>
-                <option value="ruido">Ruido / Convivencia</option>
-              </select>
-              <select id="incidents-status-filter" class="h-9 px-3 rounded-lg border border-gray-300 bg-white text-xs font-bold text-primary outline-none focus:border-primary">
-                <option value="todos">Todos los estatus</option>
-                <option value="abierto">Abiertos</option>
-                <option value="en_proceso">En Proceso</option>
-                <option value="resuelto">Resueltos</option>
-                <option value="cerrado">Cerrados</option>
-              </select>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="incidents-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Tipo / Prioridad</th>
-                  <th class="py-3 px-4">Reporte / Detalle</th>
-                  <th class="py-3 px-4">Residente / Unidad</th>
-                  <th class="py-3 px-4">Estatus / Respuesta</th>
-                  <th class="py-3 px-4 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="incidents-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="incidents-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay incidencias ni alertas registradas con estos filtros.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 6: FRACCIONAMIENTOS Y LICENCIAS (ADMIN GENERAL) ================= -->
-      <div id="tab-pane-communities" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-lime-100 text-[#576500] flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">location_city</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Fraccionamientos y Licencias SaaS</h3>
-                <p class="text-[11px] text-gray-500">Administra inmuebles, planes contratados, vigencias y claves de licencia.</p>
-              </div>
-            </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div class="relative flex-1 sm:w-64">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="communities-search-input" placeholder="Buscar fraccionamiento, plan..." 
-                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button id="btn-open-create-community-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-                <span class="material-symbols-outlined text-base">add_business</span>
-                <span>Nuevo Fraccionamiento</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table id="communities-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Fraccionamiento / Inmueble</th>
-                  <th class="py-3 px-4">Plan y Clave de Licencia</th>
-                  <th class="py-3 px-4">Vigencia</th>
-                  <th class="py-3 px-4">Activaciones</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="communities-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-
-          <div id="communities-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No se encontraron fraccionamientos con ese criterio.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 7: PLANES Y LICENCIAS (ADMIN GENERAL) ================= -->
-      <div id="tab-pane-licenses" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold shrink-0">
-                <span class="material-symbols-outlined text-lg">workspace_premium</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Planes y Licencias SaaS</h3>
-                <p class="text-[11px] text-gray-500">Cada código de licencia hereda su límite fijo de residentes del Plan elegido y es exclusivo para 1 fraccionamiento.</p>
-              </div>
-            </div>
-
-            <!-- Sub-view switcher: Licencias Emitidas | Catálogo de Planes -->
-            <div class="flex bg-gray-100 p-1 rounded-xl text-xs font-semibold self-start lg:self-auto">
-              <button type="button" id="licenses-view-licenses-btn" class="px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all">
-                <span class="material-symbols-outlined text-sm">key</span>
-                <span>Licencias Emitidas</span>
-              </button>
-              <button type="button" id="licenses-view-plans-btn" class="px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all">
-                <span class="material-symbols-outlined text-sm">inventory_2</span>
-                <span>Catálogo de Planes</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- SUB-VISTA A: LICENCIAS EMITIDAS -->
-          <div id="licenses-section-licenses" class="space-y-3">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <div class="relative flex-1 sm:max-w-xs">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="licenses-search-input" placeholder="Buscar plan o clave..." 
-                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button id="btn-open-create-license-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-                <span class="material-symbols-outlined text-base">add_card</span>
-                <span>Nueva Licencia</span>
-              </button>
-            </div>
-
-            <div class="overflow-x-auto">
-              <table id="licenses-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-                <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                  <tr>
-                    <th class="py-3 px-4">Plan y Clave</th>
-                    <th class="py-3 px-4">Fraccionamiento (1:1)</th>
-                    <th class="py-3 px-4">Vigencia</th>
-                    <th class="py-3 px-4">Cupo Residentes</th>
-                    <th class="py-3 px-4">Estatus</th>
-                    <th class="py-3 px-4 text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="licenses-table-body" class="divide-y divide-gray-100"></tbody>
-              </table>
-            </div>
-
-            <div id="licenses-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-              No se encontraron licencias con los filtros seleccionados.
-            </div>
-          </div>
-
-          <!-- SUB-VISTA B: CATÁLOGO DE PLANES -->
-          <div id="licenses-section-plans" class="hidden space-y-3">
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-              <div class="relative flex-1 sm:max-w-xs">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="plans-search-input" placeholder="Buscar plan o código..." 
-                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
-              </div>
-              <button id="btn-open-create-plan-modal" class="h-9 px-4 rounded-lg bg-secondary-fixed hover:bg-secondary-fixed-dim text-primary font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-                <span class="material-symbols-outlined text-base">add_box</span>
-                <span>Nuevo Plan</span>
-              </button>
-            </div>
-
-            <div class="overflow-x-auto">
-              <table id="plans-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-                <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                  <tr>
-                    <th class="py-3 px-4">Plan / Código</th>
-                    <th class="py-3 px-4">Límite Fijo Residentes</th>
-                    <th class="py-3 px-4">Duración Base</th>
-                    <th class="py-3 px-4">Precio Ref.</th>
-                    <th class="py-3 px-4">Licencias</th>
-                    <th class="py-3 px-4 text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="plans-table-body" class="divide-y divide-gray-100"></tbody>
-              </table>
-            </div>
-
-            <div id="plans-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-              No hay planes registrados con ese criterio.
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 8: COMUNICADOS ================= -->
-      <div id="tab-pane-comunicados" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">campaign</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Comunicados Oficiales</h3>
-                <p class="text-[11px] text-gray-500">Publica avisos, reglamentos o recordatorios visibles en el Portal de Residentes.</p>
-              </div>
-            </div>
-            <button id="btn-open-create-comunicado-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-              <span class="material-symbols-outlined text-base">add_comment</span>
-              <span>Nuevo Comunicado</span>
-            </button>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="comunicados-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Título / Mensaje</th>
-                  <th class="py-3 px-4">Tipo y Prioridad</th>
-                  <th class="py-3 px-4">Audiencia</th>
-                  <th class="py-3 px-4">Estatus</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="comunicados-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="comunicados-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay comunicados registrados en este fraccionamiento.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 9: AMENIDADES ================= -->
-      <div id="tab-pane-amenidades" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">deck</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Amenidades y Espacios Comunes</h3>
-                <p class="text-[11px] text-gray-500">Administra salones, albercas, palapas, capacidades y costos de reserva.</p>
-              </div>
-            </div>
-            <button id="btn-open-create-amenidad-modal" class="h-9 px-4 rounded-lg bg-primary hover:bg-primary/90 text-secondary-fixed font-bold text-xs uppercase flex items-center justify-center gap-1.5 shadow transition-all shrink-0">
-              <span class="material-symbols-outlined text-base">add_location_alt</span>
-              <span>Nueva Amenidad</span>
-            </button>
-          </div>
-          <div class="overflow-x-auto">
-            <table id="amenidades-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Amenidad</th>
-                  <th class="py-3 px-4">Tipo</th>
-                  <th class="py-3 px-4">Capacidad</th>
-                  <th class="py-3 px-4">Costo</th>
-                  <th class="py-3 px-4">Estatus</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="amenidades-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
-          </div>
-          <div id="amenidades-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay amenidades registradas en este fraccionamiento.
-          </div>
-        </div>
-      </div>
-
-      <!-- ================= PANE 10: COTIZACIONES B2B / LEADS (ADMIN GENERAL) ================= -->
-      <div id="tab-pane-leads" class="dash-pane hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
-          <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
-                <span class="material-symbols-outlined text-lg">request_quote</span>
-              </div>
-              <div>
-                <h3 class="font-bold text-primary text-sm">Solicitudes de Cotización B2B (Landing Page)</h3>
-                <p class="text-[11px] text-gray-500">Prospectos capturados desde el sitio web comercial HEYLEX.</p>
-              </div>
-            </div>
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <select id="leads-status-filter" class="h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold text-primary bg-gray-50 outline-none">
-                <option value="">Todos los estatus</option>
-                <option value="nuevo">Nuevo</option>
-                <option value="contactado">Contactado</option>
-                <option value="cotizado">Cotizado</option>
-                <option value="cerrado">Cerrado</option>
-              </select>
-              <div class="relative flex-1 sm:w-56">
-                <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
-                <input type="text" id="leads-search-input" placeholder="Buscar folio, contacto, ciudad..."
-                  class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+              <div id="amenidades-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay amenidades registradas en este fraccionamiento.
               </div>
             </div>
           </div>
-          <div class="overflow-x-auto">
-            <table id="leads-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
-              <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
-                <tr>
-                  <th class="py-3 px-4">Folio y Fecha</th>
-                  <th class="py-3 px-4">Contacto</th>
-                  <th class="py-3 px-4">Desarrollo / Ciudad</th>
-                  <th class="py-3 px-4">Estatus</th>
-                  <th class="py-3 px-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="leads-table-body" class="divide-y divide-gray-100"></tbody>
-            </table>
+
+          <!-- ================= PANE 10: COTIZACIONES B2B / LEADS (ADMIN GENERAL) ================= -->
+          <div id="tab-pane-leads" class="dash-pane hidden space-y-4">
+            <div
+              class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden space-y-3 sm:space-y-4 p-3 sm:p-5">
+              <div
+                class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 pb-2 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+                    <span class="material-symbols-outlined text-lg">request_quote</span>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-primary text-sm">Solicitudes de Cotización B2B (Landing Page)</h3>
+                    <p class="text-[11px] text-gray-500">Prospectos capturados desde el sitio web comercial HEYLEX.</p>
+                  </div>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <select id="leads-status-filter"
+                    class="h-9 px-3 rounded-lg border border-gray-300 text-xs font-semibold text-primary bg-gray-50 outline-none">
+                    <option value="">Todos los estatus</option>
+                    <option value="nuevo">Nuevo</option>
+                    <option value="contactado">Contactado</option>
+                    <option value="cotizado">Cotizado</option>
+                    <option value="cerrado">Cerrado</option>
+                  </select>
+                  <div class="relative flex-1 sm:w-56">
+                    <span class="material-symbols-outlined absolute left-3 top-2 text-gray-400 text-lg">search</span>
+                    <input type="text" id="leads-search-input" placeholder="Buscar folio, contacto, ciudad..."
+                      class="w-full h-9 pl-9 pr-3 rounded-lg border border-gray-300 text-xs outline-none focus:border-primary">
+                  </div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table id="leads-table" class="mobile-card-table w-full text-left text-xs text-gray-700">
+                  <thead class="bg-gray-50 text-[11px] font-bold uppercase text-gray-500 border-b border-gray-200">
+                    <tr>
+                      <th class="py-3 px-4">Folio y Fecha</th>
+                      <th class="py-3 px-4">Contacto</th>
+                      <th class="py-3 px-4">Desarrollo / Ciudad</th>
+                      <th class="py-3 px-4">Estatus</th>
+                      <th class="py-3 px-4 text-center">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="leads-table-body" class="divide-y divide-gray-100"></tbody>
+                </table>
+              </div>
+              <div id="leads-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
+                No hay solicitudes de cotización registradas.
+              </div>
+            </div>
           </div>
-          <div id="leads-empty-state" class="hidden text-center py-10 text-gray-500 text-xs">
-            No hay solicitudes de cotización registradas.
-          </div>
-        </div>
-      </div>
 
         </div><!-- /.admin-workspace -->
       </div><!-- /.admin-main-col -->
@@ -1508,7 +1794,8 @@
   </main>
 
   <!-- REASON MODAL FOR SUSPENSION -->
-  <div id="suspension-modal" class="fixed inset-0 bg-primary/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div id="suspension-modal"
+    class="fixed inset-0 bg-primary/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-200 space-y-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center font-bold">
@@ -1526,14 +1813,18 @@
 
       <div>
         <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Motivo de Suspensión / Adeudo</label>
-        <textarea id="suspension-reason-input" rows="2" class="w-full p-2.5 rounded-lg border border-gray-300 text-xs outline-none focus:border-error" placeholder="Ej. Cuotas de mantenimiento vencidas (2 meses pendientes)"></textarea>
+        <textarea id="suspension-reason-input" rows="2"
+          class="w-full p-2.5 rounded-lg border border-gray-300 text-xs outline-none focus:border-error"
+          placeholder="Ej. Cuotas de mantenimiento vencidas (2 meses pendientes)"></textarea>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
-        <button id="cancel-suspension-btn" class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase">
+        <button id="cancel-suspension-btn"
+          class="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase">
           Cancelar
         </button>
-        <button id="confirm-suspension-btn" class="px-4 py-2 rounded-lg bg-error hover:bg-red-700 text-white text-xs font-bold uppercase shadow">
+        <button id="confirm-suspension-btn"
+          class="px-4 py-2 rounded-lg bg-error hover:bg-red-700 text-white text-xs font-bold uppercase shadow">
           Confirmar Suspensión
         </button>
       </div>
@@ -1541,7 +1832,8 @@
   </div>
 
   <!-- TOAST NOTIFICATION -->
-  <div id="admin-toast" class="fixed bottom-5 right-5 z-50 hidden bg-primary text-white px-4 py-3 rounded-xl shadow-2xl border border-secondary-fixed/30 flex items-center gap-3 text-xs">
+  <div id="admin-toast"
+    class="fixed bottom-5 right-5 z-50 hidden bg-primary text-white px-4 py-3 rounded-xl shadow-2xl border border-secondary-fixed/30 flex items-center gap-3 text-xs">
     <span class="material-symbols-outlined text-secondary-fixed text-lg">check_circle</span>
     <span id="admin-toast-text">Acción realizada con éxito</span>
   </div>
@@ -1551,4 +1843,5 @@
   <script src="payment-modal.js?v=20261219h"></script>
   <script src="admin.js?v=20261219h"></script>
 </body>
+
 </html>

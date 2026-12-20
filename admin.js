@@ -1129,7 +1129,7 @@
       const isGeneral = session?.user?.role === 'ADMINISTRADOR_GENERAL';
       cachedCommunities = (!isGeneral && freshComms.length > 1) ? [freshComms[0]] : freshComms;
       renderCommunityPlanBanner();
-    } catch (e) {}
+    } catch (e) { }
 
     const tasks = [loadMetrics(), loadResidentsTable(), loadAdminNotifications()];
     if (currentTab === 'users') {
@@ -1243,20 +1243,19 @@
           <!-- 6. Acciones -->
           <td class="py-3.5 px-4 text-center">
             <div class="flex items-center justify-center gap-1.5">
-              ${
-                isAct
-                  ? `<button class="suspend-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1" data-id="${r.id}" data-name="${r.name}">
+              ${isAct
+            ? `<button class="suspend-btn h-8 px-2.5 rounded-lg bg-red-50 hover:bg-error hover:text-white text-error text-[11px] font-bold uppercase transition-all flex items-center gap-1" data-id="${r.id}" data-name="${r.name}">
                       <span class="material-symbols-outlined text-sm">block</span>
                       <span>Suspender</span>
                     </button>`
-                  : `<button class="activate-btn h-8 px-2.5 rounded-lg bg-lime-100 hover:bg-lime-200 text-[#3f4a00] text-[11px] font-bold uppercase transition-all flex items-center gap-1" data-id="${r.id}" data-name="${r.name}">
+            : `<button class="activate-btn h-8 px-2.5 rounded-lg bg-lime-100 hover:bg-lime-200 text-[#3f4a00] text-[11px] font-bold uppercase transition-all flex items-center gap-1" data-id="${r.id}" data-name="${r.name}">
                       <span class="material-symbols-outlined text-sm">check_circle</span>
                       <span>Reactivar</span>
                     </button>
                     <button class="whatsapp-btn h-8 w-8 rounded-lg bg-green-600 hover:bg-green-700 text-white flex items-center justify-center shadow transition-all" data-name="${r.name}" data-phone="${r.phone}" data-unit="${r.unit}" data-debt="${r.debtAmount}" title="Cobrar por WhatsApp">
                       <span class="material-symbols-outlined text-sm">chat</span>
                     </button>`
-              }
+          }
             </div>
           </td>
         `;
@@ -1363,7 +1362,7 @@
         tr.className = 'hover:bg-gray-50 transition-colors';
 
         const isOk = log.result === 'permitido';
-        const resBadge = isOk 
+        const resBadge = isOk
           ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-lime-100 text-[#576500] border border-lime-300">PERMITIDO</span>`
           : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">DENEGADO</span>`;
 
@@ -1685,8 +1684,8 @@
 
         const vals = [
           { v: Number(item.collected || 0), color: '#10b981', name: 'Recaudado' },
-          { v: Number(item.overdue || 0),   color: '#f43f5e', name: 'Cartera Vencida' },
-          { v: Number(item.pending || 0),   color: '#fbbf24', name: 'Pendiente' }
+          { v: Number(item.overdue || 0), color: '#f43f5e', name: 'Cartera Vencida' },
+          { v: Number(item.pending || 0), color: '#fbbf24', name: 'Pendiente' }
         ];
 
         vals.forEach((b, bi) => {
@@ -2217,7 +2216,7 @@
 
   async function openAdminCreateVehicleModal() {
     let residents = [];
-    try { residents = await window.HeylexAPI.getCommunityResidents(currentCommunityId, 'ALL', ''); } catch (_) {}
+    try { residents = await window.HeylexAPI.getCommunityResidents(currentCommunityId, 'ALL', ''); } catch (_) { }
     if (residents.length === 0) {
       window.HeylexUI.alert({ title: 'Sin Residentes', message: 'Registra al menos un residente antes de dar de alta un vehículo.', type: 'warning' });
       return;
@@ -2629,7 +2628,7 @@
       return;
     }
 
-    const defaultCuota = preselectedCuotaId 
+    const defaultCuota = preselectedCuotaId
       ? pendingCuotas.find(c => String(c.id) === String(preselectedCuotaId)) || pendingCuotas[0]
       : pendingCuotas[0];
 
@@ -2666,7 +2665,7 @@
 
         <div>
           <label class="block text-xs font-bold uppercase text-gray-700 mb-1">Referencia Bancaria / Clave de Rastreo</label>
-          <input type="text" id="modal-pay-ref" placeholder="Ej. SPEI-BBVA-${Math.floor(100000 + Math.random()*900000)}" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white">
+          <input type="text" id="modal-pay-ref" placeholder="Ej. SPEI-BBVA-${Math.floor(100000 + Math.random() * 900000)}" class="w-full p-2.5 rounded-xl border border-gray-300 text-xs focus:border-emerald-500 focus:outline-none bg-white">
         </div>
 
         <div>
@@ -3646,8 +3645,8 @@
           <td class="py-3.5 px-4">${roleBadgeMap[u.role] || u.role}</td>
           <td class="py-3.5 px-4">
             ${u.role === 'ADMINISTRADOR_GENERAL'
-              ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-bold text-[11px]"><span class="material-symbols-outlined text-xs">public</span><span>Acceso Global · Todos</span></span>`
-              : `<div class="font-semibold text-gray-800">${u.unit}</div><div class="text-[11px] text-gray-500">${u.zone}</div>`}
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 font-bold text-[11px]"><span class="material-symbols-outlined text-xs">public</span><span>Acceso Global · Todos</span></span>`
+            : `<div class="font-semibold text-gray-800">${u.unit}</div><div class="text-[11px] text-gray-500">${u.zone}</div>`}
           </td>
           <td class="py-3.5 px-4">
             <div class="font-mono text-[11px] font-bold text-primary">${u.qrCode || '—'}</div>
@@ -3655,7 +3654,7 @@
           </td>
           <td class="py-3.5 px-4 text-center">
             ${(window.HeylexAPI.getCurrentSession()?.user?.role === 'ADMINISTRADOR_GENERAL' || u.role === 'RESIDENTE' || u.role === 'ADMINISTRADOR')
-              ? `<div class="flex items-center justify-center gap-1.5">
+            ? `<div class="flex items-center justify-center gap-1.5">
                   <button class="edit-user-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-primary hover:text-secondary-fixed text-primary text-[11px] font-bold uppercase transition-all flex items-center gap-1">
                     <span class="material-symbols-outlined text-sm">edit</span>
                     <span>Editar</span>
@@ -3665,7 +3664,7 @@
                     <span>Eliminar</span>
                   </button>
                 </div>`
-              : `<span class="text-[10px] font-semibold text-gray-400 uppercase">Solo Admin General</span>`}
+            : `<span class="text-[10px] font-semibold text-gray-400 uppercase">Solo Admin General</span>`}
           </td>
         `;
 
