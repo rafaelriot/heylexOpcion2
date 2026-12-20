@@ -67,7 +67,9 @@ class FinanceModel extends BaseModel {
                 u.id_eu,
                 u.qractivo_u,
                 (SELECT COUNT(*) FROM appcuotas c2 WHERE c2.id_u = c.id_u AND c2.estado_cuo = 'vencida') AS resident_overdue_count,
-                (SELECT COALESCE(SUM(c2.monto_cuo), 0) FROM appcuotas c2 WHERE c2.id_u = c.id_u AND c2.estado_cuo = 'vencida') AS resident_overdue_amount
+                (SELECT COALESCE(SUM(c2.monto_cuo), 0) FROM appcuotas c2 WHERE c2.id_u = c.id_u AND c2.estado_cuo = 'vencida') AS resident_overdue_amount,
+                (SELECT p.id_pag FROM apppagos p WHERE p.id_cuo = c.id_cuo AND p.estado_pag = 'en_revision' ORDER BY p.id_pag DESC LIMIT 1) AS pending_proof_id,
+                (SELECT p.notas_pag FROM apppagos p WHERE p.id_cuo = c.id_cuo AND p.estado_pag = 'rechazado' ORDER BY p.id_pag DESC LIMIT 1) AS last_rejected_note
             FROM appcuotas c
             INNER JOIN usuarios u ON c.id_u = u.id_u
             WHERE c.id_se = :id_se
@@ -106,7 +108,9 @@ class FinanceModel extends BaseModel {
                 'createdAt' => $r['fechageneracion_cuo'],
                 'residentAccessStatus' => ((int)$r['id_eu'] === 1 && $r['qractivo_u'] === 'y') ? 'ACTIVO' : 'SUSPENDIDO',
                 'residentOverdueCount' => (int)($r['resident_overdue_count'] ?? 0),
-                'residentOverdueAmount' => (float)($r['resident_overdue_amount'] ?? 0)
+                'residentOverdueAmount' => (float)($r['resident_overdue_amount'] ?? 0),
+                'pendingProofId' => !empty($r['pending_proof_id']) ? (int)$r['pending_proof_id'] : null,
+                'lastRejectedNote' => $r['last_rejected_note'] ?? null
             ];
         }, $rows);
     }
@@ -343,6 +347,168 @@ class FinanceModel extends BaseModel {
         return $row ?: null;
     }
 
+    public function getPaymentById(int $id_pag): ?array {
+        $this->requireConnection();
+        $stmt = $this->pdo->prepare("
+            SELECT p.*, c.id_se, c.concepto_cuo, c.estado_cuo, c.monto_cuo
+            FROM apppagos p
+            INNER JOIN appcuotas c ON p.id_cuo = c.id_cuo
+            WHERE p.id_pag = ? LIMIT 1
+        ");
+        $stmt->execute([$id_pag]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    }
+
+    /**
+     * Registra un comprobante SPEI subido por el residente en estado 'en_revision' para validación administrativa.
+     */
+    public function submitPaymentProof(int $id_cuo, int $actorUserId, string $reference, string $notes, string $proofRelPath): array {
+        $this->requireConnection();
+        $this->pdo->beginTransaction();
+        try {
+            $stmtCuo = $this->pdo->prepare("SELECT * FROM appcuotas WHERE id_cuo = ? LIMIT 1 FOR UPDATE");
+            $stmtCuo->execute([$id_cuo]);
+            $cuota = $stmtCuo->fetch();
+            if (!$cuota) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('La cuota especificada no existe.', 404);
+            }
+            if (!in_array(strtolower((string)$cuota['estado_cuo']), ['pendiente', 'vencida'], true)) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Esta cuota ya fue pagada o cancelada.', 409);
+            }
+
+            $stmtDup = $this->pdo->prepare("SELECT id_pag FROM apppagos WHERE id_cuo = ? AND estado_pag = 'en_revision' LIMIT 1");
+            $stmtDup->execute([$id_cuo]);
+            if ($stmtDup->fetch()) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Ya existe un comprobante SPEI en revisión para esta cuota. Espera la validación de la administración.', 409);
+            }
+
+            $ownerId = (int)$cuota['id_u'];
+            $monto = (float)$cuota['monto_cuo'];
+            $folio = 'REV-' . date('Y') . '-' . str_pad((string)random_int(100, 99999), 5, '0', STR_PAD_LEFT);
+            $refClean = trim($reference) !== '' ? substr(trim($reference), 0, 100) : ('SPEI-' . strtoupper(bin2hex(random_bytes(3))));
+            $notesClean = trim($notes) !== '' ? substr(trim($notes), 0, 500) : 'Comprobante SPEI enviado desde portal residente';
+
+            $this->pdo->prepare("
+                INSERT INTO apppagos (
+                    id_cuo, id_u, id_ua, folio_pag, monto_pag, metodo_pag,
+                    referencia_pag, comprobante_url_pag, fechapago_pag, estado_pag, notas_pag, fecharegistro_pag
+                ) VALUES (?, ?, ?, ?, ?, 'transferencia', ?, ?, NOW(), 'en_revision', ?, NOW())
+            ")->execute([$id_cuo, $ownerId, $actorUserId, $folio, $monto, $refClean, $proofRelPath, $notesClean]);
+
+            $paymentId = (int)$this->pdo->lastInsertId();
+            $this->pdo->commit();
+
+            return [
+                'paymentId'  => $paymentId,
+                'cuotaId'    => $id_cuo,
+                'folio'      => $folio,
+                'amount'     => $monto,
+                'reference'  => $refClean,
+                'status'     => 'en_revision',
+                'receiptUrl' => $proofRelPath,
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Aprueba o rechaza un comprobante SPEI en estado 'en_revision' (1 clic desde Finanzas Admin).
+     */
+    public function reviewPaymentProof(int $paymentId, string $decision, string $notes, int $adminUserId): array {
+        $this->requireConnection();
+        $decision = strtolower(trim($decision));
+        if (!in_array($decision, ['approve', 'reject'], true)) {
+            throw new InvalidArgumentException("Decisión inválida (usa 'approve' o 'reject').");
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmtPag = $this->pdo->prepare("SELECT * FROM apppagos WHERE id_pag = ? LIMIT 1 FOR UPDATE");
+            $stmtPag->execute([$paymentId]);
+            $pago = $stmtPag->fetch();
+            if (!$pago) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Comprobante de pago no encontrado.', 404);
+            }
+            if (($pago['estado_pag'] ?? '') !== 'en_revision') {
+                $this->pdo->rollBack();
+                throw new RuntimeException('Este comprobante ya fue procesado anteriormente.', 409);
+            }
+
+            $cuotaId = (int)$pago['id_cuo'];
+            $ownerId = (int)$pago['id_u'];
+
+            if ($decision === 'reject') {
+                $reason = trim($notes) !== '' ? substr(trim($notes), 0, 400) : 'Comprobante ilegible o transferencia no reflejada en cuenta.';
+                $this->pdo->prepare("
+                    UPDATE apppagos
+                    SET estado_pag = 'rechazado', id_ua = ?, notas_pag = ?
+                    WHERE id_pag = ?
+                ")->execute([$adminUserId, "Rechazado: {$reason}", $paymentId]);
+                $this->pdo->commit();
+                return [
+                    'paymentId' => $paymentId,
+                    'cuotaId'   => $cuotaId,
+                    'status'    => 'rechazado',
+                    'reason'    => $reason,
+                ];
+            }
+
+            // Aprobar: generar folio oficial REC-..., liquidar cuota y reactivar QR si ya no tiene adeudos vencidos
+            $stmtCuo = $this->pdo->prepare("SELECT * FROM appcuotas WHERE id_cuo = ? LIMIT 1 FOR UPDATE");
+            $stmtCuo->execute([$cuotaId]);
+            $cuota = $stmtCuo->fetch();
+            if (!$cuota) {
+                $this->pdo->rollBack();
+                throw new RuntimeException('La cuota asociada no existe.', 404);
+            }
+
+            $officialFolio = 'REC-' . date('Y') . '-' . str_pad((string)random_int(100, 99999), 5, '0', STR_PAD_LEFT);
+            $noteFinal = trim($notes) !== '' ? substr(trim($notes), 0, 400) : 'Comprobante SPEI verificado y aprobado por administración';
+
+            $this->pdo->prepare("
+                UPDATE apppagos
+                SET estado_pag = 'verificado', folio_pag = ?, id_ua = ?, fechapago_pag = NOW(), notas_pag = ?
+                WHERE id_pag = ?
+            ")->execute([$officialFolio, $adminUserId, $noteFinal, $paymentId]);
+
+            $this->pdo->prepare("UPDATE appcuotas SET estado_cuo = 'pagada' WHERE id_cuo = ?")
+                ->execute([$cuotaId]);
+
+            $stmtOver = $this->pdo->prepare("SELECT COUNT(*) FROM appcuotas WHERE id_u = ? AND estado_cuo = 'vencida'");
+            $stmtOver->execute([$ownerId]);
+            $remainingOverdue = (int)$stmtOver->fetchColumn();
+            $reactivated = false;
+            if ($remainingOverdue === 0) {
+                $this->pdo->prepare("UPDATE usuarios SET id_eu = 1, qractivo_u = 'y' WHERE id_u = ?")->execute([$ownerId]);
+                $reactivated = true;
+            }
+
+            $this->pdo->commit();
+            return [
+                'paymentId'           => $paymentId,
+                'cuotaId'             => $cuotaId,
+                'folio'               => $officialFolio,
+                'status'              => 'verificado',
+                'residentReactivated' => $reactivated,
+                'remainingOverdue'    => $remainingOverdue,
+            ];
+        } catch (Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     /**
      * Registra un pago verificando cuota y reactivando accesos si no quedan adeudos
      */
@@ -414,15 +580,25 @@ class FinanceModel extends BaseModel {
     public function getMetrics(int $id_se = 2): array {
         $this->requireConnection();
         self::syncOverdueCuotas($this->pdo, $id_se);
-        // Total cobrado en el mes
+        // Total cobrado en el mes (solo pagos verificados)
         $stmtRec = $this->pdo->prepare("
             SELECT COALESCE(SUM(p.monto_pag), 0) AS total_mes
             FROM apppagos p
             INNER JOIN appcuotas c ON p.id_cuo = c.id_cuo
-            WHERE c.id_se = ? AND MONTH(p.fechapago_pag) = MONTH(CURRENT_DATE()) AND YEAR(p.fechapago_pag) = YEAR(CURRENT_DATE())
+            WHERE c.id_se = ? AND p.estado_pag = 'verificado' AND MONTH(p.fechapago_pag) = MONTH(CURRENT_DATE()) AND YEAR(p.fechapago_pag) = YEAR(CURRENT_DATE())
         ");
         $stmtRec->execute([$id_se]);
         $totalMes = (float)$stmtRec->fetchColumn();
+
+        // Comprobantes SPEI en revisión pendientes de aprobar
+        $stmtRev = $this->pdo->prepare("
+            SELECT COUNT(*)
+            FROM apppagos p
+            INNER JOIN appcuotas c ON p.id_cuo = c.id_cuo
+            WHERE c.id_se = ? AND p.estado_pag = 'en_revision'
+        ");
+        $stmtRev->execute([$id_se]);
+        $pendingProofsCount = (int)$stmtRev->fetchColumn();
 
         // Cartera vencida
         $stmtVenc = $this->pdo->prepare("
@@ -456,6 +632,7 @@ class FinanceModel extends BaseModel {
             'overdueCount' => $totalVencidas,
             'pendingAmount' => $totalPendiente,
             'pendingCount' => $countPendientes,
+            'pendingProofsCount' => $pendingProofsCount,
             'collectionRate' => $tasaCobranza
         ];
     }

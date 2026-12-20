@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/ResidentModel.php';
+require_once __DIR__ . '/../models/AuditModel.php';
 
 class ResidentController extends BaseController {
     private ResidentModel $residentModel;
@@ -49,6 +50,18 @@ class ResidentController extends BaseController {
         if (!$ok) {
             Response::error('No se pudo actualizar el estatus en la base de datos.', 500);
         }
+
+        $targetSe = (int)(reset($allowed) ?: 0);
+        AuditModel::record(
+            $targetSe,
+            $this->authUserId(),
+            $this->authRole(),
+            'residentes',
+            $status === 'SUSPENDED' ? 'suspend_access' : 'reactivate_access',
+            (string)$residentId,
+            ($status === 'SUSPENDED' ? 'Suspensión manual de acceso QR' : 'Reactivación manual de acceso QR') . " (Residente #{$residentId})",
+            ['residentId' => $residentId, 'status' => $status]
+        );
 
         Response::success([
             'residentId' => $residentId,

@@ -870,12 +870,9 @@
     const forgotPassBtn = document.getElementById('portal-forgot-pass-btn');
     if (forgotPassBtn) {
       forgotPassBtn.addEventListener('click', () => {
-        window.HeylexUI.alert({
-          title: 'Recuperación de Contraseña',
-          message: 'Para restablecer tu contraseña de residente de forma segura, solicítalo directamente a la Administración de tu fraccionamiento o contáctanos:\n\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
-          type: 'info',
-          okText: 'Entendido'
-        });
+        if (window.HeylexUI?.openPasswordResetModal) {
+          window.HeylexUI.openPasswordResetModal(document.getElementById('login-email')?.value || '');
+        }
       });
     }
 
@@ -2291,32 +2288,54 @@
         }
 
         const isPaid = (c.status === 'pagada');
+        const hasPendingProof = Boolean(c.pendingProofId);
+        const rejectedNoteHtml = (!isPaid && !hasPendingProof && c.lastRejectedNote)
+          ? `<div class="text-[10px] text-rose-600 mt-0.5 font-semibold">${c.lastRejectedNote}</div>`
+          : '';
         const actionBtn = isPaid
           ? `<button class="resident-view-receipt-btn px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-[10px] flex items-center gap-1 transition-all" data-cuota-id="${c.id}">
                <span class="material-symbols-outlined text-xs text-primary">receipt</span>
                <span>Ver Recibo</span>
              </button>`
-          : `<div class="flex items-center gap-1.5">
-               <span class="text-[10px] text-gray-500 font-mono">Vence: ${c.dueDate}</span>
-               <button class="resident-pay-online-btn px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] flex items-center gap-1 transition-all shrink-0" data-cuota-id="${c.id}">
-                 <span class="material-symbols-outlined text-xs">credit_card</span>
-                 <span>Pagar</span>
-               </button>
-             </div>`;
+          : (hasPendingProof
+            ? `<span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 font-bold text-[10px] flex items-center gap-1 shrink-0">
+                 <span class="material-symbols-outlined text-xs">hourglass_top</span>
+                 <span>SPEI en Revisión</span>
+               </span>`
+            : `<div class="flex flex-wrap items-center justify-end gap-1.5">
+                 <span class="text-[10px] text-gray-500 font-mono">Vence: ${c.dueDate}</span>
+                 <button class="resident-upload-spei-btn px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 font-bold text-[10px] flex items-center gap-1 transition-all shrink-0" data-cuota-id="${c.id}">
+                   <span class="material-symbols-outlined text-xs">upload_file</span>
+                   <span>Subir SPEI</span>
+                 </button>
+                 <button class="resident-pay-online-btn px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] flex items-center gap-1 transition-all shrink-0" data-cuota-id="${c.id}">
+                   <span class="material-symbols-outlined text-xs">credit_card</span>
+                   <span>Pagar</span>
+                 </button>
+               </div>`);
 
         return `
-          <div class="p-2.5 bg-white rounded-lg border border-gray-200 flex items-center justify-between gap-2 shadow-xs">
-            <div>
+          <div class="p-2.5 bg-white rounded-lg border border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs">
+            <div class="min-w-0">
               <div class="font-bold text-gray-800">${c.concept}</div>
               <div class="text-[11px] font-mono text-gray-600 font-semibold">$${Number(c.amount).toFixed(2)} MXN</div>
+              ${rejectedNoteHtml}
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center justify-end gap-2 shrink-0">
               <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${badgeColor}">${label}</span>
               ${actionBtn}
             </div>
           </div>
         `;
       }).join('');
+
+      listEl.querySelectorAll('.resident-upload-spei-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cuotaId = Number(btn.getAttribute('data-cuota-id') || 0);
+          const cuotaObj = cuotas.find(x => Number(x.id) === cuotaId);
+          if (cuotaObj) openUploadSpeiProofModal(cuotaObj, user);
+        });
+      });
 
       listEl.querySelectorAll('.resident-view-receipt-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2366,6 +2385,77 @@
 
     } catch (e) {
       listEl.innerHTML = `<div class="p-2 text-rose-600">Error al consultar estado de cuenta: ${e.message}</div>`;
+    }
+  }
+
+  async function openUploadSpeiProofModal(cuota, user) {
+    const html = `
+      <div class="space-y-3 text-left">
+        <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs">
+          <div class="font-bold text-primary">${cuota.concept}</div>
+          <div class="font-mono font-black text-base text-primary mt-0.5">$${Number(cuota.amount).toFixed(2)} MXN</div>
+          <div class="text-[11px] text-gray-600 mt-1">Adjunta una captura o PDF de tu transferencia SPEI (máx. 5 MB). La administración lo validará para emitir tu recibo y reactivar tu QR.</div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Comprobante (JPG, PNG, WEBP o PDF) *</label>
+          <input type="file" id="modal-spei-file" accept="image/jpeg,image/png,image/webp,application/pdf"
+            class="w-full text-xs text-gray-700 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary file:text-secondary-fixed hover:file:opacity-90 border border-gray-300 rounded-xl p-1.5 bg-white">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Clave de Rastreo / Referencia SPEI (Opcional)</label>
+          <input type="text" id="modal-spei-ref" maxlength="80" placeholder="Ej. 2026121940014..."
+            class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-mono uppercase focus:border-primary outline-none">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Observaciones (Opcional)</label>
+          <input type="text" id="modal-spei-notes" maxlength="250" placeholder="Ej. Transferencia desde BBVA"
+            class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-primary outline-none">
+        </div>
+      </div>
+    `;
+
+    const confirmed = await window.HeylexUI.modal({
+      title: 'Subir Comprobante SPEI',
+      content: html,
+      confirmText: 'Enviar Comprobante',
+      cancelText: 'Cancelar',
+      maxWidth: 'max-w-md'
+    });
+    if (!confirmed) return;
+
+    const fileInput = document.getElementById('modal-spei-file');
+    const file = fileInput?.files?.[0];
+    const reference = (document.getElementById('modal-spei-ref')?.value || '').trim();
+    const notes = (document.getElementById('modal-spei-notes')?.value || '').trim();
+
+    if (!file) {
+      window.HeylexUI.alert({
+        title: 'Falta Archivo',
+        message: 'Debes seleccionar una imagen o archivo PDF de tu comprobante SPEI.',
+        type: 'warning'
+      });
+      return;
+    }
+
+    try {
+      const res = await window.HeylexAPI.uploadPaymentProof({
+        cuotaId: cuota.id,
+        reference,
+        notes,
+        file
+      });
+      window.HeylexUI.alert({
+        title: 'Comprobante Enviado',
+        message: res.message || 'Tu comprobante SPEI quedó en revisión por la administración.',
+        type: 'success'
+      });
+      await loadResidentFinanceDetails(user);
+    } catch (err) {
+      window.HeylexUI.alert({
+        title: 'No se pudo subir el comprobante',
+        message: err.message || 'Verifica el formato (JPG, PNG, WEBP o PDF) y tamaño (máx. 5 MB).',
+        type: 'error'
+      });
     }
   }
 

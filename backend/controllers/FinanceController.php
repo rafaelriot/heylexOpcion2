@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/FinanceModel.php';
+require_once __DIR__ . '/../models/AuditModel.php';
 
 class FinanceController extends BaseController {
     private FinanceModel $financeModel;
@@ -62,6 +63,7 @@ class FinanceController extends BaseController {
                 } catch (InvalidArgumentException $e) {
                     Response::error($e->getMessage(), 400);
                 }
+                AuditModel::record($id_se, $this->authUserId(), $this->authRole(), 'finanzas', 'create_cuota_bulk', (string)$id_se, "Emisión masiva de cuota '{$concept}' (\${$amount} MXN) a {$bulk['createdCount']} residente(s)");
                 Response::success($bulk, "Se generaron {$bulk['createdCount']} cuota(s) en el fraccionamiento.");
             }
 
@@ -77,6 +79,7 @@ class FinanceController extends BaseController {
             }
 
             $id_cuo = $this->financeModel->createCuota($id_se, $id_u, $concept, $type, $amount, $dueDate);
+            AuditModel::record($id_se, $this->authUserId(), $this->authRole(), 'finanzas', 'create_cuota', (string)$id_cuo, "Emisión de cuota '{$concept}' (\${$amount} MXN) para residente #{$id_u}");
             Response::success([
                 'id' => $id_cuo,
                 'concept' => $concept,
@@ -116,6 +119,7 @@ class FinanceController extends BaseController {
                 $code = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
                 Response::error($e->getMessage(), $code);
             }
+            AuditModel::record((int)$cuota['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'update_cuota', (string)$id_cuo, "Edición de cuota #{$id_cuo} ('{$concept}', \${$amount} MXN)");
             Response::success(['cuota' => $updated], 'Cuota actualizada correctamente.');
         } elseif ($method === 'DELETE') {
             if (!$this->isAdmin()) {
@@ -139,6 +143,7 @@ class FinanceController extends BaseController {
                 $code = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
                 Response::error($e->getMessage(), $code);
             }
+            AuditModel::record((int)$cuota['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'cancel_cuota', (string)$id_cuo, "Cancelación de cuota #{$id_cuo} ('{$cuota['concepto_cuo']}')");
             Response::success($res, 'Cuota cancelada correctamente.');
         } else {
             Response::error('Method Not Allowed', 405);
@@ -189,10 +194,217 @@ class FinanceController extends BaseController {
 
         try {
             $result = $this->financeModel->registerPayment($id_cuo, $monto, $metodo, $referencia, $notas, $id_ua);
+            AuditModel::record((int)$cuota['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'register_payment', (string)$id_cuo, "Cobro manual registrado (\${$monto} MXN, {$metodo}) · Folio {$result['folio']}");
             Response::success($result, 'Pago registrado correctamente.');
         } catch (InvalidArgumentException $e) {
             Response::error($e->getMessage(), 404);
         }
+    }
+
+    /**
+     * Endpoint POST ?action=upload_payment_proof:
+     * Residente (o Admin) sube comprobante SPEI (imagen JPG/PNG/WEBP o PDF, máx 5 MB) para validación.
+     */
+    public function uploadPaymentProof(): void {
+        $this->requireMethod('POST');
+
+        $cuotaId = 0;
+        $reference = '';
+        $notes = '';
+        $binary = '';
+
+        if (!empty($_FILES['proof']) && is_uploaded_file($_FILES['proof']['tmp_name'])) {
+            $cuotaId = (int)($_POST['cuotaId'] ?? 0);
+            $reference = trim((string)($_POST['reference'] ?? ''));
+            $notes = trim((string)($_POST['notes'] ?? ''));
+            if ((int)$_FILES['proof']['size'] > 5 * 1024 * 1024) {
+                Response::error('El comprobante excede el tamaño máximo permitido de 5 MB.', 400);
+            }
+            $binary = (string)file_get_contents($_FILES['proof']['tmp_name']);
+        } else {
+            $input = $this->getJsonInput();
+            $cuotaId = (int)($input['cuotaId'] ?? 0);
+            $reference = trim((string)($input['reference'] ?? ''));
+            $notes = trim((string)($input['notes'] ?? ''));
+            $b64 = trim((string)($input['proofBase64'] ?? ''));
+            if ($b64 !== '') {
+                if (str_contains($b64, ',')) {
+                    $b64 = substr($b64, strpos($b64, ',') + 1);
+                }
+                $decoded = base64_decode($b64, true);
+                if ($decoded === false) {
+                    Response::error('Archivo de comprobante en formato base64 inválido.', 400);
+                }
+                if (strlen($decoded) > 5 * 1024 * 1024) {
+                    Response::error('El comprobante excede el tamaño máximo permitido de 5 MB.', 400);
+                }
+                $binary = $decoded;
+            }
+        }
+
+        if ($cuotaId <= 0) {
+            Response::error('ID de cuota inválido.', 400);
+        }
+        if ($binary === '') {
+            Response::error('Debes adjuntar una imagen (JPG/PNG/WEBP) o PDF de tu comprobante SPEI.', 400);
+        }
+
+        $cuota = $this->financeModel->getCuotaById($cuotaId);
+        if (!$cuota) {
+            Response::error('La cuota especificada no existe.', 404);
+        }
+        if ($this->isResident() && (int)$cuota['id_u'] !== $this->authUserId()) {
+            Response::error('No tienes permiso para subir comprobantes de otro residente.', 403);
+        }
+        if (!$this->isResident() && !$this->canAccessCommunity((int)$cuota['id_se'])) {
+            Response::error('La cuota no pertenece a una comunidad bajo su administración.', 403);
+        }
+
+        // Validación estricta por contenido binario real (MIME / magic bytes — anti webshell)
+        $mime = '';
+        if (function_exists('finfo_open')) {
+            $fi = finfo_open(FILEINFO_MIME_TYPE);
+            if ($fi) {
+                $mime = (string)finfo_buffer($fi, $binary);
+                finfo_close($fi);
+            }
+        }
+        if ($mime === '') {
+            if (str_starts_with($binary, "\xFF\xD8\xFF")) $mime = 'image/jpeg';
+            elseif (str_starts_with($binary, "\x89PNG\r\n\x1A\n")) $mime = 'image/png';
+            elseif (str_starts_with($binary, '%PDF-')) $mime = 'application/pdf';
+            elseif (str_starts_with($binary, 'RIFF') && substr($binary, 8, 4) === 'WEBP') $mime = 'image/webp';
+        }
+
+        $allowedMap = [
+            'image/jpeg'      => 'jpg',
+            'image/png'       => 'png',
+            'image/webp'      => 'webp',
+            'application/pdf' => 'pdf',
+        ];
+        if (!isset($allowedMap[$mime])) {
+            Response::error('Formato no permitido. Solo se aceptan imágenes JPG, PNG, WEBP o documentos PDF.', 400);
+        }
+
+        $ext = $allowedMap[$mime];
+        $uploadDir = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'comprobantes';
+        if (!is_dir($uploadDir)) {
+            @mkdir($uploadDir, 0755, true);
+        }
+        $safeFilename = 'spei_' . $cuotaId . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        $fullPath = $uploadDir . DIRECTORY_SEPARATOR . $safeFilename;
+        if (file_put_contents($fullPath, $binary) === false) {
+            Response::error('No se pudo guardar el archivo del comprobante en el servidor.', 500);
+        }
+
+        $relPath = 'uploads/comprobantes/' . $safeFilename;
+        try {
+            $res = $this->financeModel->submitPaymentProof($cuotaId, $this->authUserId(), $reference, $notes, $relPath);
+        } catch (RuntimeException $e) {
+            @unlink($fullPath);
+            $code = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
+            Response::error($e->getMessage(), $code);
+        }
+
+        AuditModel::record(
+            (int)$cuota['id_se'],
+            $this->authUserId(),
+            $this->authRole(),
+            'finanzas',
+            'upload_spei_proof',
+            (string)$res['paymentId'],
+            "Comprobante SPEI subido para cuota #{$cuotaId} (Ref: {$res['reference']})"
+        );
+
+        Response::success($res, 'Comprobante SPEI enviado correctamente. La administración lo revisará para aprobar tu pago.');
+    }
+
+    /**
+     * Endpoint POST ?action=review_payment_proof:
+     * Administrador aprueba o rechaza en 1 clic un comprobante SPEI en revisión.
+     */
+    public function reviewPaymentProof(): void {
+        $this->requireMethod('POST');
+        if (!$this->isAdmin()) {
+            Response::error('Solo administradores pueden validar comprobantes SPEI.', 403);
+        }
+
+        $input = $this->getJsonInput();
+        $paymentId = (int)($input['paymentId'] ?? 0);
+        $decision = strtolower(trim((string)($input['decision'] ?? '')));
+        $notes = trim((string)($input['notes'] ?? ''));
+
+        if ($paymentId <= 0 || !in_array($decision, ['approve', 'reject'], true)) {
+            Response::error('Parámetros paymentId o decision inválidos.', 400);
+        }
+
+        $pago = $this->financeModel->getPaymentById($paymentId);
+        if (!$pago) {
+            Response::error('Comprobante de pago no encontrado.', 404);
+        }
+        if (!$this->canAccessCommunity((int)$pago['id_se'])) {
+            Response::error('El comprobante no pertenece a una comunidad bajo su administración.', 403);
+        }
+
+        try {
+            $res = $this->financeModel->reviewPaymentProof($paymentId, $decision, $notes, $this->authUserId());
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            $code = in_array($e->getCode(), [404, 409], true) ? $e->getCode() : 400;
+            Response::error($e->getMessage(), $code);
+        }
+
+        $summary = $decision === 'approve'
+            ? "Comprobante SPEI #{$paymentId} aprobado · Folio oficial {$res['folio']}"
+            : "Comprobante SPEI #{$paymentId} rechazado ({$res['reason']})";
+        AuditModel::record((int)$pago['id_se'], $this->authUserId(), $this->authRole(), 'finanzas', 'review_spei_' . $decision, (string)$paymentId, $summary);
+
+        $msg = $decision === 'approve'
+            ? 'Comprobante SPEI aprobado, recibo emitido y acceso actualizado.'
+            : 'Comprobante SPEI rechazado. El residente podrá volver a subir un comprobante válido.';
+        Response::success($res, $msg);
+    }
+
+    /**
+     * Endpoint GET ?action=payment_proof_file&id=<paymentId>:
+     * Sirve de forma autenticada y segura el archivo del comprobante SPEI (sin acceso público directo).
+     */
+    public function paymentProofFile(): void {
+        $this->requireMethod('GET');
+        $paymentId = $this->getQueryInt('id', 0);
+        if ($paymentId <= 0) {
+            Response::error('ID de pago inválido.', 400);
+        }
+        $pago = $this->financeModel->getPaymentById($paymentId);
+        if (!$pago || empty($pago['comprobante_url_pag'])) {
+            Response::error('Comprobante no encontrado.', 404);
+        }
+        if ($this->isResident() && (int)$pago['id_u'] !== $this->authUserId()) {
+            Response::error('No tiene permiso para visualizar este comprobante.', 403);
+        }
+        if (!$this->isResident() && !$this->canAccessCommunity((int)$pago['id_se'])) {
+            Response::error('El comprobante no pertenece a su fraccionamiento.', 403);
+        }
+
+        $baseDir = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'comprobantes');
+        $targetFile = realpath(dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, (string)$pago['comprobante_url_pag']));
+        if (!$baseDir || !$targetFile || !str_starts_with($targetFile, $baseDir) || !is_file($targetFile)) {
+            Response::error('Archivo físico de comprobante no disponible.', 404);
+        }
+
+        $ext = strtolower(pathinfo($targetFile, PATHINFO_EXTENSION));
+        $mimeMap = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'pdf' => 'application/pdf'];
+        $mime = $mimeMap[$ext] ?? 'application/octet-stream';
+
+        http_response_code(200);
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . (string)filesize($targetFile));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store, max-age=0');
+        header('Content-Disposition: inline; filename="' . basename($targetFile) . '"');
+        readfile($targetFile);
+        exit;
     }
 
     /**

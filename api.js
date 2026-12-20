@@ -2416,6 +2416,35 @@ const HeylexAPI = (function () {
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cambiar la contraseña.');
+      if (data.token) {
+        const session = getStoredSession();
+        if (session) {
+          session.token = data.token;
+          saveStoredSession(session);
+        }
+      }
+      return data;
+    },
+
+    async requestPasswordReset(email) {
+      const resp = await fetch('backend/api.php?action=request_password_reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo solicitar el código de recuperación.');
+      return data;
+    },
+
+    async resetPassword(email, code, newPassword) {
+      const resp = await fetch('backend/api.php?action=reset_password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code, newPassword })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo restablecer la contraseña.');
       return data;
     },
 
@@ -2622,6 +2651,56 @@ const HeylexAPI = (function () {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || data.ok === false) throw new Error(data.error || 'No se pudo confirmar el pago sandbox.');
       return data;
+    },
+
+    // ==================== AUDITORÍA ADMINISTRATIVA Y COMPROBANTES SPEI ====================
+    async getAuditLogs(communityId = null, module = 'all', search = '') {
+      const params = new URLSearchParams({ action: 'audit_logs', module: module || 'all', search: search || '' });
+      if (communityId) {
+        const idSe = resolveServiceId(communityId);
+        if (idSe) params.set('id_se', String(idSe));
+      }
+      const resp = await apiFetch(`backend/api.php?${params.toString()}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo cargar la bitácora de auditoría.');
+      return data.logs || [];
+    },
+
+    async uploadPaymentProof({ cuotaId, reference = '', notes = '', file }) {
+      const fd = new FormData();
+      fd.append('cuotaId', String(cuotaId));
+      fd.append('reference', reference || '');
+      fd.append('notes', notes || '');
+      if (file) fd.append('proof', file);
+      const resp = await apiFetch('backend/api.php?action=upload_payment_proof', {
+        method: 'POST',
+        body: fd
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo enviar el comprobante SPEI.');
+      return data;
+    },
+
+    async reviewPaymentProof(paymentId, decision, notes = '') {
+      const resp = await apiFetch('backend/api.php?action=review_payment_proof', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId, decision, notes })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo procesar la revisión del comprobante.');
+      return data;
+    },
+
+    async fetchPaymentProofBlobUrl(paymentId) {
+      const resp = await apiFetch(`backend/api.php?action=payment_proof_file&id=${encodeURIComponent(paymentId)}`);
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || 'No se pudo cargar el archivo del comprobante.');
+      }
+      const mime = resp.headers.get('Content-Type') || 'application/octet-stream';
+      const blob = await resp.blob();
+      return { url: URL.createObjectURL(blob), mime };
     }
   };
 })();

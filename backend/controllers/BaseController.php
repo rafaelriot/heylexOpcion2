@@ -68,6 +68,21 @@ abstract class BaseController {
             Response::error('No autenticado. Inicie sesión nuevamente.', 401);
         }
 
+        // Verificación en servidor: revocar inmediatamente JWTs de usuarios dados de baja o tras cambio de contraseña
+        $pdo = Database::getConnection();
+        if ($pdo) {
+            require_once __DIR__ . '/../models/AuthSecurityModel.php';
+            $tvRow = AuthSecurityModel::getTokenVersion($pdo, (int)$payload['id_u']);
+            if (!$tvRow || ($tvRow['activo_u'] ?? 'n') !== 'y') {
+                Response::error('Tu cuenta está inactiva o fue dada de baja. Inicia sesión nuevamente.', 401);
+            }
+            $currentTv = (int)($tvRow['tv'] ?? 1);
+            $tokenTv = isset($payload['tv']) ? (int)$payload['tv'] : 1;
+            if ($tokenTv !== $currentTv) {
+                Response::error('Tu sesión expiró por cambio de contraseña o cierre de seguridad. Inicia sesión nuevamente.', 401);
+            }
+        }
+
         if ($roles && !in_array((int)($payload['role'] ?? 0), $roles, true)) {
             Response::error('No tiene permisos para realizar esta acción.', 403);
         }

@@ -6,6 +6,8 @@ require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../models/CommunityModel.php';
 require_once __DIR__ . '/../models/LicenseModel.php';
+require_once __DIR__ . '/../models/AuthSecurityModel.php';
+require_once __DIR__ . '/../models/AuditModel.php';
 require_once __DIR__ . '/../utils/JWT.php';
 
 class AuthController extends BaseController {
@@ -76,14 +78,25 @@ class AuthController extends BaseController {
             Response::error('Debe ingresar correo y contraseña.', 400);
         }
 
+        $authSec = new AuthSecurityModel();
+        try {
+            $authSec->assertLoginNotRateLimited($email);
+        } catch (RuntimeException $e) {
+            Response::error($e->getMessage(), $e->getCode() === 429 ? 429 : 400);
+        }
+
         $user = $this->userModel->findByEmail($email);
         if (!$user) {
+            $authSec->recordFailedLogin($email);
             Response::error('Usuario o contraseña incorrectos.', 401);
         }
 
         if (!$this->userModel->verifyAndRehashPassword($user, $password)) {
+            $authSec->recordFailedLogin($email);
             Response::error('Usuario o contraseña incorrectos.', 401);
         }
+
+        $authSec->clearFailedLogins($email);
 
         $isGeneralAdmin = ((int)$user['id_ro'] === BaseController::ROLE_ADMIN_GENERAL);
 
@@ -103,7 +116,8 @@ class AuthController extends BaseController {
             'id_u' => (int)$user['id_u'],
             'email' => $user['email_u'],
             'role' => (int)$user['id_ro'],
-            'id_se' => $id_se
+            'id_se' => $id_se,
+            'tv' => (int)($user['token_version_u'] ?? 1)
         ]);
 
         $communityLicense = $isGeneralAdmin ? null : $this->licenseModel->getCommunityLicenseStatus($id_se);
@@ -195,7 +209,7 @@ class AuthController extends BaseController {
         }
 
         try {
-            $this->userModel->changePassword($this->authUserId(), $currentPassword, $newPassword);
+            $newTv = $this->userModel->changePassword($this->authUserId(), $currentPassword, $newPassword);
         } catch (InvalidArgumentException $e) {
             Response::error($e->getMessage(), 400);
         } catch (RuntimeException $e) {
@@ -203,7 +217,90 @@ class AuthController extends BaseController {
             Response::error($e->getMessage(), $code);
         }
 
-        Response::success([], 'Contraseña actualizada exitosamente.');
+        // Emitir nuevo JWT con token_version actualizada para mantener la sesión actual y revocar las anteriores
+        $newToken = JWT::generate([
+            'id_u'  => $this->authUserId(),
+            'email' => (string)($this->auth['email'] ?? ''),
+            'role'  => $this->authRole(),
+            'id_se' => (int)($this->auth['id_se'] ?? 0),
+            'tv'    => $newTv,
+        ]);
+
+        AuditModel::record(
+            (int)($this->auth['id_se'] ?? 0),
+            $this->authUserId(),
+            $this->authRole(),
+            'seguridad',
+            'change_password',
+            (string)$this->authUserId(),
+            'Cambio de contraseña y revocación de sesiones previas'
+        );
+
+        Response::success(['token' => $newToken], 'Contraseña actualizada exitosamente. Las demás sesiones han sido cerradas.');
+    }
+
+    /**
+     * Endpoint público POST ?action=request_password_reset: solicita código temporal de recuperación (15 min)
+     */
+    public function requestPasswordReset(): void {
+        $this->requireMethod('POST');
+        $input = $this->getJsonInput();
+        $email = trim((string)($input['email'] ?? ''));
+
+        try {
+            $authSec = new AuthSecurityModel();
+            $res = $authSec->createPasswordReset($email);
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            $code = $e->getCode() === 429 ? 429 : 400;
+            Response::error($e->getMessage(), $code);
+        }
+
+        $payload = [
+            'expiresInMinutes' => $res['expiresInMinutes'] ?? 15,
+            'mailDispatched'   => (bool)($res['sent'] ?? false),
+        ];
+        if (!empty($res['devCode'])) {
+            $payload['devResetCode'] = $res['devCode'];
+        }
+
+        Response::success(
+            $payload,
+            'Si el correo está registrado en HEYLEX, recibirás un código temporal válido por 15 minutos.'
+        );
+    }
+
+    /**
+     * Endpoint público POST ?action=reset_password: aplica nueva contraseña validando código temporal
+     */
+    public function resetPassword(): void {
+        $this->requireMethod('POST');
+        $input = $this->getJsonInput();
+        $email = trim((string)($input['email'] ?? ''));
+        $code = trim((string)($input['code'] ?? ''));
+        $newPassword = (string)($input['newPassword'] ?? '');
+
+        try {
+            $authSec = new AuthSecurityModel();
+            $userId = $authSec->consumePasswordReset($email, $code, $newPassword);
+        } catch (InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        } catch (RuntimeException $e) {
+            Response::error($e->getMessage(), 400);
+        }
+
+        AuditModel::record(
+            0,
+            $userId,
+            0,
+            'seguridad',
+            'reset_password',
+            (string)$userId,
+            "Restablecimiento de contraseña completado para {$email}"
+        );
+
+        Response::success([], 'Tu contraseña se actualizó correctamente. Ya puedes iniciar sesión con tu nueva clave.');
     }
 
     /**

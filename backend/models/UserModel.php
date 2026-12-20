@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/BaseModel.php';
 require_once __DIR__ . '/LicenseModel.php';
 require_once __DIR__ . '/FinanceModel.php';
+require_once __DIR__ . '/AuthSecurityModel.php';
 
 class UserModel extends BaseModel {
     public function findByEmail(string $email): ?array {
@@ -48,10 +49,11 @@ class UserModel extends BaseModel {
     }
 
     /**
-     * Cambia la contraseña del usuario autenticado validando su contraseña actual
+     * Cambia la contraseña del usuario autenticado validando su contraseña actual y revoca JWTs previos
      */
-    public function changePassword(int $userId, string $currentPassword, string $newPassword): void {
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): int {
         $this->requireConnection();
+        AuthSecurityModel::ensureSchema($this->pdo);
         if (strlen($newPassword) < 6) {
             throw new InvalidArgumentException('La nueva contraseña debe tener al menos 6 caracteres.');
         }
@@ -65,8 +67,11 @@ class UserModel extends BaseModel {
             throw new RuntimeException('La contraseña actual es incorrecta.', 401);
         }
         $newHash = password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]);
-        $this->pdo->prepare("UPDATE usuarios SET pasword_u = ? WHERE id_u = ?")
+        $this->pdo->prepare("UPDATE usuarios SET pasword_u = ?, token_version_u = COALESCE(token_version_u, 1) + 1 WHERE id_u = ?")
             ->execute([$newHash, $userId]);
+        $st = $this->pdo->prepare("SELECT COALESCE(token_version_u, 1) FROM usuarios WHERE id_u = ? LIMIT 1");
+        $st->execute([$userId]);
+        return (int)($st->fetchColumn() ?: 1);
     }
 
     /**
@@ -601,8 +606,9 @@ class UserModel extends BaseModel {
             self::assertAtLeastOneGeneralAdminRemains($this->pdo, $userId);
         }
 
+        AuthSecurityModel::ensureSchema($this->pdo);
         $serviceIds = $this->getServiceIds($userId);
-        $stmt = $this->pdo->prepare("UPDATE usuarios SET activo_u = 'n', qractivo_u = 'n' WHERE id_u = ?");
+        $stmt = $this->pdo->prepare("UPDATE usuarios SET activo_u = 'n', qractivo_u = 'n', token_version_u = COALESCE(token_version_u, 1) + 1 WHERE id_u = ?");
         $stmt->execute([$userId]);
         foreach ($serviceIds as $seId) {
             LicenseModel::syncCommunityActivations($this->pdo, (int)$seId);

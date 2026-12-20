@@ -491,12 +491,38 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
                 testAssert($delCuo['code'] === 200 && ($delCuo['data']['accessReactivated'] ?? false) === true, 'RN-07: Cancelar cuota vencida reactiva acceso automaticamente -> 200');
             }
 
-            // Cambio de contraseña y perfil propio
-            testAssert(apiCall('POST', 'change_password', ['currentPassword' => 'ClaveMala', 'newPassword' => 'Nueva123!'], $okRedeem['data']['token'])['code'] === 401, 'change_password rechaza clave actual incorrecta -> 401');
-            testAssert(apiCall('POST', 'change_password', ['currentPassword' => 'Pass1234!', 'newPassword' => 'NuevaPass123!'], $okRedeem['data']['token'])['code'] === 200, 'change_password actualiza contrasena en Bcrypt -> 200');
+            // Cambio de contraseña, revocacion inmediata de JWT previo y perfil propio
+            $oldToken = (string)$okRedeem['data']['token'];
+            testAssert(apiCall('POST', 'change_password', ['currentPassword' => 'ClaveMala', 'newPassword' => 'Nueva123!'], $oldToken)['code'] === 401, 'change_password rechaza clave actual incorrecta -> 401');
+            $chgPassRes = apiCall('POST', 'change_password', ['currentPassword' => 'Pass1234!', 'newPassword' => 'NuevaPass123!'], $oldToken);
+            testAssert($chgPassRes['code'] === 200 && !empty($chgPassRes['data']['token']), 'change_password actualiza contrasena en Bcrypt y emite nuevo JWT -> 200');
+            testAssert(apiCall('GET', 'my_profile', null, $oldToken)['code'] === 401, 'Paquete A (#1): JWT anterior queda revocado inmediatamente tras change_password -> 401');
             $reLogin = apiCall('POST', 'login', ['email' => "qa_enr_{$ts}@heylex.mx", 'password' => 'NuevaPass123!']);
             testAssert($reLogin['code'] === 200 && !empty($reLogin['data']['token']), 'Login exitoso con nueva contrasena tras change_password -> 200');
-            testAssert(apiCall('PUT', 'my_profile', ['firstName' => 'QAEdit', 'lastName' => 'Canje', 'phone' => '+52 993 999 0000'], $okRedeem['data']['token'])['code'] === 200, 'my_profile actualiza contacto propio -> 200');
+            testAssert(apiCall('PUT', 'my_profile', ['firstName' => 'QAEdit', 'lastName' => 'Canje', 'phone' => '+52 993 999 0000'], (string)$reLogin['data']['token'])['code'] === 200, 'my_profile actualiza contacto propio con nuevo JWT -> 200');
+
+            // Paquete A (#1): Recuperacion de contrasena por codigo temporal (15 min) + bloqueo anti fuerza bruta en login
+            $reqReset = apiCall('POST', 'request_password_reset', ['email' => "qa_enr_{$ts}@heylex.mx"]);
+            $devResetCode = (string)($reqReset['data']['devResetCode'] ?? '');
+            testAssert($reqReset['code'] === 200 && $devResetCode !== '', 'Paquete A (#1): request_password_reset genera codigo temporal -> 200');
+            if ($devResetCode !== '') {
+                $applyReset = apiCall('POST', 'reset_password', ['email' => "qa_enr_{$ts}@heylex.mx", 'code' => $devResetCode, 'newPassword' => 'ResetSegura2026!']);
+                testAssert($applyReset['code'] === 200, 'Paquete A (#1): reset_password actualiza contrasena con codigo valido -> 200');
+                testAssert(apiCall('POST', 'reset_password', ['email' => "qa_enr_{$ts}@heylex.mx", 'code' => $devResetCode, 'newPassword' => 'OtraClave123!'])['code'] === 400, 'Paquete A (#1): codigo de recuperacion no es reutilizable -> 400');
+                testAssert(apiCall('POST', 'login', ['email' => "qa_enr_{$ts}@heylex.mx", 'password' => 'ResetSegura2026!'])['code'] === 200, 'Paquete A (#1): login exitoso con clave restablecida -> 200');
+            }
+
+            // Anti fuerza bruta en login (5 fallos -> 6to intento bloqueado con 429)
+            $bfEmail = "qa_bf_{$ts}@heylex.mx";
+            $bfBlocked = false;
+            for ($bf = 0; $bf < 6; $bf++) {
+                $bfTry = apiCall('POST', 'login', ['email' => $bfEmail, 'password' => 'WrongPass!' . $bf]);
+                if ($bfTry['code'] === 429) {
+                    $bfBlocked = true;
+                    break;
+                }
+            }
+            testAssert($bfBlocked, 'Paquete A (#1): Login bloquea ataque de fuerza bruta tras 5 intentos fallidos -> 429');
         }
 
         // Revocacion de codigo de invitacion (Admin Local)
@@ -775,6 +801,66 @@ if (!$smokeOnly && $admRole === 'ADMINISTRADOR') {
         $piLic = apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $admToken);
         testAssert($piLic['code'] === 201 && !empty($piLic['data']['intentId']) && !empty($piLic['data']['clientSecret']), 'PaymentIntent: Admin crea intent de licencia del fraccionamiento -> 201');
         testAssert(apiCall('POST', 'create_payment_intent', ['type' => 'licencia', 'communityId' => 2], $resToken)['code'] === 403, 'PaymentIntent: Residente bloqueado en intent de licencia -> 403');
+
+        // 10) Paquete A (#2 Auditoría Administrativa y #3 Comprobantes SPEI 1-Clic)
+        // 1x1 PNG válido (base64)
+        $validPngB64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $fakePhpB64  = 'data:text/plain;base64,' . base64_encode('<?php echo "hacked"; ?>');
+
+        $cuoSpeiRes = apiCall('POST', 'cuotas', [
+            'communityId' => 2,
+            'residentId'  => $resActiveId,
+            'concept'     => "Cuota SPEI Prueba QA {$ts}",
+            'type'        => 'ordinaria',
+            'amount'      => 620.00,
+            'dueDate'     => date('Y-m-d', strtotime('-2 days'))
+        ], $admToken);
+        $cuoSpeiId = (int)($cuoSpeiRes['data']['id'] ?? 0);
+        if ($cuoSpeiId > 0) {
+            testAssert(
+                apiCall('POST', 'upload_payment_proof', ['cuotaId' => $cuoSpeiId, 'reference' => 'HACK', 'proofBase64' => $fakePhpB64], $resToken)['code'] === 400,
+                'Paquete A (#3): upload_payment_proof rechaza archivo PHP/no permitido -> 400'
+            );
+            testAssert(
+                apiCall('POST', 'upload_payment_proof', ['cuotaId' => $cuoSpeiId, 'reference' => 'AJENO', 'proofBase64' => $validPngB64], $suspToken)['code'] === 403,
+                'Paquete A (#3): Residente bloqueado al subir comprobante SPEI de otro residente -> 403'
+            );
+            $upOk = apiCall('POST', 'upload_payment_proof', ['cuotaId' => $cuoSpeiId, 'reference' => "SPEIQA{$ts}", 'proofBase64' => $validPngB64], $resToken);
+            $proofPayId = (int)($upOk['data']['paymentId'] ?? 0);
+            testAssert($upOk['code'] === 200 && $proofPayId > 0 && ($upOk['data']['status'] ?? '') === 'en_revision', 'Paquete A (#3): Residente sube comprobante SPEI valido -> 200 (en_revision)');
+            testAssert(
+                apiCall('POST', 'upload_payment_proof', ['cuotaId' => $cuoSpeiId, 'reference' => 'DUP', 'proofBase64' => $validPngB64], $resToken)['code'] === 409,
+                'Paquete A (#3): Impide subir comprobante duplicado mientras existe uno en revision -> 409'
+            );
+
+            if ($proofPayId > 0) {
+                if ($altToken !== '') {
+                    testAssert(apiCall('POST', 'review_payment_proof', ['paymentId' => $proofPayId, 'decision' => 'approve'], $altToken)['code'] === 403, 'Paquete A (#3): Admin de otro fraccionamiento bloqueado al validar SPEI -> 403');
+                }
+                // Primero rechazar y verificar que el residente puede volver a subir
+                $rejRes = apiCall('POST', 'review_payment_proof', ['paymentId' => $proofPayId, 'decision' => 'reject', 'notes' => 'Imagen borrosa QA'], $admToken);
+                testAssert($rejRes['code'] === 200 && ($rejRes['data']['status'] ?? '') === 'rechazado', 'Paquete A (#3): Admin rechaza comprobante SPEI con motivo -> 200');
+
+                // Residente sube nuevo comprobante y Admin aprueba en 1 clic -> folio REC-... + QR reactivado
+                $upOk2 = apiCall('POST', 'upload_payment_proof', ['cuotaId' => $cuoSpeiId, 'reference' => "SPEIOK{$ts}", 'proofBase64' => $validPngB64], $resToken);
+                $proofPayId2 = (int)($upOk2['data']['paymentId'] ?? 0);
+                testAssert($upOk2['code'] === 200 && $proofPayId2 > 0, 'Paquete A (#3): Tras rechazo, residente reenvia comprobante SPEI -> 200');
+                if ($proofPayId2 > 0) {
+                    $appRes = apiCall('POST', 'review_payment_proof', ['paymentId' => $proofPayId2, 'decision' => 'approve', 'notes' => 'Verificado en banca'], $admToken);
+                    testAssert(
+                        $appRes['code'] === 200 && ($appRes['data']['status'] ?? '') === 'verificado' && str_starts_with((string)($appRes['data']['folio'] ?? ''), 'REC-') && ($appRes['data']['residentReactivated'] ?? false) === true,
+                        'Paquete A (#3): Admin aprueba SPEI en 1 clic, emite folio REC-... y reactiva QR automaticamente -> 200'
+                    );
+                }
+            }
+        }
+
+        // Auditoria forense: Admin consulta appauditoria y ve acciones registradas; Admin de otra comunidad bloqueado en id_se=2
+        $audRes = apiCall('GET', 'audit_logs', null, $admToken, '&id_se=2&module=finanzas');
+        testAssert($audRes['code'] === 200 && count($audRes['data']['logs'] ?? []) > 0, 'Paquete A (#2): Bitacora forense audit_logs registra acciones administrativas -> 200');
+        if ($altToken !== '') {
+            testAssert(apiCall('GET', 'audit_logs', null, $altToken, '&id_se=2')['code'] === 403, 'Paquete A (#2): Admin de otro fraccionamiento bloqueado en audit_logs -> 403');
+        }
     } finally {
         foreach ($createdIds as $uid) {
             apiCall('DELETE', 'users', ['id' => $uid], $genToken, '&id=' . $uid);

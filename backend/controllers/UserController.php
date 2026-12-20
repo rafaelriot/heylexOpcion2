@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/BaseController.php';
 require_once __DIR__ . '/../models/UserModel.php';
+require_once __DIR__ . '/../models/AuditModel.php';
 
 class UserController extends BaseController {
     private UserModel $userModel;
@@ -78,6 +79,16 @@ class UserController extends BaseController {
                 Response::error($e->getMessage(), $code);
             }
 
+            AuditModel::record(
+                $idSe,
+                $this->authUserId(),
+                $this->authRole(),
+                'usuarios',
+                'create_user',
+                (string)($user['id'] ?? ''),
+                "Alta de usuario {$user['name']} ({$user['role']})",
+                ['email' => $user['email'] ?? '', 'role' => $user['role'] ?? '']
+            );
             Response::success(['user' => $user], 'Usuario registrado exitosamente.');
         } elseif ($method === 'PUT' || $method === 'PATCH') {
             $input = $this->getJsonInput();
@@ -104,6 +115,16 @@ class UserController extends BaseController {
                 Response::error($e->getMessage(), $code);
             }
 
+            AuditModel::record(
+                $idSe,
+                $this->authUserId(),
+                $this->authRole(),
+                'usuarios',
+                'update_user',
+                (string)$userId,
+                "Actualización de usuario {$user['name']} ({$user['role']})",
+                ['email' => $user['email'] ?? '', 'role' => $user['role'] ?? '']
+            );
             Response::success(['user' => $user], 'Usuario actualizado exitosamente.');
         } elseif ($method === 'DELETE') {
             $input = $this->getJsonInput();
@@ -123,6 +144,15 @@ class UserController extends BaseController {
                 Response::error($e->getMessage(), $code);
             }
 
+            AuditModel::record(
+                (int)($this->auth['id_se'] ?? 0),
+                $this->authUserId(),
+                $this->authRole(),
+                'usuarios',
+                'delete_user',
+                (string)$userId,
+                "Baja lógica de usuario #{$userId} y revocación de sesión"
+            );
             Response::success(['deletedId' => $userId], 'Usuario eliminado exitosamente.');
         } else {
             Response::error('Method Not Allowed', 405);

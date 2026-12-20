@@ -20,6 +20,7 @@ require_once __DIR__ . '/controllers/LicenseController.php';
 require_once __DIR__ . '/controllers/PlanController.php';
 require_once __DIR__ . '/controllers/LeadController.php';
 require_once __DIR__ . '/controllers/PaymentController.php';
+require_once __DIR__ . '/controllers/AuditController.php';
 
 class Router {
     /** Marca de ruta pública (no requiere JWT) */
@@ -45,6 +46,8 @@ class Router {
         $this->routes = [
             'status'                 => [AuthController::class, 'status', self::PUBLIC],
             'login'                  => [AuthController::class, 'login', self::PUBLIC],
+            'request_password_reset' => [AuthController::class, 'requestPasswordReset', self::PUBLIC],
+            'reset_password'         => [AuthController::class, 'resetPassword', self::PUBLIC],
             'public_communities'     => [CommunityController::class, 'publicList', self::PUBLIC],
             'redeem_code'            => [EnrollmentController::class, 'redeem', self::PUBLIC],
 
@@ -64,7 +67,11 @@ class Router {
             'cuotas'                 => [FinanceController::class, 'cuotas', [...$admin, $resident]],
             'pagos'                  => [FinanceController::class, 'pagos', [...$admin, $resident]],
             'register_payment'       => [FinanceController::class, 'registerPayment', $admin],
+            'upload_payment_proof'   => [FinanceController::class, 'uploadPaymentProof', [...$admin, $resident]],
+            'review_payment_proof'   => [FinanceController::class, 'reviewPaymentProof', $admin],
+            'payment_proof_file'     => [FinanceController::class, 'paymentProofFile', [...$admin, $resident]],
             'finance_metrics'        => [FinanceController::class, 'metrics', $admin],
+            'audit_logs'             => [AuditController::class, 'list', $admin],
 
             'community_info'         => [CommunityController::class, 'info', self::ANY],
             'community_bank_info'    => [CommunityController::class, 'bankInfo', self::ANY],

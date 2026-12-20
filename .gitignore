@@ -9,3 +9,5 @@ cleanup_orphan_tables.sql
 *.bak
 templates/code.html.bak
 templates/code_test.html
+uploads/comprobantes/*
+!uploads/comprobantes/.htaccess

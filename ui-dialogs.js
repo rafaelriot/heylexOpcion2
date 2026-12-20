@@ -598,6 +598,168 @@
       }
     },
 
+    // Modal compartido de Recuperación de Contraseña por código temporal (15 min)
+    openPasswordResetModal(prefillEmail = '') {
+      const overlay = document.createElement('div');
+      overlay.className = 'fixed inset-0 z-[120] bg-[#002546]/80 backdrop-blur-md flex items-center justify-center p-4';
+      const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+      overlay.innerHTML = `
+        <div class="bg-white text-gray-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-gray-200 space-y-4 font-['Montserrat']">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-[#002546] text-[#d4f034] flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-2xl">lock_reset</span>
+              </div>
+              <div>
+                <h3 class="font-bold text-[#002546] text-sm sm:text-base leading-tight">Recuperar Contraseña</h3>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500">Código temporal de seguridad (15 min)</span>
+              </div>
+            </div>
+            <button type="button" id="hlx-reset-close" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 flex items-center justify-center">
+              <span class="material-symbols-outlined text-lg">close</span>
+            </button>
+          </div>
+
+          <div id="hlx-reset-msg" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+
+          <!-- Paso 1: Solicitar código -->
+          <form id="hlx-reset-step1" class="space-y-3">
+            <p class="text-xs text-gray-600 leading-relaxed">
+              Ingresa el correo electrónico de tu cuenta HEYLEX. Te enviaremos un código temporal de un solo uso para definir una nueva contraseña.
+            </p>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Correo Electrónico *</label>
+              <input type="email" id="hlx-reset-email" value="${esc(prefillEmail)}" required placeholder="tu.correo@heylex.mx"
+                class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-[#002546] outline-none">
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" id="hlx-reset-have-code" class="text-[11px] font-bold text-[#002546] hover:underline">Ya tengo un código</button>
+              <button type="submit" id="hlx-reset-send-btn" class="h-10 px-4 rounded-xl bg-[#002546] text-[#d4f034] font-bold text-xs uppercase tracking-wider shadow-sm hover:opacity-95">
+                Enviar Código
+              </button>
+            </div>
+          </form>
+
+          <!-- Paso 2: Confirmar código + nueva contraseña -->
+          <form id="hlx-reset-step2" class="hidden space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Código Temporal (8 caracteres) *</label>
+              <input type="text" id="hlx-reset-code" required maxlength="16" placeholder="Ej. A1B2C3D4"
+                class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs font-mono uppercase tracking-widest focus:border-[#002546] outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Nueva Contraseña (mín. 6 caracteres) *</label>
+              <input type="password" id="hlx-reset-newpass" required minlength="6" placeholder="••••••••"
+                class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-[#002546] outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold uppercase text-gray-700 mb-1">Confirmar Nueva Contraseña *</label>
+              <input type="password" id="hlx-reset-confirmpass" required minlength="6" placeholder="••••••••"
+                class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-[#002546] outline-none">
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <button type="button" id="hlx-reset-back-btn" class="text-[11px] font-semibold text-gray-500 hover:text-gray-800">← Volver</button>
+              <button type="submit" id="hlx-reset-apply-btn" class="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider shadow-sm">
+                Actualizar Contraseña
+              </button>
+            </div>
+          </form>
+
+          <div class="pt-2 border-t border-gray-100 text-[11px] text-gray-500 flex items-center justify-between">
+            <span>¿Sin acceso a tu correo?</span>
+            <a href="https://wa.me/529933784115?text=Hola%20Soporte%20HEYLEX,%20necesito%20ayuda%20para%20recuperar%20mi%20cuenta" target="_blank" class="font-bold text-[#002546] hover:underline">Soporte WhatsApp</a>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(overlay);
+      const close = () => overlay.remove();
+      overlay.querySelector('#hlx-reset-close').onclick = close;
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+      const msgEl = overlay.querySelector('#hlx-reset-msg');
+      const step1 = overlay.querySelector('#hlx-reset-step1');
+      const step2 = overlay.querySelector('#hlx-reset-step2');
+      const emailInput = overlay.querySelector('#hlx-reset-email');
+      const codeInput = overlay.querySelector('#hlx-reset-code');
+
+      const showMsg = (text, kind = 'info') => {
+        const cls = {
+          info: 'bg-blue-50 text-blue-800 border border-blue-200',
+          success: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+          error: 'bg-rose-50 text-rose-700 border border-rose-200'
+        }[kind] || 'bg-gray-50 text-gray-700';
+        msgEl.className = `p-3 rounded-xl text-xs font-semibold ${cls}`;
+        msgEl.textContent = text;
+        msgEl.classList.remove('hidden');
+      };
+
+      overlay.querySelector('#hlx-reset-have-code').onclick = () => {
+        step1.classList.add('hidden');
+        step2.classList.remove('hidden');
+        codeInput.focus();
+      };
+      overlay.querySelector('#hlx-reset-back-btn').onclick = () => {
+        step2.classList.add('hidden');
+        step1.classList.remove('hidden');
+      };
+
+      step1.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const email = emailInput.value.trim();
+        const btn = overlay.querySelector('#hlx-reset-send-btn');
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+        try {
+          const res = await window.HeylexAPI.requestPasswordReset(email);
+          let txt = res.message || 'Código enviado. Revisa tu bandeja de entrada o correo no deseado.';
+          if (res.devResetCode) {
+            txt += ` (Código en entorno local: ${res.devResetCode})`;
+            codeInput.value = res.devResetCode;
+          }
+          showMsg(txt, 'success');
+          step1.classList.add('hidden');
+          step2.classList.remove('hidden');
+          codeInput.focus();
+        } catch (err) {
+          showMsg(err.message || 'No se pudo procesar la solicitud.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Enviar Código';
+        }
+      });
+
+      step2.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const email = emailInput.value.trim();
+        const code = codeInput.value.trim();
+        const p1 = overlay.querySelector('#hlx-reset-newpass').value;
+        const p2 = overlay.querySelector('#hlx-reset-confirmpass').value;
+        if (p1 !== p2) {
+          showMsg('Las contraseñas no coinciden.', 'error');
+          return;
+        }
+        const btn = overlay.querySelector('#hlx-reset-apply-btn');
+        btn.disabled = true;
+        btn.textContent = 'Guardando...';
+        try {
+          const res = await window.HeylexAPI.resetPassword(email, code, p1);
+          close();
+          this.alert({
+            title: 'Contraseña Restablecida',
+            message: res.message || 'Tu contraseña se actualizó y las sesiones anteriores fueron cerradas por seguridad.',
+            type: 'success'
+          });
+        } catch (err) {
+          showMsg(err.message || 'No se pudo actualizar la contraseña.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Actualizar Contraseña';
+        }
+      });
+    },
+
     // Notificación flotante (Toast)
     toast({ title = '', message = '', type = 'info', duration = 3500 } = {}) {
       let container = document.getElementById('heylex-toast-container');

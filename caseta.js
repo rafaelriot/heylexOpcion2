@@ -130,12 +130,9 @@
     const forgotBtn = document.getElementById('caseta-forgot-pass-btn');
     if (forgotBtn) {
       forgotBtn.addEventListener('click', () => {
-        window.HeylexUI.alert({
-          title: 'Soporte de Acceso en Caseta',
-          message: 'Para restablecer tu contraseña de Oficial de Seguridad, comunícate con el Administrador de tu fraccionamiento o con soporte HEYLEX:\n\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
-          type: 'info',
-          okText: 'Entendido'
-        });
+        if (window.HeylexUI?.openPasswordResetModal) {
+          window.HeylexUI.openPasswordResetModal(document.getElementById('login-email')?.value || '');
+        }
       });
     }
     if (el.searchVisits && el.searchVisits.parentElement && !el.searchVisits.parentElement.querySelector('.clear-search-btn')) {

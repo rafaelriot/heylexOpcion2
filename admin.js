@@ -49,12 +49,9 @@
     const forgotBtn = document.getElementById('admin-forgot-pass-btn');
     if (forgotBtn) {
       forgotBtn.addEventListener('click', () => {
-        window.HeylexUI.alert({
-          title: 'Recuperación de Acceso',
-          message: 'Por seguridad de nivel bancario, el restablecimiento de contraseñas administrativas lo realiza el Administrador General.\n\nContacto de soporte HEYLEX:\n• Tel / WhatsApp: +52 993 378 4115\n• Correo: ventas@heylex.mx',
-          type: 'info',
-          okText: 'Entendido'
-        });
+        if (window.HeylexUI?.openPasswordResetModal) {
+          window.HeylexUI.openPasswordResetModal(document.getElementById('admin-email')?.value || '');
+        }
       });
     }
   }
@@ -68,6 +65,7 @@
     enrollment: { title: 'Configuración › Códigos', icon: 'key', group: 'Config' },
     comunicados: { title: 'Configuración › Comunicados', icon: 'campaign', group: 'Config' },
     amenidades: { title: 'Configuración › Amenidades', icon: 'deck', group: 'Config' },
+    audit: { title: 'Configuración › Auditoría', icon: 'policy', group: 'Config' },
     communities: { title: 'Configuración › Fraccionamientos', icon: 'location_city', group: 'Config' },
     licenses: { title: 'Configuración › Licencias', icon: 'workspace_premium', group: 'Config' },
     leads: { title: 'Configuración › Cotizaciones B2B', icon: 'request_quote', group: 'Config' }
@@ -241,6 +239,7 @@
       enrollment: 'Códigos de Invitación',
       comunicados: 'Comunicados Oficiales',
       amenidades: 'Amenidades y Espacios',
+      audit: 'Auditoría Administrativa',
       licenses: 'Planes y Licencias',
       communities: 'Fraccionamientos',
       leads: 'Cotizaciones B2B (Leads)'
@@ -296,6 +295,7 @@
     else if (currentTab === 'visits') loadAllVisitsTable();
     else if (currentTab === 'enrollment') loadEnrollmentCodesTable();
     else if (currentTab === 'finance') loadFinanceModule();
+    else if (currentTab === 'audit') loadAuditLogsTable();
   }
 
   function bindEventListeners() {
@@ -495,6 +495,8 @@
         viewPagosBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
         if (cuotasSection) cuotasSection.classList.remove('hidden');
         if (pagosSection) pagosSection.classList.add('hidden');
+        document.getElementById('finance-proofs-section')?.classList.add('hidden');
+        document.getElementById('finance-view-proofs-btn')?.setAttribute('class', 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all');
         loadCuotasTable();
       });
 
@@ -502,11 +504,34 @@
         financeView = 'pagos';
         viewPagosBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all';
         viewCuotasBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
+        document.getElementById('finance-view-proofs-btn')?.setAttribute('class', 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all');
         if (cuotasSection) cuotasSection.classList.add('hidden');
+        document.getElementById('finance-proofs-section')?.classList.add('hidden');
         if (pagosSection) pagosSection.classList.remove('hidden');
         loadPagosTable();
       });
+
+      const viewProofsBtn = document.getElementById('finance-view-proofs-btn');
+      const proofsSection = document.getElementById('finance-proofs-section');
+      if (viewProofsBtn) {
+        viewProofsBtn.addEventListener('click', () => {
+          financeView = 'proofs';
+          viewProofsBtn.className = 'px-3 py-1.5 rounded-lg bg-white text-primary shadow-sm font-bold flex items-center gap-1.5 transition-all';
+          viewCuotasBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
+          viewPagosBtn.className = 'px-3 py-1.5 rounded-lg text-gray-600 hover:text-primary flex items-center gap-1.5 transition-all';
+          if (cuotasSection) cuotasSection.classList.add('hidden');
+          if (pagosSection) pagosSection.classList.add('hidden');
+          if (proofsSection) proofsSection.classList.remove('hidden');
+          loadProofsTable();
+        });
+      }
+      document.getElementById('btn-refresh-proofs')?.addEventListener('click', () => loadProofsTable());
     }
+
+    // Auditoría: filtros y CSV
+    document.getElementById('audit-module-filter')?.addEventListener('change', () => loadAuditLogsTable());
+    document.getElementById('audit-search-input')?.addEventListener('input', () => loadAuditLogsTable());
+    document.getElementById('btn-export-audit-csv')?.addEventListener('click', () => exportTableToCsv('audit-table', 'auditoria_administrativa'));
 
     // Finanzas: Filtros de cuotas (Todas, Pendientes, Vencidas, Pagadas)
     document.querySelectorAll('.cuotas-filter-btn').forEach((btn) => {
@@ -1068,6 +1093,8 @@
       tasks.push(loadEnrollmentCodesTable());
     } else if (currentTab === 'finance') {
       tasks.push(loadFinanceModule());
+    } else if (currentTab === 'audit') {
+      tasks.push(loadAuditLogsTable());
     }
     await Promise.all(tasks);
     if (isDashboardLicenseLocked) {
@@ -1538,6 +1565,8 @@
     await updateFinanceKPIs();
     if (financeView === 'cuotas') {
       await loadCuotasTable();
+    } else if (financeView === 'proofs') {
+      await loadProofsTable();
     } else {
       await loadPagosTable();
     }
@@ -1552,6 +1581,7 @@
       const pendEl = document.getElementById('finance-kpi-pending');
       const pendCountEl = document.getElementById('finance-kpi-pending-count');
       const rateEl = document.getElementById('finance-kpi-rate');
+      const proofsBadge = document.getElementById('finance-proofs-badge');
 
       if (colEl) colEl.textContent = `$${(summary.totalCollectedMonth || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
       if (overEl) overEl.textContent = `$${(summary.overdueDebt || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
@@ -1559,8 +1589,202 @@
       if (pendEl) pendEl.textContent = `$${(summary.pendingAmount || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN`;
       if (pendCountEl) pendCountEl.textContent = `${summary.pendingCount || 0} por vencer`;
       if (rateEl) rateEl.textContent = `${summary.collectionRate || 100}%`;
+      if (proofsBadge) {
+        const cnt = Number(summary.pendingProofsCount || 0);
+        proofsBadge.textContent = String(cnt);
+        proofsBadge.classList.toggle('hidden', cnt <= 0);
+      }
     } catch (e) {
       console.error('Error al actualizar KPIs de finanzas:', e);
+    }
+  }
+
+  async function loadProofsTable() {
+    const tbody = document.getElementById('proofs-table-body');
+    const emptyState = document.getElementById('proofs-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 6, 3);
+    try {
+      const pagos = await window.HeylexAPI.getPagos(currentCommunityId);
+      const pending = pagos.filter(p => p.status === 'en_revision');
+      tbody.innerHTML = '';
+
+      const proofsBadge = document.getElementById('finance-proofs-badge');
+      if (proofsBadge) {
+        proofsBadge.textContent = String(pending.length);
+        proofsBadge.classList.toggle('hidden', pending.length <= 0);
+      }
+
+      if (pending.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      pending.forEach(p => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/75 transition-colors';
+        tr.innerHTML = `
+          <td class="py-3 px-3">
+            <div class="font-bold text-gray-900">${p.residentName}</div>
+            <div class="text-[11px] text-gray-500">${p.unit}</div>
+          </td>
+          <td class="py-3 px-3">
+            <div class="font-semibold text-gray-800">${p.concept}</div>
+            <div class="text-[10px] text-gray-500">${p.notes || ''}</div>
+          </td>
+          <td class="py-3 px-3 font-black text-primary whitespace-nowrap">$${Number(p.amount).toLocaleString('es-MX', { minimumFractionDigits: 2 })} MXN</td>
+          <td class="py-3 px-3">
+            <div class="font-mono text-[11px] font-bold text-gray-700">${p.reference || p.folio}</div>
+            <div class="text-[10px] text-gray-400">${p.paidAt || ''}</div>
+          </td>
+          <td class="py-3 px-3 text-center">
+            <button type="button" class="view-spei-proof-btn h-8 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-primary border border-blue-200 text-[11px] font-bold inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">visibility</span>
+              <span>Ver Archivo</span>
+            </button>
+          </td>
+          <td class="py-3 px-3 text-right whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" class="approve-spei-proof-btn h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold uppercase inline-flex items-center gap-1 shadow-xs">
+                <span class="material-symbols-outlined text-sm">check_circle</span>
+                <span>Aprobar</span>
+              </button>
+              <button type="button" class="reject-spei-proof-btn h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[11px] font-bold uppercase inline-flex items-center gap-1">
+                <span class="material-symbols-outlined text-sm">cancel</span>
+                <span>Rechazar</span>
+              </button>
+            </div>
+          </td>
+        `;
+        tr.querySelector('.view-spei-proof-btn').addEventListener('click', () => openSpeiProofPreviewModal(p));
+        tr.querySelector('.approve-spei-proof-btn').addEventListener('click', () => handleReviewSpeiProof(p, 'approve'));
+        tr.querySelector('.reject-spei-proof-btn').addEventListener('click', () => handleReviewSpeiProof(p, 'reject'));
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
+    }
+  }
+
+  async function openSpeiProofPreviewModal(pago) {
+    try {
+      const { url, mime } = await window.HeylexAPI.fetchPaymentProofBlobUrl(pago.id);
+      const previewEl = mime.includes('pdf')
+        ? `<iframe src="${url}" class="w-full h-[60vh] rounded-xl border border-gray-200"></iframe>`
+        : `<img src="${url}" alt="Comprobante SPEI" class="max-h-[60vh] w-auto mx-auto rounded-xl border border-gray-200 shadow-sm object-contain">`;
+      const html = `
+        <div class="space-y-3 text-left">
+          <div class="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs flex flex-wrap justify-between gap-2">
+            <div><strong>${pago.residentName}</strong> · ${pago.unit}<br><span class="text-gray-500">${pago.concept}</span></div>
+            <div class="text-right"><strong class="text-primary">$${Number(pago.amount).toFixed(2)} MXN</strong><br><span class="font-mono text-[11px] text-gray-500">${pago.reference || pago.folio}</span></div>
+          </div>
+          ${previewEl}
+        </div>
+      `;
+      const okApprove = await window.HeylexUI.modal({
+        title: `Comprobante SPEI · ${pago.residentName}`,
+        content: html,
+        confirmText: 'Aprobar y Emitir Recibo',
+        cancelText: 'Cerrar',
+        maxWidth: 'max-w-2xl'
+      });
+      URL.revokeObjectURL(url);
+      if (okApprove) {
+        await handleReviewSpeiProof(pago, 'approve');
+      }
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'No se pudo abrir el archivo', message: err.message, type: 'error' });
+    }
+  }
+
+  async function handleReviewSpeiProof(pago, decision) {
+    let notes = '';
+    if (decision === 'reject') {
+      const html = `
+        <div class="space-y-2 text-left">
+          <p class="text-xs text-gray-600">Indica al residente el motivo del rechazo para que pueda subir un comprobante válido:</p>
+          <input type="text" id="modal-reject-spei-reason" placeholder="Ej. Transferencia aún no reflejada / comprobante borroso"
+            class="w-full h-10 px-3 rounded-xl border border-gray-300 text-xs focus:border-rose-500 outline-none">
+        </div>
+      `;
+      const ok = await window.HeylexUI.modal({
+        title: 'Rechazar Comprobante SPEI',
+        content: html,
+        confirmText: 'Confirmar Rechazo',
+        cancelText: 'Cancelar',
+        maxWidth: 'max-w-md'
+      });
+      if (!ok) return;
+      notes = (document.getElementById('modal-reject-spei-reason')?.value || '').trim();
+    } else {
+      const ok = await window.HeylexUI.confirm({
+        title: 'Aprobar Pago SPEI',
+        message: `¿Confirmas la recepción de $${Number(pago.amount).toFixed(2)} MXN de ${pago.residentName} (${pago.concept})?\nSe emitirá recibo oficial REC-... y se reactivará su QR automáticamente si queda al corriente.`,
+        confirmText: 'Sí, Aprobar Pago',
+        cancelText: 'Cancelar'
+      });
+      if (!ok) return;
+    }
+
+    try {
+      const res = await window.HeylexAPI.reviewPaymentProof(pago.id, decision, notes);
+      showToast(decision === 'approve' ? `Comprobante aprobado · Folio ${res.folio}` : 'Comprobante SPEI rechazado');
+      await loadDashboardData();
+    } catch (err) {
+      window.HeylexUI.alert({ title: 'Error al validar comprobante', message: err.message, type: 'error' });
+    }
+  }
+
+  async function loadAuditLogsTable() {
+    const tbody = document.getElementById('audit-table-body');
+    const emptyState = document.getElementById('audit-empty-state');
+    if (!tbody) return;
+    renderTableSkeleton(tbody, 5, 4);
+    try {
+      const mod = document.getElementById('audit-module-filter')?.value || 'all';
+      const search = document.getElementById('audit-search-input')?.value || '';
+      const logs = await window.HeylexAPI.getAuditLogs(currentCommunityId, mod, search);
+      tbody.innerHTML = '';
+      if (logs.length === 0) {
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      const modBadges = {
+        finanzas: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        residentes: 'bg-blue-50 text-blue-700 border-blue-200',
+        usuarios: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+        licencias: 'bg-amber-50 text-amber-800 border-amber-200',
+        seguridad: 'bg-rose-50 text-rose-700 border-rose-200'
+      };
+
+      logs.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-50/80 transition-colors';
+        const modCls = modBadges[item.module] || 'bg-gray-100 text-gray-700 border-gray-200';
+        tr.innerHTML = `
+          <td class="py-3 px-4 font-mono text-[11px] text-gray-600 whitespace-nowrap">${item.createdAt || '—'}</td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-gray-900">${item.actorName}</div>
+            <div class="text-[10px] font-bold uppercase text-gray-500">${item.role}</div>
+          </td>
+          <td class="py-3 px-4 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${modCls}">${item.module}</span>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-semibold text-gray-800">${item.summary}</div>
+            <div class="text-[10px] font-mono text-gray-400">${item.action}${item.entityId ? ' · #' + item.entityId : ''}</div>
+          </td>
+          <td class="py-3 px-4 font-mono text-[11px] text-gray-500 whitespace-nowrap">${item.ip || '—'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      hydrateMobileTableLabels(tbody);
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-rose-600 text-xs">${err.message}</td></tr>`;
     }
   }
 
